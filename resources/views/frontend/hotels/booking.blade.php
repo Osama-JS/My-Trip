@@ -352,7 +352,11 @@
                             </div>
                             <div class="fe-form-group">
                                 <label class="fe-label">{{ __('Phone Number') }}</label>
-                                <input type="tel" name="customerPhone" class="fe-input" placeholder="{{ __('Phone number') }}" required value="{{ old('customerPhone', auth()->user()->phone ?? '') }}">
+                                @php
+                                    $userPhone = auth()->user()->phone ?? '';
+                                    $defaultPhone = in_array(trim($userPhone), ['-', '--', 'N/A', 'null']) ? '' : $userPhone;
+                                @endphp
+                                <input type="tel" name="customerPhone" class="fe-input" placeholder="{{ __('e.g. +966 50 123 4567') }}" required pattern="[\+0-9\s\-]{8,20}" minlength="7" maxlength="20" title="{{ __('Please enter a valid phone number with country code (e.g. +966501234567)') }}" value="{{ old('customerPhone', $defaultPhone) }}">
                             </div>
                         </div>
                     </div>

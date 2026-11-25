@@ -32,11 +32,19 @@ class FlightBookingConfirmedMail extends Mailable
      */
     public function envelope(): Envelope
     {
-        $ref = $bookingRef = $this->booking->pnr_code ?: ($this->booking->booking_reference ?: '#' . $this->booking->id);
-        $subject = 'Flight Booking Confirmed & E-Tickets Issued (Ref: ' . $ref . ')';
+        $ref = $this->booking->pnr_code ?: ($this->booking->booking_reference ?: '#' . $this->booking->id);
+        $subject = 'FlyVio Flight Booking Confirmation - Ref #' . $ref;
 
         return new Envelope(
             subject: $subject,
+            using: [
+                function ($message) {
+                    $message->getHeaders()
+                        ->addTextHeader('X-Auto-Response-Suppress', 'All')
+                        ->addTextHeader('Auto-Submitted', 'auto-generated')
+                        ->addTextHeader('X-Mailer', 'FlyVio System');
+                }
+            ]
         );
     }
 
@@ -47,6 +55,7 @@ class FlightBookingConfirmedMail extends Mailable
     {
         return new Content(
             view: 'emails.flight_booking_confirmed',
+            text: 'emails.flight_booking_confirmed_text',
             with: [
                 'booking' => $this->booking,
             ]

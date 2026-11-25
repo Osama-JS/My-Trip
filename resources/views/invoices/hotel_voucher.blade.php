@@ -382,7 +382,13 @@
             $leadPax = $passengers->isNotEmpty() ? $passengers->first() : null;
             $leadName = null;
             if ($leadPax) {
-                $leadName = trim(($leadPax->title ? $leadPax->title . ' ' : '') . ($leadPax->name ?: ($leadPax->first_name . ' ' . $leadPax->last_name)));
+                $fullName = trim($leadPax->name ?: ($leadPax->first_name . ' ' . $leadPax->last_name));
+                $title = trim($leadPax->title ?? '');
+                if ($title && !str_starts_with(strtolower($fullName), strtolower($title))) {
+                    $leadName = $title . ' ' . $fullName;
+                } else {
+                    $leadName = $fullName;
+                }
             }
             if (empty($leadName) && !empty($paxDetails) && is_array($paxDetails)) {
                 if (isset($paxDetails[0]['pax'][0])) {
@@ -401,9 +407,48 @@
                 $leadName = $booking->user->full_name ?? ($booking->user->name ?? __('Primary Guest'));
             }
 
-            $contactPhone = $booking->contact_phone ?: ($leadPax->phone ?? ($booking->user->phone ?? null));
-            $contactEmail = $booking->contact_email ?: ($booking->user->email ?? null);
-            $leadNationality = $leadPax->nationality ?? null;
+            // Resolve and format contact phone with country code
+            $bookingUser = $booking->user;
+            $rawPhone = $booking->contact_phone;
+            if (empty($rawPhone) || in_array(trim($rawPhone), ['-', '--', 'N/A', 'null', 'none'])) {
+                $rawPhone = $bookingUser?->phone ?? null;
+            }
+            if (empty($rawPhone) || in_array(trim($rawPhone), ['-', '--', 'N/A', 'null', 'none'])) {
+                $rawPhone = $leadPax?->phone ?? null;
+            }
+            if (in_array(trim($rawPhone ?? ''), ['-', '--', 'N/A', 'null', 'none', ''])) {
+                $rawPhone = null;
+            }
+
+            $contactPhone = null;
+            if ($rawPhone) {
+                $cleanedDigits = preg_replace('/[^0-9+]/', '', $rawPhone);
+                $countryCode = trim($bookingUser?->country_code ?? '');
+                if ($countryCode && !str_starts_with($countryCode, '+')) {
+                    $countryCode = '+' . $countryCode;
+                }
+
+                if (!str_starts_with($cleanedDigits, '+')) {
+                    if ($countryCode) {
+                        $trimmedDigits = ltrim($cleanedDigits, '0');
+                        $contactPhone = $countryCode . ' ' . $trimmedDigits;
+                    } elseif (strlen($cleanedDigits) === 9 && str_starts_with($cleanedDigits, '5')) {
+                        $contactPhone = '+966 ' . $cleanedDigits;
+                    } elseif (strlen($cleanedDigits) === 10 && str_starts_with($cleanedDigits, '05')) {
+                        $contactPhone = '+966 ' . substr($cleanedDigits, 1);
+                    } else {
+                        $contactPhone = (strlen($cleanedDigits) >= 10 && !str_starts_with($cleanedDigits, '0')) ? ('+' . $cleanedDigits) : $cleanedDigits;
+                    }
+                } else {
+                    $contactPhone = $cleanedDigits;
+                }
+            }
+
+            $contactEmail = $booking->contact_email ?: ($bookingUser?->email ?? null);
+            if (in_array(trim($contactEmail ?? ''), ['-', '--', 'N/A', 'null', ''])) {
+                $contactEmail = null;
+            }
+            $leadNationality = $leadPax?->nationality ?? null;
 
             $qrData = "REF: " . ($booking->supplier_confirmation_num ?? $booking->reference_num) . "\nHOTEL: {$booking->hotel_name}\nLEAD: {$leadName}\nTEL: " . ($contactPhone ?: 'N/A') . "\nCHECK-IN: " . $booking->check_in->format('d M Y');
             $qrDataEncoded = urlencode($qrData);
@@ -549,14 +594,14 @@
                             <span class="info-label">{{ __('Contact Phone') }}</span><br>
                             <span class="info-value" dir="ltr" style="color: #041741; font-size: 11px; font-weight: 800; font-family: 'Courier New', monospace, 'tajawal';">
                                 <svg width="11" height="11" viewBox="0 0 24 24" style="vertical-align: text-bottom; margin-{{ app()->getLocale() == 'ar' ? 'left' : 'right' }}: 4px;"><path fill="#041741" d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
-                                {{ $contactPhone ?: '—' }}
+                                {{ $contactPhone ?: 'N/A' }}
                             </span>
                         </td>
                         <td width="31%" valign="middle">
                             <span class="info-label">{{ __('Contact Email') }}</span><br>
                             <span class="info-value" style="color: #041741; font-size: 11px; font-weight: 800;">
                                 <svg width="11" height="11" viewBox="0 0 24 24" style="vertical-align: text-bottom; margin-{{ app()->getLocale() == 'ar' ? 'left' : 'right' }}: 4px;"><path fill="#041741" d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
-                                {{ $contactEmail ?: '—' }}
+                                {{ $contactEmail ?: 'N/A' }}
                             </span>
                         </td>
                     </tr>

@@ -56,9 +56,16 @@
                 <h4 class="card-title text-rich font-weight-bold mb-0">
                     <i class="fa fa-hotel text-primary me-2"></i>{{ __('Hotel Booking Details') }}
                 </h4>
-                @if($hotelBooking->status === 'confirmed')
-                    <a href="{{ route('admin.bookings.hotels.invoice', $hotelBooking->id) }}" target="_blank" class="btn btn-primary btn-sm shadow-sm"><i class="fa fa-file-invoice me-1"></i> {{ __('Download Invoice') }}</a>
-                @endif
+                <div class="d-flex align-items-center gap-2">
+                    @if(in_array($hotelBooking->status, ['confirmed', 'paid', 'completed']) || !empty($hotelBooking->supplier_confirmation_num))
+                        <a href="{{ route('admin.bookings.hotels.voucher', $hotelBooking->id) }}" target="_blank" class="btn btn-success btn-sm shadow-sm">
+                            <i class="fa fa-file-pdf me-1"></i> {{ __('تحميل قسيمة الحجز') }}
+                        </a>
+                    @endif
+                    @if($hotelBooking->status === 'confirmed')
+                        <a href="{{ route('admin.bookings.hotels.invoice', $hotelBooking->id) }}" target="_blank" class="btn btn-primary btn-sm shadow-sm"><i class="fa fa-file-invoice me-1"></i> {{ __('Download Invoice') }}</a>
+                    @endif
+                </div>
             </div>
             <div class="card-body">
                 <div class="row mb-4">
@@ -154,43 +161,194 @@
 
                 <hr class="vibrant-hr">
 
-                <!-- Guests Details (Moved DOWN) -->
+                <!-- Guests Details -->
                 <div class="guest-info-section mt-4 mb-4">
                     <h5 class="mb-4 font-weight-bold text-rich d-flex align-items-center">
                         <span class="icon-box me-3"><i class="fa fa-users"></i></span>
-                        {{ __('Guest Information') }}
+                        {{ __('بيانات النزلاء والمسافرين') }}
                     </h5>
+
+                    @php
+                        $guests = collect();
+
+                        // 1. Check Eloquent relationship passengers
+                        if ($hotelBooking->passengers && $hotelBooking->passengers->isNotEmpty()) {
+                            foreach ($hotelBooking->passengers as $p) {
+                                $rawType = strtolower($p->passenger_type ?: 'adult');
+                                $isChild = str_starts_with($rawType, 'ch');
+                                $title = $p->title ?: ($isChild ? 'Master' : 'Mr');
+                                $name = trim($p->name ?: ($p->first_name . ' ' . $p->last_name));
+                                $guests->push([
+                                    'room_no' => $p->room_no ?? 1,
+                                    'type' => $isChild ? 'Child' : 'Adult',
+                                    'title' => $title,
+                                    'name' => $name,
+                                    'phone' => $p->phone ?? null,
+                                    'passport' => $p->passport_number ?? null,
+                                    'nationality' => $p->nationality ?? null,
+                                ]);
+                            }
+                        }
+
+                        // 2. If empty, check pax_details JSON/Array
+                        if ($guests->isEmpty() && !empty($hotelBooking->pax_details)) {
+                            $paxData = is_string($hotelBooking->pax_details) ? json_decode($hotelBooking->pax_details, true) : $hotelBooking->pax_details;
+                            if (is_array($paxData)) {
+                                foreach ($paxData as $roomIndex => $room) {
+                                    $roomNo = $room['room_no'] ?? ($roomIndex + 1);
+
+                                    // Structure A: $room['pax'] array
+                                    if (isset($room['pax']) && is_array($room['pax'])) {
+                                        foreach ($room['pax'] as $p) {
+                                            $typeCode = strtoupper($p['type'] ?? ($p['Type'] ?? 'AD'));
+                                            $isChild = in_array($typeCode, ['CH', 'CHD', 'CHILD']);
+                                            $guests->push([
+                                                'room_no' => $roomNo,
+                                                'type' => $isChild ? 'Child' : 'Adult',
+                                                'title' => $p['Title'] ?? ($p['title'] ?? ($isChild ? 'Master' : 'Mr')),
+                                                'name' => trim(($p['FirstName'] ?? ($p['firstName'] ?? '')) . ' ' . ($p['LastName'] ?? ($p['lastName'] ?? ''))),
+                                                'phone' => $p['Phone'] ?? ($p['phone'] ?? null),
+                                                'passport' => $p['PassportNo'] ?? ($p['passport_no'] ?? null),
+                                                'nationality' => $p['Nationality'] ?? ($p['nationality'] ?? null),
+                                            ]);
+                                        }
+                                    }
+                                    // Structure B: $room['adult'] and $room['child']
+                                    elseif (isset($room['adult']) || isset($room['child'])) {
+                                        if (isset($room['adult']) && is_array($room['adult'])) {
+                                            $fns = is_array($room['adult']['firstName'] ?? null) ? $room['adult']['firstName'] : (isset($room['adult']['firstName']) ? [$room['adult']['firstName']] : []);
+                                            $lns = is_array($room['adult']['lastName'] ?? null) ? $room['adult']['lastName'] : (isset($room['adult']['lastName']) ? [$room['adult']['lastName']] : []);
+                                            $tls = is_array($room['adult']['title'] ?? null) ? $room['adult']['title'] : (isset($room['adult']['title']) ? [$room['adult']['title']] : []);
+                                            foreach ($fns as $i => $fn) {
+                                                $guests->push([
+                                                    'room_no' => $roomNo,
+                                                    'type' => 'Adult',
+                                                    'title' => $tls[$i] ?? 'Mr',
+                                                    'name' => trim($fn . ' ' . ($lns[$i] ?? '')),
+                                                    'phone' => null,
+                                                    'passport' => null,
+                                                    'nationality' => null,
+                                                ]);
+                                            }
+                                        }
+                                        if (isset($room['child']) && is_array($room['child'])) {
+                                            $fns = is_array($room['child']['firstName'] ?? null) ? $room['child']['firstName'] : (isset($room['child']['firstName']) ? [$room['child']['firstName']] : []);
+                                            $lns = is_array($room['child']['lastName'] ?? null) ? $room['child']['lastName'] : (isset($room['child']['lastName']) ? [$room['child']['lastName']] : []);
+                                            $tls = is_array($room['child']['title'] ?? null) ? $room['child']['title'] : (isset($room['child']['title']) ? [$room['child']['title']] : []);
+                                            foreach ($fns as $i => $fn) {
+                                                $guests->push([
+                                                    'room_no' => $roomNo,
+                                                    'type' => 'Child',
+                                                    'title' => $tls[$i] ?? 'Master',
+                                                    'name' => trim($fn . ' ' . ($lns[$i] ?? '')),
+                                                    'phone' => null,
+                                                    'passport' => null,
+                                                    'nationality' => null,
+                                                ]);
+                                            }
+                                        }
+                                    }
+                                    // Structure C: Flat element directly inside pax_details
+                                    elseif (isset($room['FirstName']) || isset($room['firstName']) || isset($room['name'])) {
+                                        $typeCode = strtoupper($room['type'] ?? ($room['Type'] ?? 'AD'));
+                                        $isChild = in_array($typeCode, ['CH', 'CHD', 'CHILD']);
+                                        $guests->push([
+                                            'room_no' => $room['room_no'] ?? 1,
+                                            'type' => $isChild ? 'Child' : 'Adult',
+                                            'title' => $room['Title'] ?? ($room['title'] ?? ''),
+                                            'name' => trim(($room['FirstName'] ?? ($room['firstName'] ?? '')) . ' ' . ($room['LastName'] ?? ($room['lastName'] ?? ($room['name'] ?? '')))),
+                                            'phone' => $room['Phone'] ?? ($room['phone'] ?? null),
+                                            'passport' => $room['PassportNo'] ?? ($room['passport_no'] ?? null),
+                                            'nationality' => $room['Nationality'] ?? ($room['nationality'] ?? null),
+                                        ]);
+                                    }
+                                }
+                            }
+                        }
+
+                        // 3. Fallback: Booking User
+                        if ($guests->isEmpty()) {
+                            $leadUser = $hotelBooking->user;
+                            $leadName = $leadUser->full_name ?? ($leadUser->name ?? __('Guest'));
+                            $guests->push([
+                                'room_no' => 1,
+                                'type' => 'Adult',
+                                'title' => '',
+                                'name' => $leadName,
+                                'phone' => $hotelBooking->contact_phone ?: ($leadUser->phone ?? null),
+                                'passport' => null,
+                                'nationality' => null,
+                            ]);
+                        }
+                    @endphp
+
                     <div class="table-responsive">
-                        <table class="table custom-table">
+                        <table class="table custom-table align-middle">
                             <thead class="bg-vibrant-light">
                                 <tr>
-                                    <th class="vibrant-label border-0" style="width: 80px;">#</th>
-                                    <th class="vibrant-label border-0">{{ __('Type') }}</th>
-                                    <th class="vibrant-label border-0">{{ __('Name') }}</th>
-                                    <th class="vibrant-label border-0">{{ __('Title') }}</th>
+                                    <th class="vibrant-label border-0 text-center" style="width: 50px;">#</th>
+                                    <th class="vibrant-label border-0 text-center" style="width: 100px;">{{ __('الغرفة') }}</th>
+                                    <th class="vibrant-label border-0">{{ __('اسم النزيل') }}</th>
+                                    <th class="vibrant-label border-0 text-center" style="width: 100px;">{{ __('الفئة') }}</th>
+                                    <th class="vibrant-label border-0 text-center" style="width: 120px;">{{ __('الصفة') }}</th>
+                                    <th class="vibrant-label border-0">{{ __('رقم الجواز / الهوية') }}</th>
+                                    <th class="vibrant-label border-0">{{ __('الجنسية') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @if(is_array($hotelBooking->pax_details))
-                                    @foreach($hotelBooking->pax_details as $index => $pax)
-                                    <tr class="border-bottom border-light">
-                                        <td class="text-rich font-weight-bold">{{ $index + 1 }}</td>
-                                        <td>
-                                            @if(($pax['Type'] ?? 'Adult') == 'Adult')
-                                                <span class="badge badge-dot"><i class="bg-indigo"></i> <span class="text-rich font-weight-bold">{{ __('Adult') }}</span></span>
-                                            @else
-                                                <span class="badge badge-dot"><i class="bg-info"></i> <span class="text-rich font-weight-bold">{{ __('Child') }}</span></span>
-                                            @endif
-                                        </td>
-                                        <td class="font-weight-bold text-rich h6 mb-0">{{ $pax['Title'] ?? '' }} {{ $pax['FirstName'] ?? '' }} {{ $pax['LastName'] ?? '' }}</td>
-                                        <td class="text-soft-blue">{{ $pax['Title'] ?? 'N/A' }}</td>
-                                    </tr>
-                                    @endforeach
-                                @else
-                                    <tr>
-                                        <td colspan="4" class="text-center py-4 text-soft-blue italic">{{ __('No specific guest details recorded') }}</td>
-                                    </tr>
-                                @endif
+                                @forelse($guests as $index => $guest)
+                                <tr class="border-bottom border-light">
+                                    <td class="text-rich font-weight-bold text-center">{{ $index + 1 }}</td>
+                                    <td class="text-center">
+                                        <span class="badge bg-light text-primary border font-weight-bold px-2 py-1">
+                                            <i class="fa fa-door-closed me-1 small"></i>{{ __('Room') }} {{ $guest['room_no'] }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="avatar avatar-sm rounded-circle bg-primary-subtle text-primary fw-bold me-2 d-inline-flex align-items-center justify-content-center" style="width: 32px; height: 32px; background: #eef2ff;">
+                                                <i class="fa fa-user"></i>
+                                            </div>
+                                            <div>
+                                                <div class="font-weight-bold text-rich h6 mb-0">
+                                                    {{ $guest['title'] ? $guest['title'] . ' ' : '' }}{{ $guest['name'] ?: __('Guest') }}
+                                                </div>
+                                                @if(!empty($guest['phone']))
+                                                    <small class="text-muted"><i class="fa fa-phone me-1 small"></i>{{ $guest['phone'] }}</small>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="text-center">
+                                        @if($guest['type'] == 'Adult')
+                                            <span class="badge px-3 py-1 font-weight-bold" style="background-color: #ede9fe; color: #5b21b6;">{{ __('بالغ') }}</span>
+                                        @else
+                                            <span class="badge px-3 py-1 font-weight-bold" style="background-color: #e0f2fe; color: #0369a1;">{{ __('طفل') }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-center">
+                                        @if($index === 0)
+                                            <span class="badge px-2 py-1 font-weight-bold" style="background-color: #dcfce7; color: #166534;">
+                                                <i class="fa fa-check-circle me-1 small"></i>{{ __('النزيل الرئيسي') }}
+                                            </span>
+                                        @else
+                                            <span class="badge px-2 py-1 text-muted" style="background-color: #f1f5f9; color: #64748b;">
+                                                {{ __('مرافق') }}
+                                            </span>
+                                        @endif
+                                    </td>
+                                    <td class="text-rich font-monospace">
+                                        {{ $guest['passport'] ?? '—' }}
+                                    </td>
+                                    <td class="text-soft-blue">
+                                        {{ $guest['nationality'] ?? '—' }}
+                                    </td>
+                                </tr>
+                                @empty
+                                <tr>
+                                    <td colspan="7" class="text-center py-4 text-soft-blue italic">{{ __('No specific guest details recorded') }}</td>
+                                </tr>
+                                @endforelse
                             </tbody>
                         </table>
                     </div>
@@ -224,6 +382,13 @@
             <div class="card-footer bg-vibrant-light border-0 text-center py-3">
                  <small class="vibrant-label" style="font-size: 0.7rem;">{{ __('Booking Created') }}</small>
                  <p class="text-rich font-weight-bold mb-0 small">{{ optional($hotelBooking->created_at)->format('d M Y, h:i A') }}</p>
+                 @if(in_array($hotelBooking->status, ['confirmed', 'paid', 'completed']) || !empty($hotelBooking->supplier_confirmation_num))
+                     <div class="mt-3 pt-2 border-top">
+                         <a href="{{ route('admin.bookings.hotels.voucher', $hotelBooking->id) }}" target="_blank" class="btn btn-success btn-sm w-100 font-weight-bold shadow-sm">
+                             <i class="fa fa-file-pdf me-1"></i> {{ __('تحميل قسيمة الحجز') }}
+                         </a>
+                     </div>
+                 @endif
             </div>
         </div>
     </div>

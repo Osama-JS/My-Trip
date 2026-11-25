@@ -474,17 +474,30 @@ class FrontendController extends Controller
             'checkOut' => 'required|date',
             'total_amount' => 'required|numeric',
             'customerEmail' => 'required|email',
-            'customerPhone' => 'required',
+            'customerPhone' => ['required', 'string', 'regex:/^(\+?[0-9]{1,4}[\s-]?)?[0-9]{7,15}$/'],
             'pax' => 'required|array',
         ], [
             'hotelId.required' => __('Hotel ID is missing.'),
             'pax.required' => __('Please fill all passenger details.'),
             'customerEmail.required' => __('Email is required.'),
+            'customerEmail.email' => __('Please enter a valid email address.'),
             'customerPhone.required' => __('Phone number is required.'),
+            'customerPhone.regex' => __('Please enter a valid phone number (minimum 7 to 15 digits).'),
         ]);
 
         if ($validator->fails()) {
             return back()->withErrors($validator)->withInput();
+        }
+
+        // Sanitize and format customer phone
+        $rawPhone = trim($request->get('customerPhone'));
+        $cleanedPhone = preg_replace('/[^\+0-9]/', '', $rawPhone);
+        if (auth()->check()) {
+            $user = auth()->user();
+            // If user's profile phone is empty or was a placeholder like '-', update it with valid phone
+            if (empty($user->phone) || in_array(trim($user->phone), ['-', '--', 'N/A'])) {
+                $user->update(['phone' => $cleanedPhone]);
+            }
         }
 
         $rooms = (int) $request->get('rooms', 1);
@@ -619,6 +632,8 @@ class FrontendController extends Controller
                 'token_id'    => $request->get('tokenId'),
                 'rate_basis_id' => $request->get('rateBasisId'),
                 'pax_details' => $paxDetails,
+                'contact_email' => $request->get('customerEmail'),
+                'contact_phone' => $cleanedPhone ?: $rawPhone,
                 'room_name'   => $request->get('roomName'),
                 'board_type'  => $request->get('boardType'),
             ]);
@@ -1195,6 +1210,33 @@ class FrontendController extends Controller
             return redirect()->route('flights')->with('error', app()->getLocale() == 'ar' 
                 ? 'عذراً، حسابات الوكلاء والمسؤولين مخصصة لإدارة العمليات ولا يمكنها إجراء حجوزات استهلاكية مباشرة. يرجى استخدام حساب عميل.' 
                 : 'Agent and Admin accounts are not permitted to make direct consumer bookings. Please use a customer account.');
+        }
+
+        // Validate Contact Details (Phone & Email)
+        $customerEmail = trim($request->input('customerEmail', ''));
+        $customerPhone = trim($request->input('customerPhone', ''));
+
+        if (empty($customerEmail) || !filter_var($customerEmail, FILTER_VALIDATE_EMAIL)) {
+            $msg = app()->getLocale() == 'ar'
+                ? 'يرجى إدخال بريد إلكتروني صحيح لاستلام تفاصيل الحجز وتذاكر الطيران.'
+                : 'Please enter a valid email address to receive your flight booking confirmation and e-tickets.';
+            return back()->with('error', $msg)->withInput();
+        }
+
+        if (empty($customerPhone) || !preg_match('/^(\+?[0-9]{1,4}[\s-]?)?[0-9]{7,15}$/', $customerPhone)) {
+            $msg = app()->getLocale() == 'ar'
+                ? 'يرجى إدخال رقم هاتف صحيح للتواصل (من 7 إلى 15 رقماً).'
+                : 'Please enter a valid contact phone number (7 to 15 digits).';
+            return back()->with('error', $msg)->withInput();
+        }
+
+        // Sanitize phone and sync with user profile if previously missing/invalid
+        $cleanedFlightPhone = preg_replace('/[^\+0-9]/', '', $customerPhone);
+        if (auth()->check()) {
+            $u = auth()->user();
+            if (empty($u->phone) || in_array(trim($u->phone), ['-', '--', 'N/A'])) {
+                $u->update(['phone' => $cleanedFlightPhone]);
+            }
         }
 
         // Validate Passenger Passport Expiration Dates (Prevent expired passports)

@@ -408,31 +408,59 @@
             }
 
             $holderPhone = null;
-            if (!empty($policy->user?->phone)) {
-                $holderPhone = $policy->user->phone;
-            } elseif (!empty($policy->flightBooking?->contact_phone)) {
-                $holderPhone = $policy->flightBooking->contact_phone;
-            } elseif (!empty($policy->hotelBooking?->contact_phone)) {
-                $holderPhone = $policy->hotelBooking->contact_phone;
+            $rawPolicyPhone = null;
+            if (!empty($policy->user?->phone) && !in_array(trim($policy->user->phone), ['-', '--', 'N/A', 'null'])) {
+                $rawPolicyPhone = $policy->user->phone;
+            } elseif (!empty($policy->flightBooking?->contact_phone) && !in_array(trim($policy->flightBooking->contact_phone), ['-', '--', 'N/A', 'null'])) {
+                $rawPolicyPhone = $policy->flightBooking->contact_phone;
+            } elseif (!empty($policy->hotelBooking?->contact_phone) && !in_array(trim($policy->hotelBooking->contact_phone), ['-', '--', 'N/A', 'null'])) {
+                $rawPolicyPhone = $policy->hotelBooking->contact_phone;
             } elseif (!empty($policy->tripBooking?->contact_phone ?? $policy->tripBooking?->phone)) {
-                $holderPhone = $policy->tripBooking->contact_phone ?? $policy->tripBooking->phone;
+                $tPhone = $policy->tripBooking->contact_phone ?? $policy->tripBooking->phone;
+                if (!in_array(trim($tPhone), ['-', '--', 'N/A', 'null'])) {
+                    $rawPolicyPhone = $tPhone;
+                }
             }
 
-            if (empty($holderPhone) && !empty($policy->insured_passengers)) {
+            if (empty($rawPolicyPhone) && !empty($policy->insured_passengers)) {
                 foreach ($policy->insured_passengers as $tp) {
-                    if (!empty($tp['phone'])) {
-                        $holderPhone = $tp['phone'];
+                    if (!empty($tp['phone']) && !in_array(trim($tp['phone']), ['-', '--', 'N/A', 'null'])) {
+                        $rawPolicyPhone = $tp['phone'];
                         break;
                     }
                 }
             }
 
-            if (empty($holderPhone) && $policy->flightBooking && $policy->flightBooking->passengers) {
+            if (empty($rawPolicyPhone) && $policy->flightBooking && $policy->flightBooking->passengers) {
                 foreach ($policy->flightBooking->passengers as $bp) {
-                    if (!empty($bp->phone)) {
-                        $holderPhone = $bp->phone;
+                    if (!empty($bp->phone) && !in_array(trim($bp->phone), ['-', '--', 'N/A', 'null'])) {
+                        $rawPolicyPhone = $bp->phone;
                         break;
                     }
+                }
+            }
+
+            // Format phone with country code
+            if ($rawPolicyPhone) {
+                $cleanedDigits = preg_replace('/[^0-9+]/', '', $rawPolicyPhone);
+                $countryCode = trim($policy->user?->country_code ?? '');
+                if ($countryCode && !str_starts_with($countryCode, '+')) {
+                    $countryCode = '+' . $countryCode;
+                }
+
+                if (!str_starts_with($cleanedDigits, '+')) {
+                    if ($countryCode) {
+                        $trimmedDigits = ltrim($cleanedDigits, '0');
+                        $holderPhone = $countryCode . ' ' . $trimmedDigits;
+                    } elseif (strlen($cleanedDigits) === 9 && str_starts_with($cleanedDigits, '5')) {
+                        $holderPhone = '+966 ' . $cleanedDigits;
+                    } elseif (strlen($cleanedDigits) === 10 && str_starts_with($cleanedDigits, '05')) {
+                        $holderPhone = '+966 ' . substr($cleanedDigits, 1);
+                    } else {
+                        $holderPhone = (strlen($cleanedDigits) >= 10 && !str_starts_with($cleanedDigits, '0')) ? ('+' . $cleanedDigits) : $cleanedDigits;
+                    }
+                } else {
+                    $holderPhone = $cleanedDigits;
                 }
             }
 
@@ -559,7 +587,7 @@
                                 </td>
                                 <td width="50%" valign="top" style="padding-bottom: 8px;">
                                     <span class="info-label">{{ __('Phone') }}</span><br>
-                                    <span class="info-value" dir="ltr">{{ $holderPhone ?: '—' }}</span>
+                                    <span class="info-value" dir="ltr">{{ $holderPhone ?: 'N/A' }}</span>
                                 </td>
                             </tr>
                             @if(!empty($holderEmail))

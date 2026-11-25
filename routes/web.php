@@ -221,6 +221,7 @@ Route::middleware(['auth', 'isAdmin'])->prefix('admin')->name('admin.')->group(f
             Route::get('/analytics', [BookingController::class, 'hotelAnalytics'])->name('analytics');
             Route::get('/{id}/show', [BookingController::class, 'showHotel'])->name('show');
             Route::get('/{id}/invoice', [BookingController::class, 'invoice'])->name('invoice');
+            Route::get('/{id}/voucher', [BookingController::class, 'downloadHotelVoucher'])->name('voucher');
 
             // Fallback Management
             Route::get('/paid-not-confirmed', [BookingController::class, 'getPaidHotelBookings'])->name('paid_not_confirmed');
