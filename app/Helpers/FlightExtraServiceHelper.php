@@ -48,27 +48,55 @@ class FlightExtraServiceHelper
         $locale = app()->getLocale();
         $isAr = ($locale === 'ar');
         $resolved = [];
+        $seenKeys = [];
 
-        // 1. If structured details were stored, parse and enrich them
+        // Helper to register resolved service without duplicates
+        $addResolved = function(array $item) use (&$resolved, &$seenKeys) {
+            $type = strtolower($item['type'] ?? 'service');
+            $flightType = strtolower($item['flight_type'] ?? 'outbound');
+            $code = strtolower(trim((string)($item['code'] ?? '')));
+            $title = strtolower(trim((string)($item['title'] ?? '')));
+
+            // Generate deduplication keys
+            $key1 = "{$type}_{$flightType}_{$code}";
+            $key2 = "{$type}_{$flightType}_{$title}";
+
+            if (!empty($code) && isset($seenKeys[$key1])) {
+                return;
+            }
+            if (!empty($title) && isset($seenKeys[$key2])) {
+                return;
+            }
+
+            if (!empty($code)) $seenKeys[$key1] = true;
+            if (!empty($title)) $seenKeys[$key2] = true;
+
+            $resolved[] = $item;
+        };
+
+        // 1. If structured details were stored, parse and enrich them first
         if (!empty($paxData['extra_services_details']) && is_array($paxData['extra_services_details'])) {
             foreach ($paxData['extra_services_details'] as $detail) {
                 if (empty($detail) || !is_array($detail)) continue;
 
                 $type = strtolower($detail['type'] ?? 'service');
-                $code = $detail['code'] ?? '';
-                $rawDesc = $detail['description'] ?? $detail['desc'] ?? '';
+                $code = trim((string)($detail['code'] ?? ''));
+                $rawDesc = trim((string)($detail['description'] ?? $detail['desc'] ?? ''));
                 $price = (float)($detail['price'] ?? 0);
                 $curr = $detail['currency'] ?? $currency;
                 $flightType = $detail['flight_type'] ?? 'outbound';
 
                 // Skip "No Extra" placeholders
-                if (stripos($code, 'none') !== false || stripos($rawDesc, 'No Extra') !== false || stripos($rawDesc, 'بدون') !== false) {
+                if (in_array(strtolower($code), ['none', 'no', '0', '']) || 
+                    stripos($code, 'none') !== false || 
+                    stripos($rawDesc, 'No Extra') !== false || 
+                    stripos($rawDesc, 'بدون') !== false) {
                     continue;
                 }
 
                 $meta = self::getServiceMeta($type, $code, $rawDesc, $isAr);
 
-                $resolved[] = [
+                $addResolved([
                     'type'         => $type,
                     'code'         => $code,
                     'title'        => $meta['title'],
@@ -78,23 +106,36 @@ class FlightExtraServiceHelper
                     'price'        => $price,
                     'currency'     => $curr,
                     'flight_type'  => $flightType,
-                ];
+                ]);
             }
-
-            return $resolved;
         }
 
-        // 2. Fallback: Parse codes from extra_services_outbound & extra_services_inbound
+        // 2. Also parse explicit seat, baggage, meal, and extra services groups (DO NOT skip if details existed)
         $codeGroups = [
             'outbound' => array_merge(
-                (array)($paxData['extra_services_outbound'] ?? []),
-                (array)($paxData['seat_outbound'] ?? [])
+                (array)($paxData['seat_outbound'] ?? []),
+                (array)($paxData['meal_outbound'] ?? []),
+                (array)($paxData['baggage_outbound'] ?? []),
+                (array)($paxData['extra_services_outbound'] ?? [])
             ),
             'inbound' => array_merge(
-                (array)($paxData['extra_services_inbound'] ?? []),
-                (array)($paxData['seat_inbound'] ?? [])
+                (array)($paxData['seat_inbound'] ?? []),
+                (array)($paxData['meal_inbound'] ?? []),
+                (array)($paxData['baggage_inbound'] ?? []),
+                (array)($paxData['extra_services_inbound'] ?? [])
             ),
         ];
+
+        // Also check standalone single fields if present
+        if (!empty($paxData['seat']) && is_string($paxData['seat'])) {
+            $codeGroups['outbound'][] = $paxData['seat'];
+        }
+        if (!empty($paxData['meal']) && is_string($paxData['meal'])) {
+            $codeGroups['outbound'][] = $paxData['meal'];
+        }
+        if (!empty($paxData['baggage']) && is_string($paxData['baggage'])) {
+            $codeGroups['outbound'][] = $paxData['baggage'];
+        }
 
         foreach ($codeGroups as $flightType => $codes) {
             foreach ($codes as $rawCode) {
@@ -102,13 +143,13 @@ class FlightExtraServiceHelper
                 $code = trim($rawCode);
 
                 // Ignore "No..." entries
-                if (in_array(strtolower($code), ['none', 'no', 'noseat', 'nomeal', 'nobaggage', '0'])) {
+                if (in_array(strtolower($code), ['none', 'no', 'noseat', 'nomeal', 'nobaggage', '0', ''])) {
                     continue;
                 }
 
                 $service = self::parseRawServiceCode($code, $flightType, $currency, $isAr);
                 if ($service) {
-                    $resolved[] = $service;
+                    $addResolved($service);
                 }
             }
         }
@@ -121,8 +162,8 @@ class FlightExtraServiceHelper
      */
     protected static function parseRawServiceCode(string $code, string $flightType, string $currency, bool $isAr): ?array
     {
-        // 1. Extra Baggage check: EB05, EB10, EB15, EB20, EB25, EB30, BAG10, etc.
-        if (preg_match('/^(?:EB|BAG)(\d+)$/i', $code, $m)) {
+        // 1. Extra Baggage check: EB05, EB10, EB15, EB20, EB25, EB30, BAG10, 20KG, etc.
+        if (preg_match('/^(?:EB|BAG|BAGGAGE)(\d+)$/i', $code, $m) || preg_match('/^(\d+)\s*(?:KG|KILO)$/i', $code, $m)) {
             $weight = (int)$m[1];
             return [
                 'type'        => 'baggage',
@@ -154,10 +195,10 @@ class FlightExtraServiceHelper
             ];
         }
 
-        // 3. Seat check: base64 encoded seat ID or seat label like 12A, 14F
+        // 3. Seat check: base64 encoded seat ID or seat label like 12A, 14F, Seat 12A
         $seatLabel = null;
-        if (preg_match('/^\d{1,2}[A-F]$/i', $code)) {
-            $seatLabel = strtoupper($code);
+        if (preg_match('/^(?:Seat\s*|SEAT[\s_-]*)?(\d{1,3}[A-Z])$/i', $code, $m)) {
+            $seatLabel = strtoupper($m[1]);
         } else {
             // Check if base64 decoded
             $decoded = @base64_decode($code, true);
@@ -167,7 +208,7 @@ class FlightExtraServiceHelper
                 if (count($parts) >= 2) {
                     $row = (int)($parts[0] ?? 1);
                     $colIdx = (int)($parts[2] ?? ($parts[1] ?? 0));
-                    $letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+                    $letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K'];
                     $colLetter = $letters[$colIdx] ?? 'A';
                     $seatLabel = "{$row}{$colLetter}";
                 }
@@ -237,8 +278,9 @@ class FlightExtraServiceHelper
             $icon = 'fa-chair';
             $emoji = '💺';
             $title = $rawDesc ?: ($isAr ? 'مقعد محجوز' : 'Reserved Seat');
-            if ($isAr && preg_match('/Seat\s*(\d+[A-Z])/i', $rawDesc, $m)) {
-                $title = "مقعد محجوز ({$m[1]})";
+            if (preg_match('/(?:Seat\s*|مقعد\s*)?(\d{1,3}[A-Z])/i', $rawDesc, $m) || preg_match('/^(\d{1,3}[A-Z])$/i', $code, $m)) {
+                $seatNo = strtoupper($m[1]);
+                $title = $isAr ? "مقعد محجوز ({$seatNo})" : "Reserved Seat ({$seatNo})";
             }
             return compact('category', 'icon', 'emoji', 'title');
         }
@@ -259,7 +301,15 @@ class FlightExtraServiceHelper
      */
     public static function getBookingAllExtras($booking): array
     {
-        $extraServicesData = $booking->flightBooking->extra_services ?? [];
+        $extraServicesData = [];
+        if ($booking instanceof \App\Models\FlightBooking) {
+            $extraServicesData = $booking->extra_services ?? [];
+        } elseif (isset($booking->flightBooking)) {
+            $extraServicesData = $booking->flightBooking->extra_services ?? [];
+        } elseif (isset($booking->extra_services)) {
+            $extraServicesData = $booking->extra_services;
+        }
+
         if (is_string($extraServicesData)) {
             $extraServicesData = json_decode($extraServicesData, true) ?? [];
         }
@@ -272,6 +322,21 @@ class FlightExtraServiceHelper
         $passengers = $booking->passengers ?? [];
         foreach ($passengers as $paxIndex => $pax) {
             $paxData = $extraServicesData[$paxIndex] ?? null;
+
+            if (empty($paxData) && is_array($extraServicesData)) {
+                $paxFirst = strtolower(trim((string)($pax->first_name ?? '')));
+                $paxLast = strtolower(trim((string)($pax->last_name ?? '')));
+                foreach ($extraServicesData as $data) {
+                    if (!is_array($data)) continue;
+                    $df = strtolower(trim((string)($data['first_name'] ?? '')));
+                    $dl = strtolower(trim((string)($data['last_name'] ?? '')));
+                    if ($paxFirst && $df === $paxFirst && ($dl === $paxLast || empty($dl) || empty($paxLast))) {
+                        $paxData = $data;
+                        break;
+                    }
+                }
+            }
+
             $extras = self::resolvePassengerExtras($paxData, $currency);
 
             if (!empty($extras)) {
