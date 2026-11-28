@@ -564,11 +564,28 @@
             resultsDiv.innerHTML = getSkeletonHTML();
             resultsDiv.className = 'fe-results-active';
 
+            // Progressive reassurance timer (if search takes > 30s)
+            let progressTimer30 = setTimeout(() => {
+                const notice = document.getElementById('frSearchProgressNotice');
+                if (notice) {
+                    notice.style.display = 'block';
+                }
+                const lText = document.getElementById('frLoadingText');
+                if (lText) {
+                    lText.innerText = '{{ app()->getLocale() == 'ar' ? 'جاري استرداد أفضل أسعار المقاعد من خطوط الطيران...' : 'Retrieving best available seat fares from airlines...' }}';
+                }
+            }, 30000);
+
+            const clearTimers = () => {
+                if (progressTimer30) clearTimeout(progressTimer30);
+            };
+
             // Fetch partial results
             fetch(`{{ route('flights.results') }}?${params.toString()}`, {
                 headers: { 'X-Requested-With': 'XMLHttpRequest' }
             })
             .then(res => {
+                clearTimers();
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 return res.text();
             })
@@ -578,6 +595,7 @@
                 initSortButtons();
             })
             .catch(err => {
+                clearTimers();
                 resultsDiv.innerHTML = getErrorHTML(err);
             });
         });
@@ -598,8 +616,20 @@
                 <div class="fr-loading">
                     <div class="fr-loading-header">
                         <div class="fr-spinner"></div>
-                        <span>{{ __('Searching for the best flights...') }}</span>
+                        <span id="frLoadingText">{{ __('Searching for the best flights...') }}</span>
                     </div>
+
+                    <!-- 30-Second Extended Search Notice -->
+                    <div id="frSearchProgressNotice" style="display:none; margin: 14px auto 22px; max-width: 640px; background: linear-gradient(135deg, rgba(245, 158, 11, 0.09), rgba(217, 119, 6, 0.04)); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 14px; padding: 14px 18px; text-align: center; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.06); animation: fadeIn 0.4s ease;">
+                        <div style="font-weight: 700; color: #b45309; font-size: 13.5px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                            <i class="fas fa-hourglass-half fa-spin" style="font-size: 15px; color: #d97706;"></i>
+                            <span>{{ app()->getLocale() == 'ar' ? 'البحث لا يزال جارياً في شركات الطيران...' : 'Search is still in progress...' }}</span>
+                        </div>
+                        <p style="margin: 6px 0 0; font-size: 12.5px; color: #475569; line-height: 1.55;">
+                            {{ app()->getLocale() == 'ar' ? 'نقوم بالاتصال المباشر بشبكات حجز الطيران لهذا المسار. قد يستغرق الأمر وقتاً أطول قليلاً لجمع ومقارنة أفضل وأرخص العروض المؤكدة لك، يرجى الانتظار...' : 'We are querying airline booking networks for this route. It may take a little longer to fetch and compare the best available fares and seats for you. Please wait...' }}
+                        </p>
+                    </div>
+
                     ${cards}
                 </div>`;
         }
@@ -655,11 +685,19 @@
         }
 
         function getErrorHTML(err) {
+            const isTimeout = err && (err.message.includes('504') || err.message.includes('timeout') || err.message.includes('Failed to fetch'));
+            const title = isTimeout ? '{{ __('No Flights Found') }}' : '{{ __('Search Error') }}';
+            const icon = isTimeout ? 'fa-plane-slash' : 'fa-exclamation-triangle';
+            const iconColor = isTimeout ? '#64748b' : '#ef4444';
+            const desc = isTimeout 
+                ? '{{ app()->getLocale() == 'ar' ? 'لا توجد أي رحلات متاحة للوجهة والتواريخ المحددة حالياً. يرجى تجربة مواعيد أخرى أو وجهات بديلة.' : __("We couldn't find flights for your route and dates. Try different dates or airports.") }}' 
+                : '{{ __('An error occurred while searching.') }}';
+
             return `<div class="fr-no-results">
-                <div class="fr-no-results-icon"><i class="fas fa-exclamation-triangle"></i></div>
-                <h3>{{ __('Search Error') }}</h3>
-                <p>{{ __('An error occurred while searching.') }} (${err.message})</p>
-                <button onclick="document.getElementById('mainSearchForm').scrollIntoView()" class="fe-btn fe-btn-primary" style="margin-top:16px">{{ __('Try Again') }}</button>
+                <div class="fr-no-results-icon" style="color: ${iconColor};"><i class="fas ${icon}"></i></div>
+                <h3>${title}</h3>
+                <p style="color:#64748b; font-weight:500;">${desc}</p>
+                <button onclick="var f=document.getElementById('flightSearchForm')||document.getElementById('mainSearchForm'); if(f){ f.scrollIntoView({behavior:'smooth'}); } else { window.location.reload(); }" class="fe-btn fe-btn-outline" style="margin-top:16px"><i class="fas fa-arrow-left"></i> {{ __('New Search') }}</button>
             </div>`;
         }
 

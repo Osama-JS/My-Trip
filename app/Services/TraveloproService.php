@@ -84,8 +84,9 @@ class TraveloproService
     /**
      * Return a pre-configured HTTP client with SSL verification via cacert.pem.
      */
-    private function httpClient(int $timeout = 120): \Illuminate\Http\Client\PendingRequest
+    private function httpClient(?int $timeout = null): \Illuminate\Http\Client\PendingRequest
     {
+        $timeout = $timeout ?? (int)config('services.travelopro.timeout', 90);
         $verifySsl = env('TRAVELOPRO_VERIFY_SSL');
         if ($verifySsl !== null) {
             $verify = filter_var($verifySsl, FILTER_VALIDATE_BOOLEAN);
@@ -101,8 +102,10 @@ class TraveloproService
             $options = ['verify' => $verify];
         }
 
+        $connectTimeout = min(20, $timeout);
+
         return \Illuminate\Support\Facades\Http::withOptions($options)
-            ->connectTimeout(120)
+            ->connectTimeout($connectTimeout)
             ->timeout($timeout);
     }
 
@@ -143,7 +146,7 @@ class TraveloproService
 
         $startTime = microtime(true);
         try {
-            $response = $this->httpClient(120)->post($url = $this->endpoint('search'), $payload);
+            $response = $this->httpClient()->post($url = $this->endpoint('search'), $payload);
             $executionTime = microtime(true) - $startTime;
 
             $this->logApiTransaction('search', $url, 'POST', $payload, $response->json(), $response->status(), $executionTime);

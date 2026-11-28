@@ -711,6 +711,8 @@ class FrontendController extends Controller
      */
     public function flightResults(Request $request)
     {
+        @set_time_limit(120);
+
         $from = strtoupper(trim((string)$request->get('from', '')));
         $to = strtoupper(trim((string)$request->get('to', '')));
 
@@ -780,8 +782,8 @@ class FrontendController extends Controller
 
         $results = $this->traveloproService->searchFlights($searchData);
 
+        // Extract itineraries; if error or timeout occurs, treat gracefully as 0 flights
         $itineraries = $results['AirSearchResponse']['AirSearchResult']['FareItineraries'] ?? [];
-        // If it's a single object instead of array, wrap it
         if (!empty($itineraries) && !isset($itineraries[0])) {
             $itineraries = [$itineraries];
         }
