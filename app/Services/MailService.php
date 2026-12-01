@@ -88,7 +88,7 @@ class MailService
                 return;
             }
 
-            Mail::to($recipientEmail)->send(new BookingCancelledRefundedMail(
+            Mail::to($recipientEmail)->queue(new BookingCancelledRefundedMail(
                 $booking,
                 $refundAmount,
                 $penalty,
@@ -97,7 +97,7 @@ class MailService
                 $reason
             ));
 
-            Log::info("sendBookingCancelledRefundedEmail: Successfully sent cancellation & refund email to {$recipientEmail} for {$bookingType} Booking #{$booking->id}");
+            Log::info("sendBookingCancelledRefundedEmail: Successfully queued cancellation & refund email for {$recipientEmail} for {$bookingType} Booking #{$booking->id}");
         } catch (\Exception $e) {
             Log::error("sendBookingCancelledRefundedEmail: Failed to send cancellation email for {$bookingType} Booking #{$booking->id}: " . $e->getMessage());
         }

@@ -110,16 +110,18 @@ class FlightExtraServiceHelper
             }
         }
 
+        $isInfant = strtolower((string)($paxData['type'] ?? '')) === 'infant';
+
         // 2. Also parse explicit seat, baggage, meal, and extra services groups (DO NOT skip if details existed)
         $codeGroups = [
             'outbound' => array_merge(
-                (array)($paxData['seat_outbound'] ?? []),
+                $isInfant ? [] : (array)($paxData['seat_outbound'] ?? []),
                 (array)($paxData['meal_outbound'] ?? []),
                 (array)($paxData['baggage_outbound'] ?? []),
                 (array)($paxData['extra_services_outbound'] ?? [])
             ),
             'inbound' => array_merge(
-                (array)($paxData['seat_inbound'] ?? []),
+                $isInfant ? [] : (array)($paxData['seat_inbound'] ?? []),
                 (array)($paxData['meal_inbound'] ?? []),
                 (array)($paxData['baggage_inbound'] ?? []),
                 (array)($paxData['extra_services_inbound'] ?? [])
@@ -127,7 +129,7 @@ class FlightExtraServiceHelper
         ];
 
         // Also check standalone single fields if present
-        if (!empty($paxData['seat']) && is_string($paxData['seat'])) {
+        if (!$isInfant && !empty($paxData['seat']) && is_string($paxData['seat'])) {
             $codeGroups['outbound'][] = $paxData['seat'];
         }
         if (!empty($paxData['meal']) && is_string($paxData['meal'])) {

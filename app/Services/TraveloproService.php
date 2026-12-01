@@ -706,12 +706,14 @@ class TraveloproService
                 $details['ExtraServiceInbound'] = array_column($paxList, 'extra_services_inbound');
             }
 
-            // Seats
-            if (!empty($paxList[0]['seat_outbound'])) {
-                $details['SeatOutbound'] = array_column($paxList, 'seat_outbound');
-            }
-            if (!empty($paxList[0]['seat_inbound'])) {
-                $details['SeatInbound'] = array_column($paxList, 'seat_inbound');
+            // Seats: Lap infants NEVER have individual seats per IATA airline rules
+            if ($type !== 'infant') {
+                if (!empty($paxList[0]['seat_outbound'])) {
+                    $details['SeatOutbound'] = array_column($paxList, 'seat_outbound');
+                }
+                if (!empty($paxList[0]['seat_inbound'])) {
+                    $details['SeatInbound'] = array_column($paxList, 'seat_inbound');
+                }
             }
 
             $formatted[$type] = $details;

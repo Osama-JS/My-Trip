@@ -1735,20 +1735,24 @@ $(document).ready(function() {
 
         // For each passenger, generate their own extra services card
         for (let paxIdx = 0; paxIdx < countToRender; paxIdx++) {
+            const paxType = $(`input[name="passengers[${paxIdx}][type]"]`).val() || 'adult';
+            const isInfant = (paxType === 'infant');
+            const typeBadgeText = isInfant ? '{{ __("Infant") }}' : (paxType === 'child' ? '{{ __("Child") }}' : '{{ __("Adult") }}');
+
             let paxHtml = `<div style="background: white; border: 1px solid #e2e8f0; border-radius: 12px; margin-top: 20px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.02);">
                 <div style="padding: 12px 20px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between;">
                     <h6 style="color: var(--primary); font-weight: 800; margin: 0; display: flex; align-items: center; gap: 8px;">
                         <i class="fas fa-plus-circle"></i>{{ __("Customize Trip") }}
                     </h6>
                     <span class="badge" style="background: rgba(15,76,129,0.1); color: var(--primary); font-size: 0.8rem; font-weight: 700; padding: 5px 12px; border-radius: 6px; border: 1px solid rgba(15,76,129,0.2);">
-                        <i class="fas fa-user me-1"></i>{{ __("Passenger") }} ${paxIdx + 1}
+                        <i class="fas ${isInfant ? 'fa-baby' : 'fa-user'} me-1"></i>{{ __("Passenger") }} ${paxIdx + 1} (${typeBadgeText})
                     </span>
                 </div>
                 
                 <div class="fe-es-tabs" style="border-bottom: 1px solid #e2e8f0; display: flex;">
                     <button type="button" class="fe-es-tab active" onclick="window.switchPaxTab(${paxIdx}, 'baggage')"><i class="fas fa-suitcase-rolling"></i> {{ __("Baggage") }}</button>
                     <button type="button" class="fe-es-tab" onclick="window.switchPaxTab(${paxIdx}, 'meal')"><i class="fas fa-utensils"></i> {{ __("Meals") }}</button>
-                    <button type="button" class="fe-es-tab" onclick="window.switchPaxTab(${paxIdx}, 'seat')"><i class="fas fa-chair"></i> {{ __("Seats") }}</button>
+                    <button type="button" class="fe-es-tab" onclick="window.switchPaxTab(${paxIdx}, 'seat')"><i class="fas fa-chair"></i> {{ __("Seats") }} ${isInfant ? '<span class="badge bg-light text-muted ms-1" style="font-size:0.65rem;">{{ __("Lap") }}</span>' : ''}</button>
                 </div>
                 
                 <div class="fe-es-tab-content-container" style="padding: 20px; background: #f8fafc;">
@@ -1801,105 +1805,121 @@ $(document).ready(function() {
                 };
 
                 if (category === 'seat') {
-                    let hasSeats = Object.values(grouped).some(g => g.label === 'seat' && g.items && g.items.length > 0);
-                    
-                    if (hasSeats) {
-                        // 1. Interactive Aircraft Map Banner
+                    if (isInfant) {
                         paxHtml += `
-                            <div style="background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%); border: 1.5px solid #bfdbfe; border-radius: 12px; padding: 14px 18px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
-                                <div style="display: flex; align-items: center; gap: 12px;">
-                                    <div style="width: 40px; height: 40px; border-radius: 10px; background: #0f4c81; color: white; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0;">
-                                        <i class="fas fa-plane"></i>
-                                    </div>
-                                    <div>
-                                        <div style="font-weight: 800; font-size: 0.92rem; color: #0f172a;">
-                                            {{ __('Interactive Aircraft Seat Map') }}
-                                        </div>
-                                        <div style="font-size: 0.78rem; color: #64748b;">
-                                            {{ __('Prefer to choose visually on the plane? Open the aircraft map to pick your exact seat.') }}
-                                        </div>
-                                    </div>
+                            <div style="background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 12px; padding: 28px 20px; text-align: center; color: #475569;">
+                                <div style="width: 48px; height: 48px; border-radius: 50%; background: #e0e7ff; color: #4338ca; display: inline-flex; align-items: center; justify-content: center; font-size: 1.3rem; margin-bottom: 10px;">
+                                    <i class="fas fa-baby"></i>
                                 </div>
-                                <button type="button" class="fe-btn fe-btn-primary btn-sm" onclick="openVisualSeatMap(${paxIdx})" style="padding: 8px 18px; border-radius: 8px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 2px 8px rgba(15,76,129,0.25);">
-                                    <i class="fas fa-chair"></i> {{ __('Open Aircraft Map') }}
-                                </button>
-                                <input type="hidden" id="visual_seat_selections_${paxIdx}" name="visual_seat_selections" value="" class="global-seat-selections-input">
+                                <div style="font-weight: 800; font-size: 0.95rem; color: #0f172a; margin-bottom: 4px;">
+                                    {{ __('Lap Infant - No Separate Seat Required') }}
+                                </div>
+                                <div style="font-size: 0.8rem; color: #64748b; line-height: 1.4; max-width: 500px; margin: 0 auto;">
+                                    {{ __('According to civil aviation safety regulations (IATA), infants under 2 years old travel seated on an accompanying adult passenger\'s lap and do not occupy an individual seat.') }}
+                                </div>
                             </div>
                         `;
-
-                        // 2. Regular/Standard Seat Selection Grid
-                        flightTypes.forEach(ft => {
-                            const key = 'seat_' + ft;
-                            const group = grouped[key];
-                            const label = (ft === 'inbound' ? '{{ __("Return") }}' : '{{ __("Outbound") }}') + ' {{ __("Seats Selection") }}';
-                            const fieldName = ft === 'inbound' ? `passengers[${paxIdx}][extra_services_inbound][]` : `passengers[${paxIdx}][extra_services_outbound][]`;
-                            
+                    } else {
+                        let hasSeats = Object.values(grouped).some(g => g.label === 'seat' && g.items && g.items.length > 0);
+                        
+                        if (hasSeats) {
+                            // 1. Interactive Aircraft Map Banner
                             paxHtml += `
-                            <div class="mb-4">
-                                <div style="font-weight: 700; color: #475569; font-size: 0.88rem; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between;">
-                                    <span><i class="fas fa-chair me-1"></i> ${label}</span>
-                                    <span class="text-muted small">({{ __('Or select directly from below') }})</span>
-                                </div>`;
-
-                            if (!group || group.items.length === 0) {
-                                paxHtml += emptyNotice.seat;
-                            } else {
-                                paxHtml += `
-                                <div class="es-options-grid" style="display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); max-height: 420px; overflow-y: auto; padding: 4px;">
-                                    <label class="es-card-option" style="cursor:pointer;">
-                                        <input type="radio" name="extra_${key}_pax${paxIdx}" value="" data-price="0" checked onchange="handleSeatCardSelection(${paxIdx}, this)" style="display:none;">
-                                        <div class="es-card-content" style="border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; text-align: center; background: white; transition: all 0.2s; height:100%; display:flex; flex-direction:column; justify-content:center; align-items:center;">
-                                            <i class="fas fa-times-circle" style="color:#94a3b8; font-size:1.2rem; margin-bottom:6px;"></i>
-                                            <span style="font-weight:600; color:#334155; font-size:0.85rem;">{{ __("No Seat Preference") }}</span>
-                                            <span style="font-size:0.75rem; color:#64748b; margin-top:2px;">{{ __("Assigned at Check-in") }}</span>
+                                <div style="background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%); border: 1.5px solid #bfdbfe; border-radius: 12px; padding: 14px 18px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+                                    <div style="display: flex; align-items: center; gap: 12px;">
+                                        <div style="width: 40px; height: 40px; border-radius: 10px; background: #0f4c81; color: white; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0;">
+                                            <i class="fas fa-plane"></i>
                                         </div>
-                                    </label>`;
-                                    
-                                group.items.forEach(svc => {
-                                    if (svc.available === false || svc.status === 'occupied') return;
-                                    const numPrice = parseFloat(svc.price) || 0;
-                                    const priceHtml = numPrice <= 0
-                                        ? `<span class="badge" style="background:#ecfdf5; color:#059669; font-weight:800; font-size:0.8rem; padding:4px 8px; border-radius:6px; border:1px solid #a7f3d0;"><i class="fas fa-check-circle me-1"></i> {{ __('Free / Included') }}</span>`
-                                        : `<span style="color:#0f766e; font-weight:800; font-size:0.9rem;">+${numPrice.toFixed(2)} ${svc.currency}</span>`;
+                                        <div>
+                                            <div style="font-weight: 800; font-size: 0.92rem; color: #0f172a;">
+                                                {{ __('Interactive Aircraft Seat Map') }}
+                                            </div>
+                                            <div style="font-size: 0.78rem; color: #64748b;">
+                                                {{ __('Prefer to choose visually on the plane? Open the aircraft map to pick your exact seat.') }}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="fe-btn fe-btn-primary btn-sm" onclick="openVisualSeatMap(${paxIdx})" style="padding: 8px 18px; border-radius: 8px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 2px 8px rgba(15,76,129,0.25);">
+                                        <i class="fas fa-chair"></i> {{ __('Open Aircraft Map') }}
+                                    </button>
+                                    <input type="hidden" id="visual_seat_selections_${paxIdx}" name="visual_seat_selections" value="" class="global-seat-selections-input">
+                                </div>
+                            `;
 
-                                    let typeBadge = '';
-                                    if (svc.type_text) {
-                                        let icon = 'fa-chair';
-                                        let tLower = svc.type_text.toLowerCase();
-                                        if (tLower.includes('window')) icon = 'fa-window-frame text-primary';
-                                        else if (tLower.includes('aisle')) icon = 'fa-walking text-info';
-                                        else if (tLower.includes('exit')) icon = 'fa-door-open text-warning';
-                                        typeBadge = `<span class="badge bg-light text-dark border font-weight-normal" style="font-size:0.72rem; margin-bottom:5px; padding: 3px 6px;"><i class="fas ${icon} me-1"></i> ${svc.type_text}</span>`;
-                                    }
+                            // 2. Regular/Standard Seat Selection Grid
+                            flightTypes.forEach(ft => {
+                                const key = 'seat_' + ft;
+                                const group = grouped[key];
+                                const label = (ft === 'inbound' ? '{{ __("Return") }}' : '{{ __("Outbound") }}') + ' {{ __("Seats Selection") }}';
+                                const fieldName = ft === 'inbound' ? `passengers[${paxIdx}][extra_services_inbound][]` : `passengers[${paxIdx}][extra_services_outbound][]`;
+                                
+                                paxHtml += `
+                                <div class="mb-4">
+                                    <div style="font-weight: 700; color: #475569; font-size: 0.88rem; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between;">
+                                        <span><i class="fas fa-chair me-1"></i> ${label}</span>
+                                        <span class="text-muted small">({{ __('Or select directly from below') }})</span>
+                                    </div>`;
 
+                                if (!group || group.items.length === 0) {
+                                    paxHtml += emptyNotice.seat;
+                                } else {
                                     paxHtml += `
-                                        <label class="es-card-option" style="cursor:pointer;" id="seat-card-opt-${paxIdx}-${svc.code}">
-                                            <input type="radio"
-                                                   name="extra_${key}_pax${paxIdx}"
-                                                   value="${svc.code}"
-                                                   data-field="${fieldName}"
-                                                   data-price="${numPrice}"
-                                                   data-desc="${escapeHtml(svc.description)}"
-                                                   data-pax="${paxIdx}"
-                                                   data-type="seat"
-                                                   data-currency="${svc.currency || 'SAR'}"
-                                                   data-flight-type="${ft}"
-                                                   onchange="handleSeatCardSelection(${paxIdx}, this)" style="display:none;">
+                                    <div class="es-options-grid" style="display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); max-height: 420px; overflow-y: auto; padding: 4px;">
+                                        <label class="es-card-option" style="cursor:pointer;">
+                                            <input type="radio" name="extra_${key}_pax${paxIdx}" value="" data-price="0" checked onchange="handleSeatCardSelection(${paxIdx}, this)" style="display:none;">
                                             <div class="es-card-content" style="border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; text-align: center; background: white; transition: all 0.2s; height:100%; display:flex; flex-direction:column; justify-content:center; align-items:center;">
-                                                <i class="fas fa-chair" style="color:var(--primary); font-size:1.2rem; margin-bottom:6px;"></i>
-                                                <span style="font-weight:700; color:#0f172a; font-size:0.9rem; line-height:1.2; margin-bottom:3px;">${escapeHtml(svc.description)}</span>
-                                                ${typeBadge}
-                                                ${priceHtml}
+                                                <i class="fas fa-times-circle" style="color:#94a3b8; font-size:1.2rem; margin-bottom:6px;"></i>
+                                                <span style="font-weight:600; color:#334155; font-size:0.85rem;">{{ __("No Seat Preference") }}</span>
+                                                <span style="font-size:0.75rem; color:#64748b; margin-top:2px;">{{ __("Assigned at Check-in") }}</span>
                                             </div>
                                         </label>`;
-                                });
-                                
+                                        
+                                    group.items.forEach(svc => {
+                                        if (svc.available === false || svc.status === 'occupied') return;
+                                        const numPrice = parseFloat(svc.price) || 0;
+                                        const priceHtml = numPrice <= 0
+                                            ? `<span class="badge" style="background:#ecfdf5; color:#059669; font-weight:800; font-size:0.8rem; padding:4px 8px; border-radius:6px; border:1px solid #a7f3d0;"><i class="fas fa-check-circle me-1"></i> {{ __('Free / Included') }}</span>`
+                                            : `<span style="color:#0f766e; font-weight:800; font-size:0.9rem;">+${numPrice.toFixed(2)} ${svc.currency}</span>`;
+
+                                        let typeBadge = '';
+                                        if (svc.type_text) {
+                                            let icon = 'fa-chair';
+                                            let tLower = svc.type_text.toLowerCase();
+                                            if (tLower.includes('window')) icon = 'fa-window-frame text-primary';
+                                            else if (tLower.includes('aisle')) icon = 'fa-walking text-info';
+                                            else if (tLower.includes('exit')) icon = 'fa-door-open text-warning';
+                                            typeBadge = `<span class="badge bg-light text-dark border font-weight-normal" style="font-size:0.72rem; margin-bottom:5px; padding: 3px 6px;"><i class="fas ${icon} me-1"></i> ${svc.type_text}</span>`;
+                                        }
+
+                                        paxHtml += `
+                                            <label class="es-card-option" style="cursor:pointer;" id="seat-card-opt-${paxIdx}-${svc.code}">
+                                                <input type="radio"
+                                                       name="extra_${key}_pax${paxIdx}"
+                                                       value="${svc.code}"
+                                                       data-field="${fieldName}"
+                                                       data-price="${numPrice}"
+                                                       data-desc="${escapeHtml(svc.description)}"
+                                                       data-pax="${paxIdx}"
+                                                       data-type="seat"
+                                                       data-currency="${svc.currency || 'SAR'}"
+                                                       data-flight-type="${ft}"
+                                                       onchange="handleSeatCardSelection(${paxIdx}, this)" style="display:none;">
+                                                <div class="es-card-content" style="border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; text-align: center; background: white; transition: all 0.2s; height:100%; display:flex; flex-direction:column; justify-content:center; align-items:center;">
+                                                    <i class="fas fa-chair" style="color:var(--primary); font-size:1.2rem; margin-bottom:6px;"></i>
+                                                    <span style="font-weight:700; color:#0f172a; font-size:0.9rem; line-height:1.2; margin-bottom:3px;">${escapeHtml(svc.description)}</span>
+                                                    ${typeBadge}
+                                                    <div class="seat-card-price-badge">${priceHtml}</div>
+                                                </div>
+                                            </label>`;
+                                    });
+                                    
+                                    paxHtml += `</div>`;
+                                }
                                 paxHtml += `</div>`;
-                            }
-                            paxHtml += `</div>`;
-                        });
-                    } else {
-                        paxHtml += emptyNotice.seat;
+                            });
+                        } else {
+                            paxHtml += emptyNotice.seat;
+                        }
                     }
                 } else {
                     flightTypes.forEach(ft => {
@@ -1909,18 +1929,50 @@ $(document).ready(function() {
                         const icon = typeIcons[category];
                         const fieldName = ft === 'inbound' ? `passengers[${paxIdx}][extra_services_inbound][]` : `passengers[${paxIdx}][extra_services_outbound][]`;
                         
+                        let rawItems = (group && group.items) ? group.items : [];
+                        let availableItems = rawItems;
+                        if (category === 'meal') {
+                            if (isInfant) {
+                                availableItems = rawItems.filter(svc => {
+                                    const code = String(svc.code || '').toUpperCase();
+                                    const desc = String(svc.description || '').toUpperCase();
+                                    return code === 'BBML' || code.includes('BABY') || code.includes('INFANT') || desc.includes('BABY') || desc.includes('INFANT') || desc.includes('رضيع') || desc.includes('أطفال');
+                                });
+                            } else {
+                                availableItems = rawItems.filter(svc => {
+                                    const code = String(svc.code || '').toUpperCase();
+                                    return code !== 'BBML' && !code.includes('BABY') && !code.includes('INFANT');
+                                });
+                            }
+                        }
+
                         paxHtml += `
                         <div class="mb-4">
                             <div style="font-weight: 700; color: #475569; font-size: 0.9rem; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
                                 <i class="fas ${icon}"></i> ${label}
                             </div>`;
                             
-                        if (!group || group.items.length === 0) {
-                            paxHtml += emptyNotice[category] || `
-                            <div style="background: white; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 15px; text-align: center; color: #64748b; font-size: 0.9rem;">
-                                <i class="fas fa-info-circle mb-2" style="font-size:1.2rem; color:#94a3b8;"></i><br>
-                                {{ __("No options available for") }} ${typeLabels[category]}
-                            </div>`;
+                        if (availableItems.length === 0) {
+                            if (category === 'meal' && isInfant) {
+                                paxHtml += `
+                                <div style="background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 12px; padding: 25px 20px; text-align: center; color: #475569;">
+                                    <div style="width: 44px; height: 44px; border-radius: 50%; background: #fef3c7; color: #d97706; display: inline-flex; align-items: center; justify-content: center; font-size: 1.2rem; margin-bottom: 8px;">
+                                        <i class="fas fa-baby-carriage"></i>
+                                    </div>
+                                    <div style="font-weight: 800; font-size: 0.92rem; color: #0f172a; margin-bottom: 4px;">
+                                        {{ __('Standard Adult Meals Not Suitable for Infants') }}
+                                    </div>
+                                    <div style="font-size: 0.78rem; color: #64748b; line-height: 1.4; max-width: 480px; margin: 0 auto;">
+                                        {{ __('Standard in-flight meals cannot be assigned to infants. Infant formula/food (BBML) may be requested directly on board where available from the cabin crew.') }}
+                                    </div>
+                                </div>`;
+                            } else {
+                                paxHtml += emptyNotice[category] || `
+                                <div style="background: white; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 15px; text-align: center; color: #64748b; font-size: 0.9rem;">
+                                    <i class="fas fa-info-circle mb-2" style="font-size:1.2rem; color:#94a3b8;"></i><br>
+                                    {{ __("No options available for") }} ${typeLabels[category]}
+                                </div>`;
+                            }
                         } else {
                             paxHtml += `
                             <div class="es-options-grid" style="display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));">
@@ -1932,7 +1984,7 @@ $(document).ready(function() {
                                     </div>
                                 </label>`;
                                 
-                            group.items.forEach(svc => {
+                            availableItems.forEach(svc => {
                                 const numPrice = parseFloat(svc.price) || 0;
                                 const priceHtml = numPrice <= 0
                                     ? `<span class="badge" style="background:#ecfdf5; color:#059669; font-weight:800; font-size:0.8rem; padding:4px 8px; border-radius:6px; border:1px solid #a7f3d0;"><i class="fas fa-check-circle me-1"></i> {{ __('Free / Included') }}</span>`
@@ -1974,6 +2026,11 @@ $(document).ready(function() {
             $(`#passenger-extras-${paxIdx}`).html(paxHtml);
         }
 
+        // Synchronize and disable taken seats across all passengers
+        if (window.syncAllSeatRadioCards) {
+            window.syncAllSeatRadioCards();
+        }
+
         // Define global switchPaxTab if it doesn't exist yet
         if (!window.switchPaxTab) {
             window.switchPaxTab = function(paxIdx, tabName) {
@@ -2001,6 +2058,28 @@ $(document).ready(function() {
                     .es-card-option:hover .es-card-content {
                         border-color: var(--primary);
                         transform: translateY(-2px);
+                    }
+                    .es-card-option.seat-disabled-taken {
+                        pointer-events: none !important;
+                        cursor: not-allowed !important;
+                    }
+                    .es-card-option.seat-disabled-taken .es-card-content {
+                        background: #f8fafc !important;
+                        border-color: #e2e8f0 !important;
+                        opacity: 0.55 !important;
+                        transform: none !important;
+                        box-shadow: none !important;
+                    }
+                    .seat-taken-badge {
+                        background: #f1f5f9;
+                        color: #475569;
+                        border: 1px solid #cbd5e1;
+                        padding: 3px 8px;
+                        border-radius: 6px;
+                        font-size: 0.72rem;
+                        font-weight: 700;
+                        margin-top: 5px;
+                        display: inline-block;
                     }
                 </style>
             `);
@@ -2223,6 +2302,26 @@ $(document).ready(function() {
     window.openVisualSeatMap = function(targetPaxIdx) {
         if (typeof targetPaxIdx !== 'undefined' && targetPaxIdx !== null) {
             currentSeatPaxIndex = parseInt(targetPaxIdx, 10);
+            let pType = $(`input[name="passengers[${currentSeatPaxIndex}][type]"]`).val() || 'adult';
+            if (pType === 'infant') {
+                // Find first non-infant
+                const extraContainers = $('[id^="passenger-extras-"]');
+                const count = extraContainers.length > 0 ? extraContainers.length : totalPax;
+                let foundNonInfant = false;
+                for (let k = 0; k < count; k++) {
+                    if (($(`input[name="passengers[${k}][type]"]`).val() || 'adult') !== 'infant') {
+                        currentSeatPaxIndex = k;
+                        foundNonInfant = true;
+                        break;
+                    }
+                }
+                if (!foundNonInfant) {
+                    if (typeof toastr !== 'undefined') {
+                        toastr.info('{{ __("Infants travel on lap - no separate seat required.") }}');
+                    }
+                    return;
+                }
+            }
         }
         // Extract raw seat services
         rawSeatServices = (window.rawServicesResponse || []).filter(s => s.type === 'seat');
@@ -2265,6 +2364,24 @@ $(document).ready(function() {
         const extraContainers = $('[id^="passenger-extras-"]');
         const count = extraContainers.length > 0 ? extraContainers.length : totalPax;
         for (let i = 0; i < count; i++) {
+            let pType = $(`input[name="passengers[${i}][type]"]`).val() || 'adult';
+            if (pType === 'infant') {
+                html += `
+                    <div class="seat-pax-card disabled-infant" style="opacity: 0.65; cursor: not-allowed; background: #f8fafc; border: 1.5px dashed #cbd5e1;">
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <div class="pax-card-name text-muted">
+                                <i class="fas fa-baby me-1 text-secondary"></i> {{ __("Passenger") }} ${i+1} ({{ __("Infant") }})
+                            </div>
+                            <span class="badge bg-light text-muted border" style="font-size:0.65rem;">{{ __("Lap Infant") }}</span>
+                        </div>
+                        <div class="pax-seat-badge-empty" style="color: #64748b; font-size: 0.75rem;">
+                            <i class="fas fa-ban me-1"></i> {{ __("No seat required (Travels on lap)") }}
+                        </div>
+                    </div>
+                `;
+                continue;
+            }
+
             let activeCls = i === currentSeatPaxIndex ? 'active' : '';
             let seat = selectedSeatsByPax[i];
             
@@ -2303,6 +2420,13 @@ $(document).ready(function() {
     }
 
     window.selectPaxForSeat = function(idx) {
+        let pType = $(`input[name="passengers[${idx}][type]"]`).val() || 'adult';
+        if (pType === 'infant') {
+            if (typeof toastr !== 'undefined') {
+                toastr.info('{{ __("Infants travel on lap - no separate seat is assigned.") }}');
+            }
+            return;
+        }
         currentSeatPaxIndex = idx;
         $('.seat-pax-card').removeClass('active');
         $($('.seat-pax-card')[idx]).addClass('active');
@@ -2575,11 +2699,15 @@ $(document).ready(function() {
         } else {
             selectedSeatsByPax[currentSeatPaxIndex] = { code, description: desc, price: parseFloat(price) || 0 }; // Select
             
-            // Auto advance to next passenger if available
+            // Auto advance to next passenger if available (skip infants)
             const extraContainers = $('[id^="passenger-extras-"]');
             const maxPax = extraContainers.length > 0 ? extraContainers.length : totalPax;
-            if (currentSeatPaxIndex < maxPax - 1) {
-                currentSeatPaxIndex++;
+            for (let nextPax = currentSeatPaxIndex + 1; nextPax < maxPax; nextPax++) {
+                let nextType = $(`input[name="passengers[${nextPax}][type]"]`).val() || 'adult';
+                if (nextType !== 'infant') {
+                    currentSeatPaxIndex = nextPax;
+                    break;
+                }
             }
         }
         
@@ -2606,6 +2734,9 @@ $(document).ready(function() {
             }
         });
 
+        if (window.syncAllSeatRadioCards) {
+            window.syncAllSeatRadioCards();
+        }
         updateExtraTotal();
         closeVisualSeatMap();
         
@@ -2616,7 +2747,9 @@ $(document).ready(function() {
 
     window.handleSeatCardSelection = function(paxIdx, elOrCode, maybeDesc, maybePrice) {
         let code, desc, price;
+        let el = null;
         if (elOrCode && typeof elOrCode === 'object' && ('value' in elOrCode || elOrCode.nodeType)) {
+            el = elOrCode;
             code = $(elOrCode).val();
             desc = $(elOrCode).data('desc') || '';
             price = parseFloat($(elOrCode).data('price')) || 0;
@@ -2626,13 +2759,95 @@ $(document).ready(function() {
             price = parseFloat(maybePrice) || 0;
         }
 
+        // Check if passenger is an infant
+        const paxType = $(`input[name="passengers[${paxIdx}][type]"]`).val() || 'adult';
+        if (paxType === 'infant') {
+            if (code) {
+                if (el) $(el).prop('checked', false);
+                $(`input[name*="seat_"][name*="pax${paxIdx}"][value=""]`).prop('checked', true);
+                if (typeof toastr !== 'undefined') {
+                    toastr.info('{{ __("Infants travel on lap - no separate seat is assigned.") }}');
+                }
+            }
+            delete selectedSeatsByPax[paxIdx];
+            $('.global-seat-selections-input').val(JSON.stringify(selectedSeatsByPax));
+            if (window.syncAllSeatRadioCards) window.syncAllSeatRadioCards();
+            updateExtraTotal();
+            return;
+        }
+
         if (!code) {
             delete selectedSeatsByPax[paxIdx];
         } else {
+            // Check if another passenger already has this seat selected
+            let conflictPax = null;
+            for (const [pId, sObj] of Object.entries(selectedSeatsByPax)) {
+                if (parseInt(pId, 10) !== parseInt(paxIdx, 10) && sObj && sObj.code === code) {
+                    conflictPax = parseInt(pId, 10) + 1;
+                    break;
+                }
+            }
+            if (conflictPax !== null) {
+                if (typeof toastr !== 'undefined') {
+                    toastr.warning(`{{ __('Seat already selected by another passenger in your group.') }} ({{ __('Passenger') }} ${conflictPax})`);
+                }
+                if (el) $(el).prop('checked', false);
+                $(`input[name*="seat_"][name*="pax${paxIdx}"][value=""]`).prop('checked', true);
+                delete selectedSeatsByPax[paxIdx];
+                if (window.syncAllSeatRadioCards) window.syncAllSeatRadioCards();
+                updateExtraTotal();
+                return;
+            }
             selectedSeatsByPax[paxIdx] = { code, description: desc, price: parseFloat(price) || 0 };
         }
         $('.global-seat-selections-input').val(JSON.stringify(selectedSeatsByPax));
+        if (window.syncAllSeatRadioCards) {
+            window.syncAllSeatRadioCards();
+        }
         updateExtraTotal();
+    };
+
+    window.syncAllSeatRadioCards = function() {
+        $('input[name*="seat_"][data-type="seat"]').each(function() {
+            const input = $(this);
+            const code = input.val();
+            const thisPaxIdx = parseInt(input.data('pax'), 10);
+            const cardOption = input.closest('.es-card-option');
+            const cardContent = cardOption.find('.es-card-content');
+
+            if (!code) return; // Skip "No Seat Preference"
+
+            let isTakenByOther = false;
+            let otherPaxNum = null;
+
+            for (const [pId, seatObj] of Object.entries(selectedSeatsByPax)) {
+                if (parseInt(pId, 10) !== thisPaxIdx && seatObj && seatObj.code === code) {
+                    isTakenByOther = true;
+                    otherPaxNum = parseInt(pId, 10) + 1;
+                    break;
+                }
+            }
+
+            if (isTakenByOther) {
+                input.prop('disabled', true);
+                if (input.is(':checked')) {
+                    input.prop('checked', false);
+                    $(`input[name*="seat_"][name*="pax${thisPaxIdx}"][value=""]`).prop('checked', true);
+                }
+                cardOption.addClass('seat-disabled-taken');
+                if (cardContent.find('.seat-taken-badge').length === 0) {
+                    cardContent.append(`
+                        <span class="seat-taken-badge">
+                            <i class="fas fa-user-check me-1"></i>{{ __("Selected by Pax") }} ${otherPaxNum}
+                        </span>
+                    `);
+                }
+            } else {
+                input.prop('disabled', false);
+                cardOption.removeClass('seat-disabled-taken');
+                cardContent.find('.seat-taken-badge').remove();
+            }
+        });
     };
 
     // ═══ PASSPORT OCR LOGIC WITH MODAL & CROPPER ═══

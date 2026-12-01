@@ -176,9 +176,9 @@ trait HotelBookingFinalizer
             }
 
             $voucherFile = $voucherPath ?: $booking->invoice_path;
-            \Illuminate\Support\Facades\Mail::to($recipientEmail)->send(new \App\Mail\HotelBookingConfirmedMail($booking, $voucherFile));
+            \Illuminate\Support\Facades\Mail::to($recipientEmail)->queue(new \App\Mail\HotelBookingConfirmedMail($booking, $voucherFile));
 
-            Log::info("HotelConfirmationEmail: Successfully sent confirmation email to {$recipientEmail} for Booking #{$booking->id} (Ref: {$booking->reference_num})");
+            Log::info("HotelConfirmationEmail: Successfully queued confirmation email for {$recipientEmail} for Booking #{$booking->id} (Ref: {$booking->reference_num})");
 
         } catch (\Exception $e) {
             Log::error("HotelConfirmationEmail: Failed to send email for Booking #{$booking->id}: " . $e->getMessage());
