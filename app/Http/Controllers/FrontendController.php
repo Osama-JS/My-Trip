@@ -1241,20 +1241,75 @@ class FrontendController extends Controller
             }
         }
 
-        // Validate Passenger Passport Expiration Dates (Prevent expired passports)
+        // Validate Passenger DOB & Passport Expiration Dates
         $passengers = $request->input('passengers', []);
         $isPassportMandatory = $request->input('IsPassportMandatory') === 'true' || $request->input('IsPassportMandatory') === '1' || $request->input('IsPassportMandatory') === true;
         $departDateStr = $request->input('departDate');
-        $departDate = $departDateStr ? \Carbon\Carbon::parse($departDateStr)->startOfDay() : null;
+        $returnDateStr = $request->input('returnDate');
+        $departDate = $departDateStr ? \Carbon\Carbon::parse($departDateStr)->startOfDay() : \Carbon\Carbon::today();
+        $lastTravelDate = $returnDateStr ? \Carbon\Carbon::parse($returnDateStr)->startOfDay() : $departDate->copy();
 
         if (is_array($passengers)) {
             foreach ($passengers as $idx => $pax) {
+                $paxType = strtolower(trim($pax['type'] ?? 'adult'));
+                $dob = trim((string)($pax['dob'] ?? ''));
                 $expiry = $pax['passport_expiry_date'] ?? ($pax['passport_expiry'] ?? null);
                 $passportNo = trim($pax['passport_no'] ?? '');
                 $issueCountry = trim($pax['passport_issue_country'] ?? '');
                 $paxNum = $idx + 1;
                 $paxName = trim(($pax['first_name'] ?? '') . ' ' . ($pax['last_name'] ?? ''));
                 $paxLabel = $paxName ? "($paxName)" : "#$paxNum";
+
+                // Validate Date of Birth (DOB)
+                if (empty($dob)) {
+                    $msg = app()->getLocale() == 'ar'
+                        ? "يرجى إدخال تاريخ الميلاد للمسافر $paxLabel."
+                        : "Please enter the date of birth for passenger $paxLabel.";
+                    return back()->with('error', $msg)->withInput();
+                }
+
+                try {
+                    $dobCarbon = \Carbon\Carbon::parse($dob)->startOfDay();
+                    if ($dobCarbon->gt(\Carbon\Carbon::today())) {
+                        $msg = app()->getLocale() == 'ar'
+                            ? "تاريخ الميلاد للمسافر $paxLabel لا يمكن أن يكون في المستقبل."
+                            : "Date of birth for passenger $paxLabel cannot be in the future.";
+                        return back()->with('error', $msg)->withInput();
+                    }
+
+                    if ($paxType === 'infant') {
+                        // Must be strictly under 2 years old on the last travel date
+                        $infantMinDob = $lastTravelDate->copy()->subYears(2)->addDay();
+                        if ($dobCarbon->lt($infantMinDob)) {
+                            $msg = app()->getLocale() == 'ar'
+                                ? "تاريخ ميلاد الرضيع $paxLabel ($dob) غير صالح. يجب أن يكون عمر الرضيع أقل من سنتين في تاريخ الرحلة."
+                                : "Invalid Infant DOB for $paxLabel ($dob). Infant must be under 2 years old on the travel date.";
+                            return back()->with('error', $msg)->withInput();
+                        }
+                    } elseif ($paxType === 'child') {
+                        $childMinDob = $lastTravelDate->copy()->subYears(12)->addDay();
+                        $childMaxDob = $departDate->copy()->subYears(2);
+                        if ($dobCarbon->lt($childMinDob) || $dobCarbon->gt($childMaxDob)) {
+                            $msg = app()->getLocale() == 'ar'
+                                ? "تاريخ ميلاد الطفل $paxLabel ($dob) غير صالح. يجب أن يكون عمر الطفل بين سنتين و 12 سنة في تاريخ الرحلة."
+                                : "Invalid Child DOB for $paxLabel ($dob). Child must be between 2 and 12 years old on the travel date.";
+                            return back()->with('error', $msg)->withInput();
+                        }
+                    } elseif ($paxType === 'adult') {
+                        $adultMaxDob = $departDate->copy()->subYears(12);
+                        if ($dobCarbon->gt($adultMaxDob)) {
+                            $msg = app()->getLocale() == 'ar'
+                                ? "تاريخ ميلاد البالغ $paxLabel ($dob) غير صالح. يجب أن يكون عمر البالغ 12 سنة فأكثر."
+                                : "Invalid Adult DOB for $paxLabel ($dob). Adult must be at least 12 years old.";
+                            return back()->with('error', $msg)->withInput();
+                        }
+                    }
+                } catch (\Exception $e) {
+                    $msg = app()->getLocale() == 'ar'
+                        ? "صيغة تاريخ الميلاد غير صالحة للمسافر $paxLabel."
+                        : "Invalid date of birth format for passenger $paxLabel.";
+                    return back()->with('error', $msg)->withInput();
+                }
 
                 if ($isPassportMandatory) {
                     if (empty($passportNo)) {

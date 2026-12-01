@@ -87,8 +87,16 @@
                 <input type="text" name="passengers[{{ $index }}][last_name]" class="fe-input" required value="{{ old("passengers.{$index}.last_name", $savedPax['last_name'] ?? '') }}" placeholder="{{ __('Last name') }}">
             </div>
             <div class="fe-form-group">
-                <label class="fe-label">{{ __('Date of Birth') }}</label>
+                <label class="fe-label">
+                    {{ __('Date of Birth') }} <span class="text-danger" style="color:red;">*</span>
+                    @if($type == 'infant')
+                        <span style="font-weight:500;color:var(--gray-400);font-size:0.75rem;margin-inline-start:4px;">({{ app()->getLocale() == 'ar' ? 'أقل من سنتين' : 'Under 2 yrs' }})</span>
+                    @elseif($type == 'child')
+                        <span style="font-weight:500;color:var(--gray-400);font-size:0.75rem;margin-inline-start:4px;">({{ app()->getLocale() == 'ar' ? '2 - 11 سنة' : '2 - 11 yrs' }})</span>
+                    @endif
+                </label>
                 <input type="text" name="passengers[{{ $index }}][dob]" class="fe-input dob-picker-{{ $type }}" required readonly value="{{ old("passengers.{$index}.dob", $savedPax['dob'] ?? '') }}" placeholder="YYYY-MM-DD">
+                <div class="invalid-feedback dob-error-{{ $index }}" style="display: none; font-size: 0.8rem; font-weight: 600; color: #dc2626; margin-top: 4px;"></div>
             </div>
         </div>
 

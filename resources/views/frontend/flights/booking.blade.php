@@ -3230,28 +3230,155 @@ $(document).ready(function() {
         window.flightDraftManager = new BookingDraftManager('#flightBookingForm', 'flight_{{ md5(url()->full()) }}');
     }
 
-    // Initialize Flatpickr for Birthday - Adult (> 12y)
-    flatpickr(".dob-picker-adult", {
-        dateFormat: "Y-m-d",
-        maxDate: new Date().setFullYear(new Date().getFullYear() - 12),
-        defaultDate: new Date().setFullYear(new Date().getFullYear() - 30),
-        locale: "{{ app()->getLocale() }}",
+    // Helper to format a JS Date as YYYY-MM-DD in local time
+    function formatLocalYmd(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+
+    function parseYmdLocal(str) {
+        if (!str || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return null;
+        const parts = str.split('-').map(Number);
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+
+    // Anchor age boundaries to actual flight dates (IATA / Travelopro rules)
+    const todayDateObj = new Date();
+    todayDateObj.setHours(0, 0, 0, 0);
+    const todayYmd = formatLocalYmd(todayDateObj);
+
+    const departDateRefStr = "{{ $details['departDate'] ?? '' }}";
+    const returnDateRefStr = "{{ $details['returnDate'] ?? '' }}";
+    const departRefDate = parseYmdLocal(departDateRefStr) || new Date(todayDateObj.getTime());
+    const lastTravelRefDate = parseYmdLocal(returnDateRefStr) || new Date(departRefDate.getTime());
+
+    // Adult: >= 12 years old on departure date
+    const adultMaxDobDate = new Date(departRefDate.getFullYear() - 12, departRefDate.getMonth(), departRefDate.getDate());
+    const adultDefaultDobDate = new Date(todayDateObj.getFullYear() - 30, todayDateObj.getMonth(), todayDateObj.getDate());
+
+    // Child: >= 2 years old on departure date AND strictly < 12 years old on last travel date
+    const childMinDobDate = new Date(lastTravelRefDate.getFullYear() - 12, lastTravelRefDate.getMonth(), lastTravelRefDate.getDate() + 1);
+    const childMaxDobDate = new Date(departRefDate.getFullYear() - 2, departRefDate.getMonth(), departRefDate.getDate());
+
+    // Infant: strictly < 2 years old on last travel date AND <= today
+    const infantMinDobDate = new Date(lastTravelRefDate.getFullYear() - 2, lastTravelRefDate.getMonth(), lastTravelRefDate.getDate() + 1);
+
+    function validateSingleDob($input, showRequiredError = false) {
+        if (!$input || !$input.length) return true;
+        const val = ($input.val() || '').trim();
+        const nameAttr = $input.attr('name') || '';
+        const match = nameAttr.match(/passengers\[(\d+)\]/);
+        const idx = match ? match[1] : '';
+        const paxType = idx !== '' ? ($(`input[name="passengers[${idx}][type]"]`).val() || 'adult') : 'adult';
+        const $err = idx !== '' ? $('.dob-error-' + idx) : $input.siblings('.invalid-feedback');
+        const isAr = "{{ app()->getLocale() }}" === "ar";
+
+        if (!val) {
+            if (showRequiredError) {
+                $input.addClass('is-invalid');
+                const msg = isAr ? 'يرجى اختيار تاريخ الميلاد.' : 'Please select a date of birth.';
+                if ($err.length) $err.text(msg).show();
+                return false;
+            }
+            $input.removeClass('is-invalid');
+            if ($err.length) $err.hide().text('');
+            return true;
+        }
+
+        const dobDate = parseYmdLocal(val);
+        let errorMsg = '';
+
+        if (!dobDate || isNaN(dobDate.getTime()) || dobDate > todayDateObj) {
+            errorMsg = isAr ? 'تاريخ الميلاد غير صالح.' : 'Invalid date of birth.';
+        } else if (paxType === 'infant') {
+            if (dobDate < infantMinDobDate) {
+                errorMsg = isAr
+                    ? 'يجب أن يكون عمر الرضيع أقل من سنتين في تاريخ الرحلة.'
+                    : 'Infant must be under 2 years old on the travel date.';
+            }
+        } else if (paxType === 'child') {
+            if (dobDate < childMinDobDate || dobDate > childMaxDobDate) {
+                errorMsg = isAr
+                    ? 'يجب أن يكون عمر الطفل بين سنتين و 12 سنة في تاريخ الرحلة.'
+                    : 'Child must be between 2 and 12 years old on the travel date.';
+            }
+        } else if (paxType === 'adult') {
+            if (dobDate > adultMaxDobDate) {
+                errorMsg = isAr
+                    ? 'يجب أن يكون عمر البالغ 12 سنة فأكثر في تاريخ المغادرة.'
+                    : 'Adult must be at least 12 years old on the departure date.';
+            }
+        }
+
+        if (errorMsg) {
+            $input.addClass('is-invalid');
+            if ($err.length) $err.text(errorMsg).show();
+            return false;
+        }
+
+        $input.removeClass('is-invalid');
+        if ($err.length) $err.hide().text('');
+        if (idx !== '') {
+            $('#hidden_dob_' + idx).val(val);
+            $('.ai-display-dob-' + idx).text(val);
+        }
+        return true;
+    }
+
+    // Initialize Flatpickr for Birthday - Adult (>= 12y)
+    document.querySelectorAll(".dob-picker-adult").forEach(function(el) {
+        const opts = {
+            dateFormat: "Y-m-d",
+            maxDate: formatLocalYmd(adultMaxDobDate),
+            disableMobile: "true",
+            locale: "{{ app()->getLocale() }}",
+            onChange: function(selectedDates, dateStr, instance) {
+                validateSingleDob($(instance.element), true);
+            },
+            onClose: function(selectedDates, dateStr, instance) {
+                validateSingleDob($(instance.element), false);
+            }
+        };
+        if (!el.value || !el.value.trim()) {
+            opts.defaultDate = formatLocalYmd(adultDefaultDobDate);
+        }
+        flatpickr(el, opts);
     });
 
-    // Initialize Flatpickr for Birthday - Child (2y to 12y)
-    flatpickr(".dob-picker-child", {
-        dateFormat: "Y-m-d",
-        minDate: new Date().setFullYear(new Date().getFullYear() - 12),
-        maxDate: new Date().setFullYear(new Date().getFullYear() - 2),
-        locale: "{{ app()->getLocale() }}",
+    // Initialize Flatpickr for Birthday - Child (2y to <12y)
+    document.querySelectorAll(".dob-picker-child").forEach(function(el) {
+        flatpickr(el, {
+            dateFormat: "Y-m-d",
+            minDate: formatLocalYmd(childMinDobDate),
+            maxDate: formatLocalYmd(childMaxDobDate),
+            disableMobile: "true",
+            locale: "{{ app()->getLocale() }}",
+            onChange: function(selectedDates, dateStr, instance) {
+                validateSingleDob($(instance.element), true);
+            },
+            onClose: function(selectedDates, dateStr, instance) {
+                validateSingleDob($(instance.element), false);
+            }
+        });
     });
 
-    // Initialize Flatpickr for Birthday - Infant (< 2y)
-    flatpickr(".dob-picker-infant", {
-        dateFormat: "Y-m-d",
-        minDate: new Date().setFullYear(new Date().getFullYear() - 2),
-        maxDate: "today",
-        locale: "{{ app()->getLocale() }}",
+    // Initialize Flatpickr for Birthday - Infant (< 2y on travel date)
+    document.querySelectorAll(".dob-picker-infant").forEach(function(el) {
+        flatpickr(el, {
+            dateFormat: "Y-m-d",
+            minDate: formatLocalYmd(infantMinDobDate),
+            maxDate: todayYmd,
+            disableMobile: "true",
+            locale: "{{ app()->getLocale() }}",
+            onChange: function(selectedDates, dateStr, instance) {
+                validateSingleDob($(instance.element), true);
+            },
+            onClose: function(selectedDates, dateStr, instance) {
+                validateSingleDob($(instance.element), false);
+            }
+        });
     });
 
     // Initialize Flatpickr for Passport Expiry (Strictly future dates only)
@@ -3351,6 +3478,47 @@ $(document).ready(function() {
         let flightDepartStr = "{{ $details['departDate'] ?? '' }}";
         let flightDepartDate = flightDepartStr ? new Date(flightDepartStr) : null;
         if (flightDepartDate) flightDepartDate.setHours(0, 0, 0, 0);
+
+        // 0. Validate Date of Birth (DOB) for ALL passengers (readonly bypasses HTML5 required)
+        const isArLocale = "{{ app()->getLocale() }}" === "ar";
+        for (let i = 0; i < totalPax; i++) {
+            let dobInput = $('input[name="passengers[' + i + '][dob]"]');
+            let dobVal = (dobInput.length && dobInput.val() ? dobInput.val() : $('#hidden_dob_' + i).val()) || '';
+            dobVal = dobVal.trim();
+            let paxType = ($('input[name="passengers[' + i + '][type]"]').val() || 'adult').toLowerCase();
+            let typeLabel = paxType === 'infant'
+                ? (isArLocale ? 'رضيع' : 'Infant')
+                : (paxType === 'child' ? (isArLocale ? 'طفل' : 'Child') : (isArLocale ? 'بالغ' : 'Adult'));
+
+            if (!dobVal) {
+                e.preventDefault();
+                if (dobInput.length && dobInput.is(':visible')) {
+                    validateSingleDob(dobInput, true);
+                    $('html, body').animate({ scrollTop: dobInput.offset().top - 140 }, 400);
+                    dobInput.focus();
+                    if (dobInput[0] && dobInput[0]._flatpickr) {
+                        dobInput[0]._flatpickr.open();
+                    }
+                }
+                let errMsg = isArLocale
+                    ? `يرجى إدخال تاريخ الميلاد للمسافر #${i + 1} (${typeLabel}).`
+                    : `Please enter the date of birth for passenger #${i + 1} (${typeLabel}).`;
+                showSubmitError(errMsg);
+                return false;
+            }
+
+            if (dobInput.length && dobInput.is(':visible') && !validateSingleDob(dobInput, true)) {
+                e.preventDefault();
+                let inlineMsg = $('.dob-error-' + i).text().trim();
+                let errMsg = inlineMsg
+                    ? `${isArLocale ? 'المسافر' : 'Passenger'} #${i + 1} (${typeLabel}): ${inlineMsg}`
+                    : (isArLocale ? `تاريخ الميلاد غير صالح للمسافر #${i + 1} (${typeLabel}).` : `Invalid date of birth for passenger #${i + 1} (${typeLabel}).`);
+                showSubmitError(errMsg);
+                $('html, body').animate({ scrollTop: dobInput.offset().top - 140 }, 400);
+                dobInput.focus();
+                return false;
+            }
+        }
 
         // 1. Validate Passport Expiry Date for ALL passengers (cannot be in past/expired)
         for (let i = 0; i < totalPax; i++) {
