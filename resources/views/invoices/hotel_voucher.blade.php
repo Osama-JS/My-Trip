@@ -810,6 +810,12 @@
                                     $adultTitles = isset($room['adult']['title']) 
                                         ? (is_array($room['adult']['title']) ? $room['adult']['title'] : [$room['adult']['title']]) 
                                         : [];
+                                    $adultDobs = isset($room['adult']['dob'])
+                                        ? (is_array($room['adult']['dob']) ? $room['adult']['dob'] : [$room['adult']['dob']])
+                                        : [];
+                                    $adultNats = isset($room['adult']['nationality'])
+                                        ? (is_array($room['adult']['nationality']) ? $room['adult']['nationality'] : [$room['adult']['nationality']])
+                                        : [];
                                 @endphp
                                 @foreach($adultFirstNames as $ai => $afn)
                                     @php $guestIndex++; @endphp
@@ -818,8 +824,8 @@
                                         <td style="text-align: center; font-weight: 700; color: #041741;">{{ $room['room_no'] ?? $loop->parent->iteration }}</td>
                                         <td style="font-weight: 700; color: #1a1f36;">{{ $adultTitles[$ai] ?? 'Mr' }} {{ $afn }} {{ $adultLastNames[$ai] ?? '' }}</td>
                                         <td><span class="pax-badge">{{ __('Adult') }}</span></td>
-                                        <td style="font-size: 9.5px; font-weight: 600; color: #1e293b;">-</td>
-                                        <td style="font-size: 9.5px;">-</td>
+                                        <td style="font-size: 9.5px; font-weight: 600; color: #1e293b;">{{ $formatVoucherNationality($adultNats[$ai] ?? null) }}</td>
+                                        <td style="font-size: 9.5px; line-height: 1.3;">{!! $formatVoucherAgeDob($adultDobs[$ai] ?? null, null) !!}</td>
                                         <td style="text-align: center;">
                                             @if($guestIndex === 1)
                                                 <span style="background: #e0f2fe; color: #0369a1; padding: 2px 6px; border-radius: 3px; font-size: 8px; font-weight: 800;">{{ __('Lead Guest') }}</span>
@@ -841,6 +847,15 @@
                                     $childTitles = isset($room['child']['title']) 
                                         ? (is_array($room['child']['title']) ? $room['child']['title'] : [$room['child']['title']]) 
                                         : [];
+                                    $childDobs = isset($room['child']['dob'])
+                                        ? (is_array($room['child']['dob']) ? $room['child']['dob'] : [$room['child']['dob']])
+                                        : [];
+                                    $childNats = isset($room['child']['nationality'])
+                                        ? (is_array($room['child']['nationality']) ? $room['child']['nationality'] : [$room['child']['nationality']])
+                                        : [];
+                                    $childAgesArr = isset($room['child']['age'])
+                                        ? (is_array($room['child']['age']) ? $room['child']['age'] : [$room['child']['age']])
+                                        : [];
                                 @endphp
                                 @foreach($childFirstNames as $ci => $cfn)
                                     @php 
@@ -857,8 +872,8 @@
                                         <td style="text-align: center; font-weight: 700; color: #041741;">{{ $room['room_no'] ?? $loop->parent->iteration }}</td>
                                         <td style="font-weight: 700; color: #1a1f36;">{{ $cTitle }} {{ $cfn }} {{ $childLastNames[$ci] ?? '' }}</td>
                                         <td><span class="pax-badge">{{ __('Child') }}</span></td>
-                                        <td style="font-size: 9.5px; font-weight: 600; color: #1e293b;">-</td>
-                                        <td style="font-size: 9.5px;">-</td>
+                                        <td style="font-size: 9.5px; font-weight: 600; color: #1e293b;">{{ $formatVoucherNationality($childNats[$ci] ?? null) }}</td>
+                                        <td style="font-size: 9.5px; line-height: 1.3;">{!! $formatVoucherAgeDob($childDobs[$ci] ?? null, $childAgesArr[$ci] ?? null) !!}</td>
                                         <td style="text-align: center;">
                                             @if($guestIndex === 1)
                                                 <span style="background: #e0f2fe; color: #0369a1; padding: 2px 6px; border-radius: 3px; font-size: 8px; font-weight: 800;">{{ __('Lead Guest') }}</span>
