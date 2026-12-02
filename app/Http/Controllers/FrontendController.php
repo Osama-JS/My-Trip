@@ -503,6 +503,10 @@ class FrontendController extends Controller
         $rooms = (int) $request->get('rooms', 1);
         $paxInput = $request->get('pax', []);
         $paxDetails = [];
+        $checkInCarbon = \Carbon\Carbon::parse($request->get('checkIn'))->startOfDay();
+        $todayCarbon = \Carbon\Carbon::today();
+        $adultMaxDob = $checkInCarbon->copy()->subYears(13);
+        $adultMinDob = $todayCarbon->copy()->subYears(120);
 
         for ($i = 1; $i <= $rooms; $i++) {
             $roomPax = [
@@ -512,24 +516,76 @@ class FrontendController extends Controller
 
             // Capture all adults for this room
             $roomAdults = $paxInput[$i]['adult'] ?? [];
-            foreach ($roomAdults as $adult) {
+            foreach ($roomAdults as $adultIdx => $adult) {
                 if (empty($adult['firstName']) || empty($adult['lastName'])) {
                      return back()->with('error', __('Please enter first and last name for all adults in Room :n', ['n' => $i]))->withInput();
                 }
+
+                $adultDob = trim((string)($adult['dob'] ?? ''));
+                if (empty($adultDob)) {
+                    $msg = app()->getLocale() == 'ar'
+                        ? "يرجى إدخال تاريخ الميلاد لجميع البالغين في الغرفة {$i}."
+                        : "Please enter the date of birth for all adults in Room {$i}.";
+                    return back()->with('error', $msg)->withInput();
+                }
+                try {
+                    $dobCarbon = \Carbon\Carbon::parse($adultDob)->startOfDay();
+                    if ($dobCarbon->gt($todayCarbon) || $dobCarbon->gt($adultMaxDob) || $dobCarbon->lt($adultMinDob)) {
+                        $msg = app()->getLocale() == 'ar'
+                            ? "تاريخ ميلاد البالغ في الغرفة {$i} غير صالح. يجب أن يكون عمر البالغ 13 سنة فأكثر."
+                            : "Invalid Adult Date of Birth in Room {$i}. Adult guest must be at least 13 years old.";
+                        return back()->with('error', $msg)->withInput();
+                    }
+                    $adultDob = $dobCarbon->format('Y-m-d');
+                } catch (\Exception $e) {
+                    $msg = app()->getLocale() == 'ar'
+                        ? "صيغة تاريخ الميلاد غير صالحة للبالغ في الغرفة {$i}."
+                        : "Invalid Date of Birth format for adult in Room {$i}.";
+                    return back()->with('error', $msg)->withInput();
+                }
+
                 $roomPax['pax'][] = [
                     'type' => 'AD',
                     'Title' => $adult['title'] ?? 'Mr',
                     'FirstName' => $adult['firstName'] ?? '',
                     'LastName' => $adult['lastName'] ?? '',
+                    'dob' => $adultDob,
                 ];
             }
 
             // Capture all children for this room
             $roomChildren = $paxInput[$i]['child'] ?? [];
-            foreach ($roomChildren as $child) {
+            foreach ($roomChildren as $childIdx => $child) {
                 if (empty($child['firstName']) || empty($child['lastName'])) {
                      return back()->with('error', __('Please enter first and last name for all children in Room :n', ['n' => $i]))->withInput();
                 }
+
+                $childAge = (int) ($child['age'] ?? 0);
+                $childDob = trim((string)($child['dob'] ?? ''));
+                if (empty($childDob)) {
+                    $msg = app()->getLocale() == 'ar'
+                        ? "يرجى إدخال تاريخ الميلاد لجميع الأطفال في الغرفة {$i}."
+                        : "Please enter the date of birth for all children in Room {$i}.";
+                    return back()->with('error', $msg)->withInput();
+                }
+                try {
+                    $dobCarbon = \Carbon\Carbon::parse($childDob)->startOfDay();
+                    $maxAllowedAge = $childAge > 12 ? $childAge : 12;
+                    $childMinDob = $checkInCarbon->copy()->subYears($maxAllowedAge + 1)->addDay();
+                    if ($dobCarbon->gt($todayCarbon) || $dobCarbon->lt($childMinDob)) {
+                        $msg = app()->getLocale() == 'ar'
+                            ? "تاريخ ميلاد الطفل في الغرفة {$i} غير صالح. لا يجب أن يتجاوز عمر الطفل {$maxAllowedAge} سنة في تاريخ تسجيل الدخول."
+                            : "Invalid Child Date of Birth in Room {$i}. Child age must not exceed {$maxAllowedAge} years on check-in date.";
+                        return back()->with('error', $msg)->withInput();
+                    }
+                    $childDob = $dobCarbon->format('Y-m-d');
+                } catch (\Exception $e) {
+                    $msg = app()->getLocale() == 'ar'
+                        ? "صيغة تاريخ الميلاد غير صالحة للطفل في الغرفة {$i}."
+                        : "Invalid Date of Birth format for child in Room {$i}.";
+                    return back()->with('error', $msg)->withInput();
+                }
+
                 $childTitle = $child['title'] ?? 'Master';
                 if (in_array(strtoupper($childTitle), ['MR', 'MR.'])) {
                     $childTitle = 'Master';
@@ -539,7 +595,8 @@ class FrontendController extends Controller
                     'Title' => $childTitle,
                     'FirstName' => $child['firstName'] ?? '',
                     'LastName' => $child['lastName'] ?? '',
-                    'Age' => (int) ($child['age'] ?? 0),
+                    'Age' => $childAge,
+                    'dob' => $childDob,
                 ];
             }
 
@@ -653,6 +710,7 @@ class FrontendController extends Controller
                         'first_name'       => $pax['FirstName'] ?? '',
                         'last_name'        => $pax['LastName'] ?? '',
                         'title'            => $title,
+                        'dob'              => $pax['dob'] ?? null,
                         'passenger_type'   => $type,
                     ]);
                 }

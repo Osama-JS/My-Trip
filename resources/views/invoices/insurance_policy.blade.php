@@ -635,6 +635,18 @@
         </table>
 
         <!-- ─── INSURED TRAVELERS TABLE ─── -->
+        @php
+            $travelers = $policy->insured_passengers ?? [];
+            $hasRealPassport = false;
+            foreach ($travelers as $tCheck) {
+                $pVal = strtoupper(trim((string)($tCheck['passport_no'] ?? ($tCheck['passport'] ?? ($tCheck['passport_number'] ?? '')))));
+                if ($pVal !== '' && !in_array($pVal, ['-', 'REG', 'N/A', 'NULL'])) {
+                    $hasRealPassport = true;
+                    break;
+                }
+            }
+            $showPassportCol = ($policy->booking_type !== 'hotel') || $hasRealPassport;
+        @endphp
         <div class="section-title" style="margin-top: 4px;">
             🧳 {{ __('Insured Persons / Travelers') }}
         </div>
@@ -642,27 +654,26 @@
             <thead>
                 <tr>
                     <th width="6%">#</th>
-                    <th width="32%">
+                    <th width="{{ $showPassportCol ? '32%' : '42%' }}">
                         👤 {{ __('Full Name (As in Passport)') }}
                     </th>
+                    @if($showPassportCol)
                     <th width="18%">
                         🎫 {{ __('Passport Number') }}
                     </th>
-                    <th width="14%">
+                    @endif
+                    <th width="{{ $showPassportCol ? '14%' : '16%' }}">
                         🌍 {{ __('Nationality') }}
                     </th>
-                    <th width="16%">
+                    <th width="{{ $showPassportCol ? '16%' : '20%' }}">
                         📅 {{ __('Date of Birth') }}
                     </th>
-                    <th width="14%">
+                    <th width="{{ $showPassportCol ? '14%' : '16%' }}">
                         {{ __('Type') }}
                     </th>
                 </tr>
             </thead>
             <tbody>
-                @php
-                    $travelers = $policy->insured_passengers ?? [];
-                @endphp
                 @if(count($travelers) > 0)
                     @foreach($travelers as $idx => $t)
                         @php
@@ -681,9 +692,11 @@
                         <tr>
                             <td style="color:#9ca3af; font-weight:700;">{{ str_pad($idx + 1, 2, '0', STR_PAD_LEFT) }}</td>
                             <td style="font-weight: 700; color: #1a1f36;">{{ strtoupper($t['first_name'] ?? ($t['name'] ?? 'TRAVELER')) }} {{ strtoupper($t['last_name'] ?? '') }}</td>
+                            @if($showPassportCol)
                             <td>
                                 <span class="passport-badge">{{ strtoupper($t['passport_no'] ?? ($t['passport'] ?? ($t['passport_number'] ?? '-'))) }}</span>
                             </td>
+                            @endif
                             <td>{{ strtoupper($t['nationality'] ?? 'SA') }}</td>
                             <td dir="ltr">{{ $formattedDob }}</td>
                             <td>{{ ucfirst($t['type'] ?? 'Adult') }}</td>
@@ -693,9 +706,11 @@
                     <tr>
                         <td style="color:#9ca3af; font-weight:700;">01</td>
                         <td style="font-weight: 700; color: #1a1f36;">{{ strtoupper($holderName) }}</td>
+                        @if($showPassportCol)
                         <td>
-                            <span class="passport-badge">{{ $policy->user->passport_number ?? 'REGISTERED' }}</span>
+                            <span class="passport-badge">{{ $policy->user->passport_number ?? '-' }}</span>
                         </td>
+                        @endif
                         <td>{{ strtoupper($policy->user->nationality ?? 'SA') }}</td>
                         <td dir="ltr">-</td>
                         <td>{{ __('Primary') }}</td>

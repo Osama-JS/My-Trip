@@ -567,19 +567,35 @@ class PaymentWebController extends Controller
                     $passengers[] = [
                         'first_name' => $p->first_name ?? $p->passenger_name ?? 'Traveler',
                         'last_name'  => $p->last_name ?? '',
-                        'passport_no'=> $p->passport_no ?? $p->passport_number ?? 'REG',
+                        'passport_no'=> $p->passport_no ?? $p->passport_number ?? ($type === 'hotel' ? null : 'REG'),
                         'nationality'=> $p->nationality ?? 'SA',
                         'dob'        => $dobFormatted,
                         'phone'      => $p->phone ?? ($booking->contact_phone ?? ($booking->user?->phone ?? null)),
                         'type'       => $p->passenger_type ?? ($p->type ?? 'adult'),
                     ];
                 }
+            } elseif ($type === 'hotel' && !empty($booking->pax_details) && is_array($booking->pax_details)) {
+                foreach ($booking->pax_details as $room) {
+                    foreach (($room['pax'] ?? []) as $pax) {
+                        $rawDob = $pax['dob'] ?? null;
+                        $dobFormatted = is_string($rawDob) && !empty($rawDob) ? substr($rawDob, 0, 10) : null;
+                        $passengers[] = [
+                            'first_name' => $pax['FirstName'] ?? $pax['firstName'] ?? 'Traveler',
+                            'last_name'  => $pax['LastName'] ?? $pax['lastName'] ?? '',
+                            'passport_no'=> $pax['passport_no'] ?? $pax['passport_number'] ?? null,
+                            'nationality'=> $pax['nationality'] ?? 'SA',
+                            'dob'        => $dobFormatted,
+                            'phone'      => $booking->contact_phone ?? ($booking->user?->phone ?? null),
+                            'type'       => (isset($pax['type']) && strtoupper($pax['type']) === 'CH') ? 'child' : 'adult',
+                        ];
+                    }
+                }
             } else {
                 $user = $booking->user;
                 $passengers[] = [
                     'first_name' => $user?->name ?? 'Traveler',
                     'last_name'  => '',
-                    'passport_no'=> $user?->passport_number ?? 'REG',
+                    'passport_no'=> $user?->passport_number ?? ($type === 'hotel' ? null : 'REG'),
                     'nationality'=> $user?->nationality ?? 'SA',
                     'dob'        => null,
                     'phone'      => $booking->contact_phone ?? ($user?->phone ?? null),
