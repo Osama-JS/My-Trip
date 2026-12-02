@@ -1392,11 +1392,21 @@ body.dark-mode .wallet-confirm-box div[style*="color: #166534"] {
                                                     }
                                                 }
                                                 $fullName = trim(($title ? $title . ' ' : '') . ($pax['FirstName'] ?? $pax['firstName'] ?? '') . ' ' . ($pax['LastName'] ?? $pax['lastName'] ?? ''));
+                                                $gNat = !empty($pax['nationality']) ? strtoupper($pax['nationality']) : null;
+                                                $gAge = null;
+                                                if (!empty($pax['dob'])) {
+                                                    try {
+                                                        $refD = $booking->check_in ? \Carbon\Carbon::parse($booking->check_in) : now();
+                                                        $gAge = \Carbon\Carbon::parse($pax['dob'])->diffInYears($refD);
+                                                    } catch (\Throwable $e) {}
+                                                } elseif (isset($pax['Age']) && $pax['Age'] !== '') {
+                                                    $gAge = (int)$pax['Age'];
+                                                }
                                             @endphp
                                             <div class="guest-chip">
                                                 <i class="fas {{ $isChild ? 'fa-child' : 'fa-user' }}"></i>
                                                 <span>{{ $fullName }}</span>
-                                                <small>({{ $isChild ? __('Child') : __('Adult') }})</small>
+                                                <small>({{ $isChild ? __('Child') : __('Adult') }}@if($gAge !== null) · {{ $gAge == 0 ? (app()->getLocale() == 'ar' ? 'أقل من سنة' : '< 1 yr') : $gAge . ' ' . (app()->getLocale() == 'ar' ? 'سنة' : 'yrs') }}@endif @if($gNat) · {{ $gNat }}@endif)</small>
                                             </div>
                                         @endforeach
                                     @endif
@@ -1446,11 +1456,19 @@ body.dark-mode .wallet-confirm-box div[style*="color: #166534"] {
                                                 $displayName = preg_replace('/^(ms|ms\.)\s+/i', 'Miss ', $displayName);
                                             }
                                         }
+                                        $gNat = !empty($pax->nationality) ? strtoupper($pax->nationality) : null;
+                                        $gAge = null;
+                                        if (!empty($pax->dob)) {
+                                            try {
+                                                $refD = $booking->check_in ? \Carbon\Carbon::parse($booking->check_in) : now();
+                                                $gAge = \Carbon\Carbon::parse($pax->dob)->diffInYears($refD);
+                                            } catch (\Throwable $e) {}
+                                        }
                                     @endphp
                                     <div class="guest-chip">
                                         <i class="fas {{ $isChild ? 'fa-child' : 'fa-user' }}"></i>
                                         <span>{{ $displayName }}</span>
-                                        <small>({{ __($pax->passenger_type) }})</small>
+                                        <small>({{ __($pax->passenger_type) }}@if($gAge !== null) · {{ $gAge == 0 ? (app()->getLocale() == 'ar' ? 'أقل من سنة' : '< 1 yr') : $gAge . ' ' . (app()->getLocale() == 'ar' ? 'سنة' : 'yrs') }}@endif @if($gNat) · {{ $gNat }}@endif)</small>
                                     </div>
                                 @endforeach
                             </div>

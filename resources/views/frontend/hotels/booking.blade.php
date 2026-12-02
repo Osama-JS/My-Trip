@@ -266,6 +266,22 @@
                     }
                 @endphp
 
+                @php
+                    $countriesList = isset($countries) && count($countries) > 0 ? $countries : \App\Models\Country::all();
+                    $userCountryRaw = strtoupper(trim((string)(auth()->user()->country ?? '')));
+                    $defaultGuestNat = '';
+                    if ($userCountryRaw !== '') {
+                        $matchedCountry = $countriesList->first(function($ct) use ($userCountryRaw) {
+                            return strtoupper((string)$ct->iso) === $userCountryRaw
+                                || strtoupper((string)$ct->name_en) === $userCountryRaw
+                                || strtoupper((string)$ct->name_ar) === $userCountryRaw;
+                        });
+                        if ($matchedCountry) {
+                            $defaultGuestNat = strtoupper((string)$matchedCountry->iso);
+                        }
+                    }
+                @endphp
+
                 @foreach($roomsOccupancy as $room)
                     @php 
                         $roomIdx = $loop->iteration; 
@@ -280,10 +296,13 @@
                         <div class="fe-card-body">
                             {{-- Adults --}}
                             @for($a = 1; $a <= $room['adult']; $a++)
+                                @php
+                                    $selectedAdultNat = old('pax.'.$roomIdx.'.adult.'.$a.'.nationality', $defaultGuestNat);
+                                @endphp
                                 <h4 class="fe-guest-title" style="margin-top: {{ $a > 1 ? '30px' : '0' }}">
                                     {{ __('Adult') }} {{ $a }} {{ ($roomIdx == 1 && $a == 1) ? '(' . __('Lead Guest') . ')' : '' }}
                                 </h4>
-                                <div class="fe-form-row fe-form-row-guest">
+                                <div class="fe-form-row">
                                     <div class="fe-form-group">
                                         <label class="fe-label">{{ __('Title') }}</label>
                                         <select name="pax[{{ $roomIdx }}][adult][{{ $a }}][title]" class="fe-input" required>
@@ -300,6 +319,8 @@
                                         <label class="fe-label">{{ __('Last Name') }}</label>
                                         <input type="text" name="pax[{{ $roomIdx }}][adult][{{ $a }}][lastName]" value="{{ old('pax.'.$roomIdx.'.adult.'.$a.'.lastName') }}" class="fe-input" placeholder="{{ __('Last name') }}" required>
                                     </div>
+                                </div>
+                                <div class="fe-form-row fe-form-row-2">
                                     <div class="fe-form-group">
                                         <label class="fe-label">
                                             {{ __('Date of Birth') }} <span style="color:#dc2626;">*</span>
@@ -315,6 +336,22 @@
                                                readonly>
                                         <div class="hotel-dob-error" style="display:none; font-size:0.78rem; font-weight:600; color:#dc2626; margin-top:4px;"></div>
                                     </div>
+                                    <div class="fe-form-group">
+                                        <label class="fe-label">
+                                            {{ __('Nationality') }} <span style="color:#dc2626;">*</span>
+                                        </label>
+                                        <select name="pax[{{ $roomIdx }}][adult][{{ $a }}][nationality]"
+                                                class="fe-input fe-select2 hotel-nationality-select"
+                                                data-guest-label="{{ __('Room') }} {{ $roomIdx }} - {{ __('Adult') }} {{ $a }}"
+                                                required>
+                                            <option value="">{{ __('Select Nationality') }}</option>
+                                            @foreach($countriesList as $country)
+                                                <option value="{{ strtoupper($country->iso) }}" {{ strtoupper((string)$selectedAdultNat) === strtoupper((string)$country->iso) ? 'selected' : '' }}>
+                                                    {{ $country->name }} ({{ strtoupper($country->iso) }})
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
                                 </div>
                             @endfor
 
@@ -326,11 +363,12 @@
                                         $ageDisplay = ($childAge === 0)
                                             ? (app()->getLocale() == 'ar' ? 'أقل من سنة' : '< 1 year')
                                             : $childAge . ' ' . ($childAge == 1 ? __('year') : __('years'));
+                                        $selectedChildNat = old('pax.'.$roomIdx.'.child.'.$c.'.nationality', $defaultGuestNat);
                                     @endphp
                                     <h4 class="fe-guest-title" style="margin-top: 30px;">
                                         {{ __('Child') }} {{ $c }} ({{ __('Age') }}: {{ $ageDisplay }})
                                     </h4>
-                                    <div class="fe-form-row fe-form-row-guest">
+                                    <div class="fe-form-row">
                                         <div class="fe-form-group">
                                             <label class="fe-label">{{ __('Title') }}</label>
                                             <select name="pax[{{ $roomIdx }}][child][{{ $c }}][title]" class="fe-input" required>
@@ -346,6 +384,8 @@
                                             <label class="fe-label">{{ __('Last Name') }}</label>
                                             <input type="text" name="pax[{{ $roomIdx }}][child][{{ $c }}][lastName]" value="{{ old('pax.'.$roomIdx.'.child.'.$c.'.lastName') }}" class="fe-input" placeholder="{{ __('Last name') }}" required>
                                         </div>
+                                    </div>
+                                    <div class="fe-form-row fe-form-row-2">
                                         <div class="fe-form-group">
                                             <label class="fe-label">
                                                 {{ __('Date of Birth') }} <span style="color:#dc2626;">*</span>
@@ -362,6 +402,22 @@
                                                    required
                                                    readonly>
                                             <div class="hotel-dob-error" style="display:none; font-size:0.78rem; font-weight:600; color:#dc2626; margin-top:4px;"></div>
+                                        </div>
+                                        <div class="fe-form-group">
+                                            <label class="fe-label">
+                                                {{ __('Nationality') }} <span style="color:#dc2626;">*</span>
+                                            </label>
+                                            <select name="pax[{{ $roomIdx }}][child][{{ $c }}][nationality]"
+                                                    class="fe-input fe-select2 hotel-nationality-select"
+                                                    data-guest-label="{{ __('Room') }} {{ $roomIdx }} - {{ __('Child') }} {{ $c }}"
+                                                    required>
+                                                <option value="">{{ __('Select Nationality') }}</option>
+                                                @foreach($countriesList as $country)
+                                                    <option value="{{ strtoupper($country->iso) }}" {{ strtoupper((string)$selectedChildNat) === strtoupper((string)$country->iso) ? 'selected' : '' }}>
+                                                        {{ $country->name }} ({{ strtoupper($country->iso) }})
+                                                    </option>
+                                                @endforeach
+                                            </select>
                                         </div>
                                         <input type="hidden" name="pax[{{ $roomIdx }}][child][{{ $c }}][age]" value="{{ $childAge }}">
                                     </div>
@@ -820,6 +876,26 @@
     .fe-form-row-guest { grid-template-columns: 0.85fr 1.5fr 1.5fr 1.45fr; gap: 16px; }
     .fe-input.is-invalid { border-color: #dc2626 !important; background: #fef2f2 !important; }
     .hotel-dob-picker { cursor: pointer; }
+    .select2-container--default .select2-selection--single {
+        height: 50px !important;
+        background: var(--gray-50) !important;
+        border: 1.5px solid var(--gray-100) !important;
+        border-radius: 12px !important;
+        display: flex !important;
+        align-items: center !important;
+        font-weight: 600 !important;
+    }
+    .select2-container--default .select2-selection--single .select2-selection__rendered {
+        line-height: 48px !important;
+        padding-left: 16px !important;
+        padding-right: 36px !important;
+        color: var(--dark) !important;
+    }
+    .select2-container--default .select2-selection--single .select2-selection__arrow {
+        height: 48px !important;
+        right: 10px !important;
+    }
+    .select2-container { width: 100% !important; }
 
     /* Mobile Responsiveness */
     @media (max-width: 991px) {
@@ -1184,6 +1260,14 @@
 
         initHotelDobPickers();
 
+        if (typeof $.fn.select2 !== 'undefined') {
+            $('.fe-select2').select2({
+                placeholder: '{{ __("Select Nationality") }}',
+                allowClear: false,
+                width: '100%'
+            });
+        }
+
         $('#hotelBookingForm').on('submit', function(e) {
             let firstInvalid = null;
             let firstErrMsg = '';
@@ -1200,6 +1284,19 @@
                 }
             });
 
+            if (!firstInvalid) {
+                $('.hotel-nationality-select').each(function() {
+                    const $el = $(this);
+                    if (!$el.val() || !$el.val().trim()) {
+                        firstInvalid = $el;
+                        const label = $el.data('guest-label') || '';
+                        const msg = hotelIsAr ? 'يرجى اختيار الجنسية.' : 'Please select nationality.';
+                        firstErrMsg = label ? `${label}: ${msg}` : msg;
+                        return false;
+                    }
+                });
+            }
+
             if (firstInvalid) {
                 e.preventDefault();
                 let $errBox = $('#hotel-form-submit-error');
@@ -1208,10 +1305,15 @@
                     $errBox = $('#hotel-form-submit-error');
                 }
                 $errBox.find('span').text(firstErrMsg);
-                $('html, body').animate({ scrollTop: firstInvalid.offset().top - 140 }, 400);
+                const $scrollTarget = firstInvalid.is(':visible') ? firstInvalid : firstInvalid.next('.select2-container');
+                if ($scrollTarget.length && $scrollTarget.offset()) {
+                    $('html, body').animate({ scrollTop: $scrollTarget.offset().top - 140 }, 400);
+                }
                 firstInvalid.focus();
                 if (firstInvalid[0] && firstInvalid[0]._flatpickr) {
                     firstInvalid[0]._flatpickr.open();
+                } else if (firstInvalid.hasClass('fe-select2') && typeof $.fn.select2 !== 'undefined') {
+                    firstInvalid.select2('open');
                 }
                 return false;
             }

@@ -697,7 +697,7 @@
                                 <span class="passport-badge">{{ strtoupper($t['passport_no'] ?? ($t['passport'] ?? ($t['passport_number'] ?? '-'))) }}</span>
                             </td>
                             @endif
-                            <td>{{ strtoupper($t['nationality'] ?? 'SA') }}</td>
+                            <td>{{ !empty($t['nationality']) ? strtoupper($t['nationality']) : '-' }}</td>
                             <td dir="ltr">{{ $formattedDob }}</td>
                             <td>{{ ucfirst($t['type'] ?? 'Adult') }}</td>
                         </tr>
@@ -711,7 +711,7 @@
                             <span class="passport-badge">{{ $policy->user->passport_number ?? '-' }}</span>
                         </td>
                         @endif
-                        <td>{{ strtoupper($policy->user->nationality ?? 'SA') }}</td>
+                        <td>{{ !empty($policy->user?->nationality) ? strtoupper($policy->user->nationality) : (!empty($policy->user?->country) ? strtoupper($policy->user->country) : '-') }}</td>
                         <td dir="ltr">-</td>
                         <td>{{ __('Primary') }}</td>
                     </tr>

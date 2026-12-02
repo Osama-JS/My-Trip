@@ -446,7 +446,10 @@ class FrontendController extends Controller
             }
         }
 
-        return view('frontend.hotels.booking', ['details' => $details]);
+        return view('frontend.hotels.booking', [
+            'details' => $details,
+            'countries' => $countries,
+        ]);
     }
 
     /**
@@ -544,12 +547,22 @@ class FrontendController extends Controller
                     return back()->with('error', $msg)->withInput();
                 }
 
+                $adultNationality = strtoupper(trim((string)($adult['nationality'] ?? '')));
+                if (empty($adultNationality)) {
+                    $msg = app()->getLocale() == 'ar'
+                        ? "يرجى اختيار الجنسية لجميع البالغين في الغرفة {$i}."
+                        : "Please select nationality for all adults in Room {$i}.";
+                    return back()->with('error', $msg)->withInput();
+                }
+
                 $roomPax['pax'][] = [
                     'type' => 'AD',
                     'Title' => $adult['title'] ?? 'Mr',
                     'FirstName' => $adult['firstName'] ?? '',
                     'LastName' => $adult['lastName'] ?? '',
                     'dob' => $adultDob,
+                    'Age' => $dobCarbon->diffInYears($checkInCarbon),
+                    'nationality' => $adultNationality,
                 ];
             }
 
@@ -586,6 +599,14 @@ class FrontendController extends Controller
                     return back()->with('error', $msg)->withInput();
                 }
 
+                $childNationality = strtoupper(trim((string)($child['nationality'] ?? '')));
+                if (empty($childNationality)) {
+                    $msg = app()->getLocale() == 'ar'
+                        ? "يرجى اختيار الجنسية لجميع الأطفال في الغرفة {$i}."
+                        : "Please select nationality for all children in Room {$i}.";
+                    return back()->with('error', $msg)->withInput();
+                }
+
                 $childTitle = $child['title'] ?? 'Master';
                 if (in_array(strtoupper($childTitle), ['MR', 'MR.'])) {
                     $childTitle = 'Master';
@@ -595,8 +616,9 @@ class FrontendController extends Controller
                     'Title' => $childTitle,
                     'FirstName' => $child['firstName'] ?? '',
                     'LastName' => $child['lastName'] ?? '',
-                    'Age' => $childAge,
+                    'Age' => $dobCarbon->diffInYears($checkInCarbon),
                     'dob' => $childDob,
+                    'nationality' => $childNationality,
                 ];
             }
 
@@ -711,6 +733,7 @@ class FrontendController extends Controller
                         'last_name'        => $pax['LastName'] ?? '',
                         'title'            => $title,
                         'dob'              => $pax['dob'] ?? null,
+                        'nationality'      => $pax['nationality'] ?? null,
                         'passenger_type'   => $type,
                     ]);
                 }
