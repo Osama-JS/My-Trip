@@ -389,7 +389,7 @@
                                         <div class="fe-form-group">
                                             <label class="fe-label">
                                                 {{ __('Date of Birth') }} <span style="color:#dc2626;">*</span>
-                                                <span style="font-weight:500;color:var(--gray-400);font-size:0.72rem;">({{ app()->getLocale() == 'ar' ? 'طفل' : 'Child' }})</span>
+                                                <span style="font-weight:500;color:var(--gray-400);font-size:0.72rem;">({{ $ageDisplay }})</span>
                                             </label>
                                             <input type="text"
                                                    name="pax[{{ $roomIdx }}][child][{{ $c }}][dob]"
@@ -1062,9 +1062,28 @@
 
     function getHotelChildBounds(childAge) {
         const parsedAge = parseInt(childAge, 10);
-        const maxAllowedAge = (!isNaN(parsedAge) && parsedAge > 12) ? parsedAge : 12;
-        const minDob = new Date(hotelCheckInDate.getFullYear() - (maxAllowedAge + 1), hotelCheckInDate.getMonth(), hotelCheckInDate.getDate() + 1);
-        return { minDob, maxDob: hotelTodayDate, maxAllowedAge };
+        const hasDeclaredAge = !isNaN(parsedAge) && parsedAge >= 0;
+        const targetAge = hasDeclaredAge ? parsedAge : 12;
+
+        // Exact DOB window so guest is `targetAge` years old on check-in date:
+        // minDob = checkIn - (targetAge + 1) years + 1 day
+        // maxDob = min(today, checkIn - targetAge years)
+        const minDob = new Date(
+            hotelCheckInDate.getFullYear() - (targetAge + 1),
+            hotelCheckInDate.getMonth(),
+            hotelCheckInDate.getDate() + 1
+        );
+        let maxDob = hasDeclaredAge
+            ? new Date(hotelCheckInDate.getFullYear() - targetAge, hotelCheckInDate.getMonth(), hotelCheckInDate.getDate())
+            : new Date(hotelTodayDate.getTime());
+
+        if (maxDob > hotelTodayDate) {
+            maxDob = new Date(hotelTodayDate.getTime());
+        }
+        if (minDob > maxDob) {
+            minDob.setTime(maxDob.getTime());
+        }
+        return { minDob, maxDob, targetAge, hasDeclaredAge };
     }
 
     function validateHotelDobInput($input, showRequiredError = false) {
@@ -1093,10 +1112,13 @@
             errMsg = hotelIsAr ? 'تاريخ الميلاد غير صالح.' : 'Invalid date of birth.';
         } else if (paxType === 'child') {
             const bounds = getHotelChildBounds(childAge);
-            if (dobDate < bounds.minDob) {
+            if (dobDate < bounds.minDob || dobDate > bounds.maxDob) {
+                const ageText = bounds.targetAge === 0
+                    ? (hotelIsAr ? 'أقل من سنة' : '< 1 year')
+                    : (hotelIsAr ? `${bounds.targetAge} سنوات` : `${bounds.targetAge} years`);
                 errMsg = hotelIsAr
-                    ? `عمر الطفل لا يجب أن يتجاوز ${bounds.maxAllowedAge} سنة في تاريخ تسجيل الدخول.`
-                    : `Child age must not exceed ${bounds.maxAllowedAge} years on check-in date.`;
+                    ? `يجب أن يطابق تاريخ ميلاد الطفل العمر المحدد (${ageText}): بين ${formatHotelYmd(bounds.minDob)} و ${formatHotelYmd(bounds.maxDob)}.`
+                    : `Child DOB must match the selected age (${ageText}): allowed between ${formatHotelYmd(bounds.minDob)} and ${formatHotelYmd(bounds.maxDob)}.`;
             }
         } else {
             if (dobDate > hotelAdultMaxDob) {
@@ -1151,16 +1173,12 @@
             const fp = flatpickr(el, {
                 dateFormat: 'Y-m-d',
                 minDate: formatHotelYmd(bounds.minDob),
-                maxDate: hotelTodayYmd,
+                maxDate: formatHotelYmd(bounds.maxDob),
                 disableMobile: 'true',
                 locale: '{{ app()->getLocale() }}',
                 onOpen: function(selectedDates, dateStr, instance) {
                     if (!el.value) {
-                        const approxYear = hotelCheckInDate.getFullYear() - (isNaN(childAge) ? 5 : childAge);
-                        let jumpTarget = new Date(approxYear, hotelCheckInDate.getMonth(), 1);
-                        if (jumpTarget > hotelTodayDate) jumpTarget = new Date(hotelTodayDate.getTime());
-                        if (jumpTarget < bounds.minDob) jumpTarget = new Date(bounds.minDob.getTime());
-                        instance.jumpToDate(jumpTarget);
+                        instance.jumpToDate(new Date(bounds.maxDob.getTime()));
                     }
                 },
                 onChange: function(selectedDates, dateStr, instance) {

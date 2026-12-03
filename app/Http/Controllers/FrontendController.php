@@ -207,6 +207,16 @@ class FrontendController extends Controller
     public function hotelResults(Request $request)
     {
         $data = $request->all();
+        session(['hotel_last_search_params' => [
+            'checkIn' => $data['checkIn'] ?? null,
+            'checkOut' => $data['checkOut'] ?? null,
+            'rooms' => $data['rooms'] ?? 1,
+            'adults' => $data['adults'] ?? 1,
+            'childs' => $data['childs'] ?? 0,
+            'childAge' => $data['childAge'] ?? [],
+            'distribution_mode' => $data['distribution_mode'] ?? 'auto',
+            'occupancy' => $data['occupancy'] ?? [],
+        ]]);
         $results = $this->hotelService->search($data);
 
         if ($request->ajax()) {
@@ -228,12 +238,14 @@ class FrontendController extends Controller
     public function hotelLoadMore(Request $request)
     {
         $data = $request->all();
+        $lastParams = session('hotel_last_search_params', []);
+        $mergedParams = array_merge($lastParams, array_filter($data, fn($v) => $v !== null && $v !== ''));
         $results = $this->hotelService->nextToken($data);
 
         return response()->json([
             'html' => view('frontend.hotels.results_partial', [
                 'results' => $results,
-                'searchParams' => $data
+                'searchParams' => $mergedParams
             ])->render(),
             'nextToken' => $results['nextToken'] ?? null,
             'hasMore' => isset($results['moreResults']) && $results['moreResults']
@@ -248,6 +260,14 @@ class FrontendController extends Controller
     {
         $data = $request->all();
         $data['hotelId'] = $hotelId;
+
+        $lastSearch = session('hotel_last_search_params', []);
+        if (empty($data['childAge']) && !empty($lastSearch['childAge'])) {
+            $data['childAge'] = $lastSearch['childAge'];
+        }
+        if (empty($data['occupancy']) && !empty($lastSearch['occupancy'])) {
+            $data['occupancy'] = $lastSearch['occupancy'];
+        }
 
         $locale   = app()->getLocale();
         $langCode = ($locale === 'ar') ? 'ARA' : 'ENG';
@@ -430,6 +450,15 @@ class FrontendController extends Controller
         $countries = \App\Models\Country::all();
         $details = $request->all();
 
+        // Restore childAge / occupancy from last search session if missing from URL
+        $lastSearch = session('hotel_last_search_params', []);
+        if (empty($details['childAge']) && !empty($lastSearch['childAge'])) {
+            $details['childAge'] = $lastSearch['childAge'];
+        }
+        if (empty($details['occupancy']) && !empty($lastSearch['occupancy'])) {
+            $details['occupancy'] = $lastSearch['occupancy'];
+        }
+
         // Enrich with session data if hotel info is missing from URL params
         $hotelId = $details['hotelId'] ?? null;
         if ($hotelId) {
@@ -583,12 +612,18 @@ class FrontendController extends Controller
                 }
                 try {
                     $dobCarbon = \Carbon\Carbon::parse($childDob)->startOfDay();
-                    $maxAllowedAge = $childAge > 12 ? $childAge : 12;
-                    $childMinDob = $checkInCarbon->copy()->subYears($maxAllowedAge + 1)->addDay();
-                    if ($dobCarbon->gt($todayCarbon) || $dobCarbon->lt($childMinDob)) {
+                    $childMinDob = $checkInCarbon->copy()->subYears($childAge + 1)->addDay();
+                    $childMaxDob = $checkInCarbon->copy()->subYears($childAge);
+                    if ($childMaxDob->gt($todayCarbon)) {
+                        $childMaxDob = $todayCarbon->copy();
+                    }
+                    if ($dobCarbon->gt($todayCarbon) || $dobCarbon->lt($childMinDob) || $dobCarbon->gt($childMaxDob)) {
+                        $ageLabel = $childAge === 0
+                            ? (app()->getLocale() == 'ar' ? 'أقل من سنة' : '< 1 year')
+                            : (app()->getLocale() == 'ar' ? "{$childAge} سنوات" : "{$childAge} years");
                         $msg = app()->getLocale() == 'ar'
-                            ? "تاريخ ميلاد الطفل في الغرفة {$i} غير صالح. لا يجب أن يتجاوز عمر الطفل {$maxAllowedAge} سنة في تاريخ تسجيل الدخول."
-                            : "Invalid Child Date of Birth in Room {$i}. Child age must not exceed {$maxAllowedAge} years on check-in date.";
+                            ? "تاريخ ميلاد الطفل في الغرفة {$i} غير صالح. يجب أن يطابق العمر المحدد ({$ageLabel}): بين {$childMinDob->format('Y-m-d')} و {$childMaxDob->format('Y-m-d')}."
+                            : "Invalid Child Date of Birth in Room {$i}. DOB must match the selected age ({$ageLabel}): between {$childMinDob->format('Y-m-d')} and {$childMaxDob->format('Y-m-d')}.";
                         return back()->with('error', $msg)->withInput();
                     }
                     $childDob = $dobCarbon->format('Y-m-d');

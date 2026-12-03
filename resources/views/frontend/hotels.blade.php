@@ -1321,7 +1321,7 @@ $(document).ready(function() {
             _token: '{{ csrf_token() }}'
         };
 
-        // If manual mode, gather occupancy details
+        // If manual mode, gather occupancy details; if auto mode, gather childAge[]
         if (mode === 'manual') {
             searchForm.find('[name^="occupancy"]').serializeArray().forEach(item => {
                 if (item.name.endsWith('[]')) {
@@ -1332,6 +1332,14 @@ $(document).ready(function() {
                     data[item.name] = item.value;
                 }
             });
+        } else {
+            const childAges = [];
+            searchForm.find('[name="childAge[]"]').each(function() {
+                childAges.push($(this).val());
+            });
+            if (childAges.length > 0) {
+                data['childAge[]'] = childAges;
+            }
         }
 
         btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> {{ __("Verifying...") }}');

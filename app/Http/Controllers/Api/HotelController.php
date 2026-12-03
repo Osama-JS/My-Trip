@@ -378,14 +378,31 @@ class HotelController extends Controller
                     }
 
                     if ($isChild) {
-                        $declaredAge = ($paxItem['age'] !== null && $paxItem['age'] !== '') ? (int)$paxItem['age'] : 0;
-                        $maxAllowedAge = $declaredAge > 12 ? $declaredAge : 12;
-                        $childMinDob = $checkInCarbon->copy()->subYears($maxAllowedAge + 1)->addDay();
-                        if ($dobCarbon->gt($todayCarbon) || $dobCarbon->lt($childMinDob)) {
-                            $msg = app()->getLocale() == 'ar'
-                                ? "تاريخ ميلاد الطفل في الغرفة {$roomNo} غير صالح. لا يجب أن يتجاوز عمر الطفل {$maxAllowedAge} سنة في تاريخ تسجيل الدخول."
-                                : "Invalid Child Date of Birth in Room {$roomNo}. Child age must not exceed {$maxAllowedAge} years on check-in date.";
-                            return $this->apiResponse(true, $msg, ['dob' => [$msg]], null, 422);
+                        $hasDeclaredAge = ($paxItem['age'] !== null && $paxItem['age'] !== '');
+                        if ($hasDeclaredAge) {
+                            $declaredAge = max(0, (int)$paxItem['age']);
+                            $childMinDob = $checkInCarbon->copy()->subYears($declaredAge + 1)->addDay();
+                            $childMaxDob = $checkInCarbon->copy()->subYears($declaredAge);
+                            if ($childMaxDob->gt($todayCarbon)) {
+                                $childMaxDob = $todayCarbon->copy();
+                            }
+                            if ($dobCarbon->gt($todayCarbon) || $dobCarbon->lt($childMinDob) || $dobCarbon->gt($childMaxDob)) {
+                                $ageLabel = $declaredAge === 0
+                                    ? (app()->getLocale() == 'ar' ? 'أقل من سنة' : '< 1 year')
+                                    : (app()->getLocale() == 'ar' ? "{$declaredAge} سنوات" : "{$declaredAge} years");
+                                $msg = app()->getLocale() == 'ar'
+                                    ? "تاريخ ميلاد الطفل في الغرفة {$roomNo} غير صالح. يجب أن يطابق العمر المحدد ({$ageLabel}): بين {$childMinDob->format('Y-m-d')} و {$childMaxDob->format('Y-m-d')}."
+                                    : "Invalid Child Date of Birth in Room {$roomNo}. DOB must match the selected age ({$ageLabel}): between {$childMinDob->format('Y-m-d')} and {$childMaxDob->format('Y-m-d')}.";
+                                return $this->apiResponse(true, $msg, ['dob' => [$msg]], null, 422);
+                            }
+                        } else {
+                            $childMinDob = $checkInCarbon->copy()->subYears(13)->addDay();
+                            if ($dobCarbon->gt($todayCarbon) || $dobCarbon->lt($childMinDob)) {
+                                $msg = app()->getLocale() == 'ar'
+                                    ? "تاريخ ميلاد الطفل في الغرفة {$roomNo} غير صالح. لا يجب أن يتجاوز عمر الطفل 12 سنة في تاريخ تسجيل الدخول."
+                                    : "Invalid Child Date of Birth in Room {$roomNo}. Child age must not exceed 12 years on check-in date.";
+                                return $this->apiResponse(true, $msg, ['dob' => [$msg]], null, 422);
+                            }
                         }
                     } else {
                         if ($dobCarbon->gt($todayCarbon) || $dobCarbon->gt($adultMaxDob) || $dobCarbon->lt($adultMinDob)) {
