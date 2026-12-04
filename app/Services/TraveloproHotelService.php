@@ -627,7 +627,7 @@ class TraveloproHotelService
                         $firstName = $pax['FirstName'] ?? $pax['firstName'] ?? '';
                         $lastName  = $pax['LastName']  ?? $pax['lastName']  ?? '';
 
-                        if ($type === 'CH') {
+                        if (in_array($type, ['CH', 'INF', 'CHILD', 'INFANT'], true)) {
                             $childTitles[]     = $title;
                             $childFirstNames[] = $firstName;
                             $childLastNames[]  = $lastName;

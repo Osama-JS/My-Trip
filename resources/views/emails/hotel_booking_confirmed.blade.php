@@ -72,10 +72,35 @@
                     <td style="padding: 8px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">
                         <strong>{{ __('Rooms & Guests') }}:</strong>
                     </td>
+                    @php
+                        $mailRefCheckIn = $booking->check_in ? \Carbon\Carbon::parse($booking->check_in)->startOfDay() : now()->startOfDay();
+                        $mailAdults = (int)($booking->adults ?? 1);
+                        $mailChildren = 0;
+                        $mailInfants = 0;
+                        if ($booking->passengers && $booking->passengers->isNotEmpty()) {
+                            $mailAdults = 0;
+                            foreach ($booking->passengers as $mp) {
+                                $mt = strtolower((string)($mp->passenger_type ?? 'adult'));
+                                if ($mt === 'infant') {
+                                    $mailInfants++;
+                                } elseif ($mt === 'child') {
+                                    $mAge = !empty($mp->dob) ? (int)\Carbon\Carbon::parse($mp->dob)->diffInYears($mailRefCheckIn) : null;
+                                    if ($mAge !== null && $mAge < 2) { $mailInfants++; } else { $mailChildren++; }
+                                } else {
+                                    $mailAdults++;
+                                }
+                            }
+                        } else {
+                            $mailChildren = (int)($booking->childs ?? 0);
+                        }
+                    @endphp
                     <td style="padding: 8px 0; color: #0f172a; font-weight: 700; border-bottom: 1px solid #f1f5f9;">
-                        {{ $booking->rooms ?? 1 }} {{ __('Room(s)') }} · {{ $booking->adults ?? 1 }} {{ __('Adult(s)') }}
-                        @if(($booking->childs ?? 0) > 0)
-                            · {{ $booking->childs }} {{ __('Child(ren)') }}
+                        {{ $booking->rooms ?? 1 }} {{ __('Room(s)') }} · {{ $mailAdults }} {{ __('Adult(s)') }}
+                        @if($mailChildren > 0)
+                            · {{ $mailChildren }} {{ __('Child(ren)') }}
+                        @endif
+                        @if($mailInfants > 0)
+                            · {{ $mailInfants }} {{ __('Infant(s)') }}
                         @endif
                     </td>
                 </tr>

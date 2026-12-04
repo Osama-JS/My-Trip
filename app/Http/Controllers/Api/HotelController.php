@@ -418,8 +418,19 @@ class HotelController extends Controller
                 $rawNat = strtoupper(trim((string)($paxItem['nationality'] ?? '')));
                 $normalizedNat = ($rawNat !== '' && !in_array($rawNat, ['-', 'N/A', 'NULL'])) ? substr($rawNat, 0, 10) : null;
 
+                $resolvedType = 'adult';
+                if ($isChild) {
+                    $effectiveAge = null;
+                    if ($formattedDob !== null) {
+                        $effectiveAge = (int) \Carbon\Carbon::parse($formattedDob)->diffInYears($checkInCarbon);
+                    } elseif ($paxItem['age'] !== null && $paxItem['age'] !== '') {
+                        $effectiveAge = (int) $paxItem['age'];
+                    }
+                    $resolvedType = ($effectiveAge !== null && $effectiveAge < 2) ? 'infant' : 'child';
+                }
+
                 $parsedPaxToSave[] = [
-                    'type' => $isChild ? 'child' : 'adult',
+                    'type' => $resolvedType,
                     'title' => $paxItem['Title'] ?? ($isChild ? 'Master' : 'Mr'),
                     'first_name' => $paxItem['FirstName'] ?? '',
                     'last_name' => $paxItem['LastName'] ?? '',
@@ -516,7 +527,7 @@ class HotelController extends Controller
             foreach ($parsedPaxToSave as $pax) {
                 $type = $pax['type'];
                 $title = $pax['title'];
-                if ($type === 'child' && in_array(strtoupper($title), ['MR', 'MR.'])) {
+                if (in_array($type, ['child', 'infant'], true) && in_array(strtoupper($title), ['MR', 'MR.'])) {
                     $title = 'Master';
                 }
                 $fName = $pax['first_name'];

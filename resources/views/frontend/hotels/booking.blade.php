@@ -360,13 +360,15 @@
                                 @for($c = 1; $c <= $room['child']; $c++)
                                     @php 
                                         $childAge = (int)($room['child_ages'][$c-1] ?? 0); 
+                                        $isInfantGuest = ($childAge < 2);
+                                        $minorLabel = $isInfantGuest ? __('Infant') : __('Child');
                                         $ageDisplay = ($childAge === 0)
                                             ? (app()->getLocale() == 'ar' ? 'أقل من سنة' : '< 1 year')
                                             : $childAge . ' ' . ($childAge == 1 ? __('year') : __('years'));
                                         $selectedChildNat = old('pax.'.$roomIdx.'.child.'.$c.'.nationality', $defaultGuestNat);
                                     @endphp
                                     <h4 class="fe-guest-title" style="margin-top: 30px;">
-                                        {{ __('Child') }} {{ $c }} ({{ __('Age') }}: {{ $ageDisplay }})
+                                        {{ $minorLabel }} {{ $c }} ({{ __('Age') }}: {{ $ageDisplay }})
                                     </h4>
                                     <div class="fe-form-row">
                                         <div class="fe-form-group">
@@ -397,7 +399,7 @@
                                                    class="fe-input hotel-dob-picker hotel-dob-child"
                                                    data-pax-type="child"
                                                    data-child-age="{{ $childAge }}"
-                                                   data-guest-label="{{ __('Room') }} {{ $roomIdx }} - {{ __('Child') }} {{ $c }}"
+                                                   data-guest-label="{{ __('Room') }} {{ $roomIdx }} - {{ $minorLabel }} {{ $c }}"
                                                    placeholder="YYYY-MM-DD"
                                                    required
                                                    readonly>
@@ -409,7 +411,7 @@
                                             </label>
                                             <select name="pax[{{ $roomIdx }}][child][{{ $c }}][nationality]"
                                                     class="fe-input fe-select2 hotel-nationality-select"
-                                                    data-guest-label="{{ __('Room') }} {{ $roomIdx }} - {{ __('Child') }} {{ $c }}"
+                                                    data-guest-label="{{ __('Room') }} {{ $roomIdx }} - {{ $minorLabel }} {{ $c }}"
                                                     required>
                                                 <option value="">{{ __('Select Nationality') }}</option>
                                                 @foreach($countriesList as $country)

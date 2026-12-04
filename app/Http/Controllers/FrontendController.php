@@ -646,12 +646,15 @@ class FrontendController extends Controller
                 if (in_array(strtoupper($childTitle), ['MR', 'MR.'])) {
                     $childTitle = 'Master';
                 }
+                $computedChildAge = (int) $dobCarbon->diffInYears($checkInCarbon);
+                $minorPassengerType = $computedChildAge < 2 ? 'infant' : 'child';
                 $roomPax['pax'][] = [
                     'type' => 'CH',
+                    'passenger_type' => $minorPassengerType,
                     'Title' => $childTitle,
                     'FirstName' => $child['firstName'] ?? '',
                     'LastName' => $child['lastName'] ?? '',
-                    'Age' => $dobCarbon->diffInYears($checkInCarbon),
+                    'Age' => $computedChildAge,
                     'dob' => $childDob,
                     'nationality' => $childNationality,
                 ];
@@ -756,9 +759,17 @@ class FrontendController extends Controller
             foreach ($paxDetails as $room) {
                 $roomPax = $room['pax'] ?? [];
                 foreach ($roomPax as $pax) {
-                    $type = (isset($pax['type']) && $pax['type'] == 'CH') ? 'child' : 'adult';
-                    $title = $pax['Title'] ?? ($type === 'child' ? 'Master' : 'Mr');
-                    if ($type === 'child' && in_array(strtoupper($title), ['MR', 'MR.'])) {
+                    $isMinor = isset($pax['type']) && in_array(strtoupper((string)$pax['type']), ['CH', 'INF', 'CHILD', 'INFANT'], true);
+                    if (!empty($pax['passenger_type'])) {
+                        $type = strtolower((string)$pax['passenger_type']);
+                    } elseif ($isMinor) {
+                        $paxAgeVal = isset($pax['Age']) && $pax['Age'] !== '' ? (int)$pax['Age'] : null;
+                        $type = ($paxAgeVal !== null && $paxAgeVal < 2) ? 'infant' : 'child';
+                    } else {
+                        $type = 'adult';
+                    }
+                    $title = $pax['Title'] ?? ($isMinor ? 'Master' : 'Mr');
+                    if ($isMinor && in_array(strtoupper($title), ['MR', 'MR.'])) {
                         $title = 'Master';
                     }
                     \App\Models\BookingPassenger::create([

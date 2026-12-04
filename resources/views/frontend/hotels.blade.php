@@ -872,7 +872,7 @@ $(document).ready(function() {
                         <div style="margin-bottom: 8px;">
                             <label style="font-size: 0.7rem; font-weight: 700; color: var(--gray-500);">{{ __("Child") }} ${j+1} {{ __("Age") }}</label>
                             <select name="occupancy[${roomNo-1}][child_age][]" class="fe-search-input" style="height: 34px; font-size: 0.8rem; padding: 0 8px;">
-                                ${Array(13).fill(0).map((_, idx) => `<option value="${idx}">${idx === 0 ? '{{ app()->getLocale() == "ar" ? "أقل من سنة (رضيع)" : "< 1 year (Infant)" }}' : (idx + ' ' + (idx === 1 ? '{{ __("year") }}' : '{{ __("years") }}'))}</option>`).join('')}
+                                ${Array(13).fill(0).map((_, idx) => `<option value="${idx}">${idx === 0 ? '{{ app()->getLocale() == "ar" ? "أقل من سنة (رضيع)" : "< 1 year (Infant)" }}' : (idx === 1 ? '{{ app()->getLocale() == "ar" ? "سنة واحدة (رضيع)" : "1 year (Infant)" }}' : (idx + ' {{ __("years") }}'))}</option>`).join('')}
                             </select>
                         </div>
                     `);
@@ -892,7 +892,7 @@ $(document).ready(function() {
             for (let i = 0; i < count; i++) {
                 list.append(`
                     <select name="childAge[]" class="fe-search-input" style="height:40px; font-size:0.85rem">
-                        ${Array(13).fill(0).map((_, idx) => `<option value="${idx}">${idx === 0 ? '{{ app()->getLocale() == "ar" ? "أقل من سنة (رضيع)" : "< 1 year (Infant)" }}' : (idx + ' ' + (idx === 1 ? '{{ __("year") }}' : '{{ __("years") }}'))}</option>`).join('')}
+                        ${Array(13).fill(0).map((_, idx) => `<option value="${idx}">${idx === 0 ? '{{ app()->getLocale() == "ar" ? "أقل من سنة (رضيع)" : "< 1 year (Infant)" }}' : (idx === 1 ? '{{ app()->getLocale() == "ar" ? "سنة واحدة (رضيع)" : "1 year (Infant)" }}' : (idx + ' {{ __("years") }}'))}</option>`).join('')}
                     </select>
                 `);
             }

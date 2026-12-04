@@ -679,6 +679,7 @@
                         @php
                             $rawDob = $t['dob'] ?? ($t['birth_date'] ?? null);
                             $formattedDob = '-';
+                            $resolvedInsType = strtolower(trim((string)($t['type'] ?? 'adult')));
                             if (!empty($rawDob)) {
                                 if (is_string($rawDob) && strlen($rawDob) >= 10) {
                                     $formattedDob = substr($rawDob, 0, 10);
@@ -686,6 +687,14 @@
                                     $formattedDob = $rawDob->format('Y-m-d');
                                 } else {
                                     $formattedDob = (string)$rawDob;
+                                }
+                                if ($resolvedInsType === 'child') {
+                                    try {
+                                        $refDepDate = $policy->departure_date ? \Carbon\Carbon::parse($policy->departure_date)->startOfDay() : now()->startOfDay();
+                                        if (\Carbon\Carbon::parse($formattedDob)->startOfDay()->diffInYears($refDepDate) < 2) {
+                                            $resolvedInsType = 'infant';
+                                        }
+                                    } catch (\Throwable $e) {}
                                 }
                             }
                         @endphp
@@ -699,7 +708,7 @@
                             @endif
                             <td>{{ !empty($t['nationality']) ? strtoupper($t['nationality']) : '-' }}</td>
                             <td dir="ltr">{{ $formattedDob }}</td>
-                            <td>{{ ucfirst($t['type'] ?? 'Adult') }}</td>
+                            <td>{{ __(ucfirst($resolvedInsType)) }}</td>
                         </tr>
                     @endforeach
                 @else

@@ -507,6 +507,29 @@
                 return $ageLabel ? '<strong style="color:#041741;">' . e($ageLabel) . '</strong>' : '<span dir="ltr">' . e($dobStr) . '</span>';
             };
 
+            $resolveVoucherPaxType = function ($rawType, $dob = null, $fallbackAge = null) use ($checkInRef) {
+                $t = strtolower(trim((string)($rawType ?? 'adult')));
+                if ($t === 'inf' || $t === 'infant') {
+                    return 'infant';
+                }
+                if ($t === 'ch' || $t === 'child') {
+                    $ageVal = null;
+                    if (!empty($dob)) {
+                        try {
+                            $dobC = $dob instanceof \DateTimeInterface
+                                ? \Carbon\Carbon::instance($dob)->startOfDay()
+                                : \Carbon\Carbon::parse($dob)->startOfDay();
+                            $ageVal = (int) $dobC->diffInYears($checkInRef);
+                        } catch (\Throwable $e) {}
+                    }
+                    if ($ageVal === null && $fallbackAge !== null && $fallbackAge !== '') {
+                        $ageVal = (int) $fallbackAge;
+                    }
+                    return ($ageVal !== null && $ageVal < 2) ? 'infant' : 'child';
+                }
+                return 'adult';
+            };
+
             $rawLeadNat = $leadPax?->nationality
                 ?? ($paxDetails[0]['pax'][0]['nationality'] ?? null);
             $leadNationality = $rawLeadNat ? $formatVoucherNationality($rawLeadNat) : null;
@@ -734,16 +757,17 @@
                     @foreach($passengers as $pIdx => $pax)
                         @php 
                             $guestIndex++; 
-                            $isChild = strtolower($pax->passenger_type ?? '') === 'child';
+                            $meta = $paxMetaFlat[$pIdx] ?? [];
+                            $resolvedPaxType = $resolveVoucherPaxType($pax->passenger_type, $pax->dob ?: ($meta['dob'] ?? null), $meta['age'] ?? null);
+                            $isMinor = in_array($resolvedPaxType, ['child', 'infant'], true);
                             $displayName = trim($pax->name);
-                            if ($isChild) {
+                            if ($isMinor) {
                                 if (preg_match('/^(mr|mr\.)\s+/i', $displayName)) {
                                     $displayName = preg_replace('/^(mr|mr\.)\s+/i', 'Master ', $displayName);
                                 } elseif (preg_match('/^(ms|ms\.)\s+/i', $displayName)) {
                                     $displayName = preg_replace('/^(ms|ms\.)\s+/i', 'Miss ', $displayName);
                                 }
                             }
-                            $meta = $paxMetaFlat[$pIdx] ?? [];
                             $roomNoDisplay = $meta['room_no'] ?? 1;
                             $paxNatDisplay = $formatVoucherNationality($pax->nationality ?: ($meta['nationality'] ?? null));
                             $paxAgeHtml = $formatVoucherAgeDob($pax->dob ?: ($meta['dob'] ?? null), $meta['age'] ?? null);
@@ -752,7 +776,7 @@
                             <td style="text-align: center; color:#9ca3af; font-weight:700;">{{ str_pad($guestIndex, 2, '0', STR_PAD_LEFT) }}</td>
                             <td style="text-align: center; font-weight: 700; color: #041741;">{{ $roomNoDisplay }}</td>
                             <td style="font-weight: 700; color: #1a1f36;">{{ $displayName }}</td>
-                            <td><span class="pax-badge">{{ __(ucfirst(strtolower($pax->passenger_type))) }}</span></td>
+                            <td><span class="pax-badge">{{ __(ucfirst($resolvedPaxType)) }}</span></td>
                             <td style="font-size: 9.5px; font-weight: 600; color: #1e293b;">{{ $paxNatDisplay }}</td>
                             <td style="font-size: 9.5px; line-height: 1.3;">{!! $paxAgeHtml !!}</td>
                             <td style="text-align: center;">
@@ -770,9 +794,10 @@
                             @foreach($room['pax'] as $pax)
                                 @php 
                                     $guestIndex++; 
-                                    $isChild = ($pax['type'] ?? 'AD') === 'CH';
+                                    $resolvedPaxType = $resolveVoucherPaxType($pax['passenger_type'] ?? ($pax['type'] ?? 'AD'), $pax['dob'] ?? null, $pax['Age'] ?? ($pax['age'] ?? null));
+                                    $isMinor = in_array($resolvedPaxType, ['child', 'infant'], true);
                                     $title = $pax['Title'] ?? '';
-                                    if ($isChild) {
+                                    if ($isMinor) {
                                         if (in_array(strtoupper($title), ['MR', 'MR.'])) {
                                             $title = 'Master';
                                         } elseif (in_array(strtoupper($title), ['MS', 'MS.'])) {
@@ -786,7 +811,7 @@
                                     <td style="text-align: center; color:#9ca3af; font-weight:700;">{{ str_pad($guestIndex, 2, '0', STR_PAD_LEFT) }}</td>
                                     <td style="text-align: center; font-weight: 700; color: #041741;">{{ $room['room_no'] ?? $loop->parent->iteration }}</td>
                                     <td style="font-weight: 700; color: #1a1f36;">{{ $title ? $title . ' ' : '' }}{{ $pax['FirstName'] ?? '' }} {{ $pax['LastName'] ?? '' }}</td>
-                                    <td><span class="pax-badge">{{ $isChild ? __('Child') : __('Adult') }}</span></td>
+                                    <td><span class="pax-badge">{{ __(ucfirst($resolvedPaxType)) }}</span></td>
                                     <td style="font-size: 9.5px; font-weight: 600; color: #1e293b;">{{ $paxNatDisplay }}</td>
                                     <td style="font-size: 9.5px; line-height: 1.3;">{!! $paxAgeHtml !!}</td>
                                     <td style="text-align: center;">
@@ -860,6 +885,7 @@
                                 @foreach($childFirstNames as $ci => $cfn)
                                     @php 
                                         $guestIndex++; 
+                                        $resolvedChildType = $resolveVoucherPaxType('child', $childDobs[$ci] ?? null, $childAgesArr[$ci] ?? null);
                                         $cTitle = $childTitles[$ci] ?? 'Master';
                                         if (in_array(strtoupper($cTitle), ['MR', 'MR.'])) {
                                             $cTitle = 'Master';
@@ -871,7 +897,7 @@
                                         <td style="text-align: center; color:#9ca3af; font-weight:700;">{{ str_pad($guestIndex, 2, '0', STR_PAD_LEFT) }}</td>
                                         <td style="text-align: center; font-weight: 700; color: #041741;">{{ $room['room_no'] ?? $loop->parent->iteration }}</td>
                                         <td style="font-weight: 700; color: #1a1f36;">{{ $cTitle }} {{ $cfn }} {{ $childLastNames[$ci] ?? '' }}</td>
-                                        <td><span class="pax-badge">{{ __('Child') }}</span></td>
+                                        <td><span class="pax-badge">{{ __(ucfirst($resolvedChildType)) }}</span></td>
                                         <td style="font-size: 9.5px; font-weight: 600; color: #1e293b;">{{ $formatVoucherNationality($childNats[$ci] ?? null) }}</td>
                                         <td style="font-size: 9.5px; line-height: 1.3;">{!! $formatVoucherAgeDob($childDobs[$ci] ?? null, $childAgesArr[$ci] ?? null) !!}</td>
                                         <td style="text-align: center;">

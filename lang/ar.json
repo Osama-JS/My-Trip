@@ -3872,5 +3872,20 @@
     "Overwing Area": "منطقة جناح الطائرة",
     "Emergency Exit Door": "باب مخرج الطوارئ",
     "Lavatory": "دورة مياه",
-    "Galley": "مطبخ الخدمة"
+    "Galley": "مطبخ الخدمة",
+    "Infant": "رضيع",
+    "infant": "رضيع",
+    "Infant(s)": "رضيع",
+    "Age / DOB": "العمر / تاريخ الميلاد",
+    "Select Nationality": "اختر الجنسية",
+    "Lap": "في الحِجر",
+    "Lap Infant": "رضيع في الحِجر",
+    "Lap Infant - No Separate Seat Required": "رضيع في الحِجر - لا يتطلب مقعداً منفصلاً",
+    "According to civil aviation safety regulations (IATA), infants under 2 years old travel seated on an accompanying adult passenger's lap and do not occupy an individual seat.": "وفقاً للوائح سلامة الطيران المدني (IATA)، يسافر الرضّع الأقل من سنتين في حِجر المرافق البالغ ولا يُخصص لهم مقعد منفصل.",
+    "No seat required (Travels on lap)": "لا يتطلب مقعداً (يسافر في الحِجر)",
+    "Infants travel on lap - no separate seat is assigned.": "يسافر الرضيع في حِجر المرافق - لا يُخصص له مقعد منفصل.",
+    "Infants travel on lap - no separate seat required.": "يسافر الرضيع في حِجر المرافق - لا يتطلب مقعداً منفصلاً.",
+    "Standard Adult Meals Not Suitable for Infants": "وجبات البالغين القياسية غير مناسبة للرضّع",
+    "Standard in-flight meals cannot be assigned to infants. Infant formula/food (BBML) may be requested directly on board where available from the cabin crew.": "لا يمكن تخصيص وجبات البالغين للرضّع. يمكن طلب وجبة/حليب الرضّع (BBML) مباشرة من طاقم الطائرة حال توفرها.",
+    "Selected by Pax": "مختار للراكب"
 }

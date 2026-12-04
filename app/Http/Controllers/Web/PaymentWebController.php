@@ -552,6 +552,12 @@ class PaymentWebController extends Controller
             }
 
             // Extract travelers
+            $refTravelDate = ($type === 'hotel' && !empty($booking->check_in))
+                ? \Carbon\Carbon::parse($booking->check_in)->startOfDay()
+                : (($type === 'flight' && !empty($booking->flightBooking?->departure_date))
+                    ? \Carbon\Carbon::parse($booking->flightBooking->departure_date)->startOfDay()
+                    : now()->startOfDay());
+
             $passengers = [];
             if (method_exists($booking, 'passengers') && $booking->passengers()->exists()) {
                 foreach ($booking->passengers as $p) {
@@ -564,6 +570,15 @@ class PaymentWebController extends Controller
                         $dobFormatted = null;
                     }
 
+                    $paxTypeVal = strtolower((string)($p->passenger_type ?? ($p->type ?? 'adult')));
+                    if ($paxTypeVal === 'child' && !empty($dobFormatted)) {
+                        try {
+                            if (\Carbon\Carbon::parse($dobFormatted)->diffInYears($refTravelDate) < 2) {
+                                $paxTypeVal = 'infant';
+                            }
+                        } catch (\Throwable $e) {}
+                    }
+
                     $passengers[] = [
                         'first_name' => $p->first_name ?? $p->passenger_name ?? 'Traveler',
                         'last_name'  => $p->last_name ?? '',
@@ -571,7 +586,7 @@ class PaymentWebController extends Controller
                         'nationality'=> !empty($p->nationality) ? strtoupper($p->nationality) : null,
                         'dob'        => $dobFormatted,
                         'phone'      => $p->phone ?? ($booking->contact_phone ?? ($booking->user?->phone ?? null)),
-                        'type'       => $p->passenger_type ?? ($p->type ?? 'adult'),
+                        'type'       => $paxTypeVal,
                     ];
                 }
             } elseif ($type === 'hotel' && !empty($booking->pax_details) && is_array($booking->pax_details)) {
@@ -579,6 +594,21 @@ class PaymentWebController extends Controller
                     foreach (($room['pax'] ?? []) as $pax) {
                         $rawDob = $pax['dob'] ?? null;
                         $dobFormatted = is_string($rawDob) && !empty($rawDob) ? substr($rawDob, 0, 10) : null;
+                        $isMinorPax = isset($pax['type']) && in_array(strtoupper((string)$pax['type']), ['CH', 'INF', 'CHILD', 'INFANT'], true);
+                        $paxTypeVal = 'adult';
+                        if (!empty($pax['passenger_type'])) {
+                            $paxTypeVal = strtolower((string)$pax['passenger_type']);
+                        } elseif ($isMinorPax) {
+                            $ageNum = null;
+                            if ($dobFormatted) {
+                                try {
+                                    $ageNum = (int)\Carbon\Carbon::parse($dobFormatted)->diffInYears($refTravelDate);
+                                } catch (\Throwable $e) {}
+                            } elseif (isset($pax['Age']) && $pax['Age'] !== '') {
+                                $ageNum = (int)$pax['Age'];
+                            }
+                            $paxTypeVal = ($ageNum !== null && $ageNum < 2) ? 'infant' : 'child';
+                        }
                         $passengers[] = [
                             'first_name' => $pax['FirstName'] ?? $pax['firstName'] ?? 'Traveler',
                             'last_name'  => $pax['LastName'] ?? $pax['lastName'] ?? '',
@@ -586,7 +616,7 @@ class PaymentWebController extends Controller
                             'nationality'=> !empty($pax['nationality']) ? strtoupper($pax['nationality']) : null,
                             'dob'        => $dobFormatted,
                             'phone'      => $booking->contact_phone ?? ($booking->user?->phone ?? null),
-                            'type'       => (isset($pax['type']) && strtoupper($pax['type']) === 'CH') ? 'child' : 'adult',
+                            'type'       => $paxTypeVal,
                         ];
                     }
                 }
