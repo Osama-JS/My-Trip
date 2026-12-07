@@ -79,6 +79,7 @@
                             'rooms' => $searchParams['rooms'] ?? 1,
                             'adults' => $searchParams['adults'] ?? 1,
                             'childs' => $searchParams['childs'] ?? 0,
+                            'childAge' => $searchParams['childAge'] ?? [],
                             'distribution_mode' => $searchParams['distribution_mode'] ?? 'auto',
                             'occupancy' => $searchParams['occupancy'] ?? [],
                         ]) }}" class="fe-btn fe-btn-primary fe-btn-block">

@@ -27,7 +27,7 @@
     <div class="fr-no-results">
         <div class="fr-no-results-icon"><i class="fas fa-plane-slash"></i></div>
         <h3>{{ __('No Flights Found') }}</h3>
-        <p>{{ __("We couldn't find flights for your route and dates. Try different dates or airports.") }}</p>
+        <p>{{ app()->getLocale() == 'ar' ? 'لا توجد أي رحلات متاحة للوجهة والتواريخ المحددة حالياً. يرجى تجربة مواعيد أخرى أو وجهات بديلة.' : __("We couldn't find flights for your route and dates. Try different dates or airports.") }}</p>
         <a href="{{ route('flights') }}" class="fe-btn fe-btn-outline" style="margin-top:var(--space-4);">
             <i class="fas fa-arrow-left fe-rtl-flip"></i> {{ __('New Search') }}
         </a>

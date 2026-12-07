@@ -223,6 +223,16 @@ class FrontendController extends Controller
     public function hotelResults(Request $request)
     {
         $data = $request->all();
+        session(['hotel_last_search_params' => [
+            'checkIn' => $data['checkIn'] ?? null,
+            'checkOut' => $data['checkOut'] ?? null,
+            'rooms' => $data['rooms'] ?? 1,
+            'adults' => $data['adults'] ?? 1,
+            'childs' => $data['childs'] ?? 0,
+            'childAge' => $data['childAge'] ?? [],
+            'distribution_mode' => $data['distribution_mode'] ?? 'auto',
+            'occupancy' => $data['occupancy'] ?? [],
+        ]]);
         $results = $this->hotelService->search($data);
 
         if ($request->ajax()) {
@@ -244,12 +254,14 @@ class FrontendController extends Controller
     public function hotelLoadMore(Request $request)
     {
         $data = $request->all();
+        $lastParams = session('hotel_last_search_params', []);
+        $mergedParams = array_merge($lastParams, array_filter($data, fn($v) => $v !== null && $v !== ''));
         $results = $this->hotelService->nextToken($data);
 
         return response()->json([
             'html' => view('frontend.hotels.results_partial', [
                 'results' => $results,
-                'searchParams' => $data
+                'searchParams' => $mergedParams
             ])->render(),
             'nextToken' => $results['nextToken'] ?? null,
             'hasMore' => isset($results['moreResults']) && $results['moreResults']
@@ -264,6 +276,14 @@ class FrontendController extends Controller
     {
         $data = $request->all();
         $data['hotelId'] = $hotelId;
+
+        $lastSearch = session('hotel_last_search_params', []);
+        if (empty($data['childAge']) && !empty($lastSearch['childAge'])) {
+            $data['childAge'] = $lastSearch['childAge'];
+        }
+        if (empty($data['occupancy']) && !empty($lastSearch['occupancy'])) {
+            $data['occupancy'] = $lastSearch['occupancy'];
+        }
 
         $locale   = app()->getLocale();
         $langCode = ($locale === 'ar') ? 'ARA' : 'ENG';
@@ -446,6 +466,15 @@ class FrontendController extends Controller
         $countries = \App\Models\Country::all();
         $details = $request->all();
 
+        // Restore childAge / occupancy from last search session if missing from URL
+        $lastSearch = session('hotel_last_search_params', []);
+        if (empty($details['childAge']) && !empty($lastSearch['childAge'])) {
+            $details['childAge'] = $lastSearch['childAge'];
+        }
+        if (empty($details['occupancy']) && !empty($lastSearch['occupancy'])) {
+            $details['occupancy'] = $lastSearch['occupancy'];
+        }
+
         // Enrich with session data if hotel info is missing from URL params
         $hotelId = $details['hotelId'] ?? null;
         if ($hotelId) {
@@ -462,7 +491,10 @@ class FrontendController extends Controller
             }
         }
 
-        return view('frontend.hotels.booking', ['details' => $details]);
+        return view('frontend.hotels.booking', [
+            'details' => $details,
+            'countries' => $countries,
+        ]);
     }
 
     /**
@@ -490,22 +522,39 @@ class FrontendController extends Controller
             'checkOut' => 'required|date',
             'total_amount' => 'required|numeric',
             'customerEmail' => 'required|email',
-            'customerPhone' => 'required',
+            'customerPhone' => ['required', 'string', 'regex:/^(\+?[0-9]{1,4}[\s-]?)?[0-9]{7,15}$/'],
             'pax' => 'required|array',
         ], [
             'hotelId.required' => __('Hotel ID is missing.'),
             'pax.required' => __('Please fill all passenger details.'),
             'customerEmail.required' => __('Email is required.'),
+            'customerEmail.email' => __('Please enter a valid email address.'),
             'customerPhone.required' => __('Phone number is required.'),
+            'customerPhone.regex' => __('Please enter a valid phone number (minimum 7 to 15 digits).'),
         ]);
 
         if ($validator->fails()) {
             return back()->withErrors($validator)->withInput();
         }
 
+        // Sanitize and format customer phone
+        $rawPhone = trim($request->get('customerPhone'));
+        $cleanedPhone = preg_replace('/[^\+0-9]/', '', $rawPhone);
+        if (auth()->check()) {
+            $user = auth()->user();
+            // If user's profile phone is empty or was a placeholder like '-', update it with valid phone
+            if (empty($user->phone) || in_array(trim($user->phone), ['-', '--', 'N/A'])) {
+                $user->update(['phone' => $cleanedPhone]);
+            }
+        }
+
         $rooms = (int) $request->get('rooms', 1);
         $paxInput = $request->get('pax', []);
         $paxDetails = [];
+        $checkInCarbon = \Carbon\Carbon::parse($request->get('checkIn'))->startOfDay();
+        $todayCarbon = \Carbon\Carbon::today();
+        $adultMaxDob = $checkInCarbon->copy()->subYears(13);
+        $adultMinDob = $todayCarbon->copy()->subYears(120);
 
         for ($i = 1; $i <= $rooms; $i++) {
             $roomPax = [
@@ -515,34 +564,115 @@ class FrontendController extends Controller
 
             // Capture all adults for this room
             $roomAdults = $paxInput[$i]['adult'] ?? [];
-            foreach ($roomAdults as $adult) {
+            foreach ($roomAdults as $adultIdx => $adult) {
                 if (empty($adult['firstName']) || empty($adult['lastName'])) {
                      return back()->with('error', __('Please enter first and last name for all adults in Room :n', ['n' => $i]))->withInput();
                 }
+
+                $adultDob = trim((string)($adult['dob'] ?? ''));
+                if (empty($adultDob)) {
+                    $msg = app()->getLocale() == 'ar'
+                        ? "يرجى إدخال تاريخ الميلاد لجميع البالغين في الغرفة {$i}."
+                        : "Please enter the date of birth for all adults in Room {$i}.";
+                    return back()->with('error', $msg)->withInput();
+                }
+                try {
+                    $dobCarbon = \Carbon\Carbon::parse($adultDob)->startOfDay();
+                    if ($dobCarbon->gt($todayCarbon) || $dobCarbon->gt($adultMaxDob) || $dobCarbon->lt($adultMinDob)) {
+                        $msg = app()->getLocale() == 'ar'
+                            ? "تاريخ ميلاد البالغ في الغرفة {$i} غير صالح. يجب أن يكون عمر البالغ 13 سنة فأكثر."
+                            : "Invalid Adult Date of Birth in Room {$i}. Adult guest must be at least 13 years old.";
+                        return back()->with('error', $msg)->withInput();
+                    }
+                    $adultDob = $dobCarbon->format('Y-m-d');
+                } catch (\Exception $e) {
+                    $msg = app()->getLocale() == 'ar'
+                        ? "صيغة تاريخ الميلاد غير صالحة للبالغ في الغرفة {$i}."
+                        : "Invalid Date of Birth format for adult in Room {$i}.";
+                    return back()->with('error', $msg)->withInput();
+                }
+
+                $adultNationality = strtoupper(trim((string)($adult['nationality'] ?? '')));
+                if (empty($adultNationality)) {
+                    $msg = app()->getLocale() == 'ar'
+                        ? "يرجى اختيار الجنسية لجميع البالغين في الغرفة {$i}."
+                        : "Please select nationality for all adults in Room {$i}.";
+                    return back()->with('error', $msg)->withInput();
+                }
+
                 $roomPax['pax'][] = [
                     'type' => 'AD',
                     'Title' => $adult['title'] ?? 'Mr',
                     'FirstName' => $adult['firstName'] ?? '',
                     'LastName' => $adult['lastName'] ?? '',
+                    'dob' => $adultDob,
+                    'Age' => $dobCarbon->diffInYears($checkInCarbon),
+                    'nationality' => $adultNationality,
                 ];
             }
 
             // Capture all children for this room
             $roomChildren = $paxInput[$i]['child'] ?? [];
-            foreach ($roomChildren as $child) {
+            foreach ($roomChildren as $childIdx => $child) {
                 if (empty($child['firstName']) || empty($child['lastName'])) {
                      return back()->with('error', __('Please enter first and last name for all children in Room :n', ['n' => $i]))->withInput();
                 }
+
+                $childAge = (int) ($child['age'] ?? 0);
+                $childDob = trim((string)($child['dob'] ?? ''));
+                if (empty($childDob)) {
+                    $msg = app()->getLocale() == 'ar'
+                        ? "يرجى إدخال تاريخ الميلاد لجميع الأطفال في الغرفة {$i}."
+                        : "Please enter the date of birth for all children in Room {$i}.";
+                    return back()->with('error', $msg)->withInput();
+                }
+                try {
+                    $dobCarbon = \Carbon\Carbon::parse($childDob)->startOfDay();
+                    $childMinDob = $checkInCarbon->copy()->subYears($childAge + 1)->addDay();
+                    $childMaxDob = $checkInCarbon->copy()->subYears($childAge);
+                    if ($childMaxDob->gt($todayCarbon)) {
+                        $childMaxDob = $todayCarbon->copy();
+                    }
+                    if ($dobCarbon->gt($todayCarbon) || $dobCarbon->lt($childMinDob) || $dobCarbon->gt($childMaxDob)) {
+                        $ageLabel = $childAge === 0
+                            ? (app()->getLocale() == 'ar' ? 'أقل من سنة' : '< 1 year')
+                            : (app()->getLocale() == 'ar' ? "{$childAge} سنوات" : "{$childAge} years");
+                        $msg = app()->getLocale() == 'ar'
+                            ? "تاريخ ميلاد الطفل في الغرفة {$i} غير صالح. يجب أن يطابق العمر المحدد ({$ageLabel}): بين {$childMinDob->format('Y-m-d')} و {$childMaxDob->format('Y-m-d')}."
+                            : "Invalid Child Date of Birth in Room {$i}. DOB must match the selected age ({$ageLabel}): between {$childMinDob->format('Y-m-d')} and {$childMaxDob->format('Y-m-d')}.";
+                        return back()->with('error', $msg)->withInput();
+                    }
+                    $childDob = $dobCarbon->format('Y-m-d');
+                } catch (\Exception $e) {
+                    $msg = app()->getLocale() == 'ar'
+                        ? "صيغة تاريخ الميلاد غير صالحة للطفل في الغرفة {$i}."
+                        : "Invalid Date of Birth format for child in Room {$i}.";
+                    return back()->with('error', $msg)->withInput();
+                }
+
+                $childNationality = strtoupper(trim((string)($child['nationality'] ?? '')));
+                if (empty($childNationality)) {
+                    $msg = app()->getLocale() == 'ar'
+                        ? "يرجى اختيار الجنسية لجميع الأطفال في الغرفة {$i}."
+                        : "Please select nationality for all children in Room {$i}.";
+                    return back()->with('error', $msg)->withInput();
+                }
+
                 $childTitle = $child['title'] ?? 'Master';
                 if (in_array(strtoupper($childTitle), ['MR', 'MR.'])) {
                     $childTitle = 'Master';
                 }
+                $computedChildAge = (int) $dobCarbon->diffInYears($checkInCarbon);
+                $minorPassengerType = $computedChildAge < 2 ? 'infant' : 'child';
                 $roomPax['pax'][] = [
                     'type' => 'CH',
+                    'passenger_type' => $minorPassengerType,
                     'Title' => $childTitle,
                     'FirstName' => $child['firstName'] ?? '',
                     'LastName' => $child['lastName'] ?? '',
-                    'Age' => (int) ($child['age'] ?? 0),
+                    'Age' => $computedChildAge,
+                    'dob' => $childDob,
+                    'nationality' => $childNationality,
                 ];
             }
 
@@ -635,6 +765,8 @@ class FrontendController extends Controller
                 'token_id'    => $request->get('tokenId'),
                 'rate_basis_id' => $request->get('rateBasisId'),
                 'pax_details' => $paxDetails,
+                'contact_email' => $request->get('customerEmail'),
+                'contact_phone' => $cleanedPhone ?: $rawPhone,
                 'room_name'   => $request->get('roomName'),
                 'board_type'  => $request->get('boardType'),
             ]);
@@ -643,9 +775,17 @@ class FrontendController extends Controller
             foreach ($paxDetails as $room) {
                 $roomPax = $room['pax'] ?? [];
                 foreach ($roomPax as $pax) {
-                    $type = (isset($pax['type']) && $pax['type'] == 'CH') ? 'child' : 'adult';
-                    $title = $pax['Title'] ?? ($type === 'child' ? 'Master' : 'Mr');
-                    if ($type === 'child' && in_array(strtoupper($title), ['MR', 'MR.'])) {
+                    $isMinor = isset($pax['type']) && in_array(strtoupper((string)$pax['type']), ['CH', 'INF', 'CHILD', 'INFANT'], true);
+                    if (!empty($pax['passenger_type'])) {
+                        $type = strtolower((string)$pax['passenger_type']);
+                    } elseif ($isMinor) {
+                        $paxAgeVal = isset($pax['Age']) && $pax['Age'] !== '' ? (int)$pax['Age'] : null;
+                        $type = ($paxAgeVal !== null && $paxAgeVal < 2) ? 'infant' : 'child';
+                    } else {
+                        $type = 'adult';
+                    }
+                    $title = $pax['Title'] ?? ($isMinor ? 'Master' : 'Mr');
+                    if ($isMinor && in_array(strtoupper($title), ['MR', 'MR.'])) {
                         $title = 'Master';
                     }
                     \App\Models\BookingPassenger::create([
@@ -654,6 +794,8 @@ class FrontendController extends Controller
                         'first_name'       => $pax['FirstName'] ?? '',
                         'last_name'        => $pax['LastName'] ?? '',
                         'title'            => $title,
+                        'dob'              => $pax['dob'] ?? null,
+                        'nationality'      => $pax['nationality'] ?? null,
                         'passenger_type'   => $type,
                     ]);
                 }
@@ -712,6 +854,8 @@ class FrontendController extends Controller
      */
     public function flightResults(Request $request)
     {
+        @set_time_limit(120);
+
         $from = strtoupper(trim((string)$request->get('from', '')));
         $to = strtoupper(trim((string)$request->get('to', '')));
 
@@ -781,8 +925,8 @@ class FrontendController extends Controller
 
         $results = $this->traveloproService->searchFlights($searchData);
 
+        // Extract itineraries; if error or timeout occurs, treat gracefully as 0 flights
         $itineraries = $results['AirSearchResponse']['AirSearchResult']['FareItineraries'] ?? [];
-        // If it's a single object instead of array, wrap it
         if (!empty($itineraries) && !isset($itineraries[0])) {
             $itineraries = [$itineraries];
         }
@@ -1213,20 +1357,102 @@ class FrontendController extends Controller
                 : 'Agent and Admin accounts are not permitted to make direct consumer bookings. Please use a customer account.');
         }
 
-        // Validate Passenger Passport Expiration Dates (Prevent expired passports)
+        // Validate Contact Details (Phone & Email)
+        $customerEmail = trim($request->input('customerEmail', ''));
+        $customerPhone = trim($request->input('customerPhone', ''));
+
+        if (empty($customerEmail) || !filter_var($customerEmail, FILTER_VALIDATE_EMAIL)) {
+            $msg = app()->getLocale() == 'ar'
+                ? 'يرجى إدخال بريد إلكتروني صحيح لاستلام تفاصيل الحجز وتذاكر الطيران.'
+                : 'Please enter a valid email address to receive your flight booking confirmation and e-tickets.';
+            return back()->with('error', $msg)->withInput();
+        }
+
+        if (empty($customerPhone) || !preg_match('/^(\+?[0-9]{1,4}[\s-]?)?[0-9]{7,15}$/', $customerPhone)) {
+            $msg = app()->getLocale() == 'ar'
+                ? 'يرجى إدخال رقم هاتف صحيح للتواصل (من 7 إلى 15 رقماً).'
+                : 'Please enter a valid contact phone number (7 to 15 digits).';
+            return back()->with('error', $msg)->withInput();
+        }
+
+        // Sanitize phone and sync with user profile if previously missing/invalid
+        $cleanedFlightPhone = preg_replace('/[^\+0-9]/', '', $customerPhone);
+        if (auth()->check()) {
+            $u = auth()->user();
+            if (empty($u->phone) || in_array(trim($u->phone), ['-', '--', 'N/A'])) {
+                $u->update(['phone' => $cleanedFlightPhone]);
+            }
+        }
+
+        // Validate Passenger DOB & Passport Expiration Dates
         $passengers = $request->input('passengers', []);
         $isPassportMandatory = $request->input('IsPassportMandatory') === 'true' || $request->input('IsPassportMandatory') === '1' || $request->input('IsPassportMandatory') === true;
         $departDateStr = $request->input('departDate');
-        $departDate = $departDateStr ? \Carbon\Carbon::parse($departDateStr)->startOfDay() : null;
+        $returnDateStr = $request->input('returnDate');
+        $departDate = $departDateStr ? \Carbon\Carbon::parse($departDateStr)->startOfDay() : \Carbon\Carbon::today();
+        $lastTravelDate = $returnDateStr ? \Carbon\Carbon::parse($returnDateStr)->startOfDay() : $departDate->copy();
 
         if (is_array($passengers)) {
             foreach ($passengers as $idx => $pax) {
+                $paxType = strtolower(trim($pax['type'] ?? 'adult'));
+                $dob = trim((string)($pax['dob'] ?? ''));
                 $expiry = $pax['passport_expiry_date'] ?? ($pax['passport_expiry'] ?? null);
                 $passportNo = trim($pax['passport_no'] ?? '');
                 $issueCountry = trim($pax['passport_issue_country'] ?? '');
                 $paxNum = $idx + 1;
                 $paxName = trim(($pax['first_name'] ?? '') . ' ' . ($pax['last_name'] ?? ''));
                 $paxLabel = $paxName ? "($paxName)" : "#$paxNum";
+
+                // Validate Date of Birth (DOB)
+                if (empty($dob)) {
+                    $msg = app()->getLocale() == 'ar'
+                        ? "يرجى إدخال تاريخ الميلاد للمسافر $paxLabel."
+                        : "Please enter the date of birth for passenger $paxLabel.";
+                    return back()->with('error', $msg)->withInput();
+                }
+
+                try {
+                    $dobCarbon = \Carbon\Carbon::parse($dob)->startOfDay();
+                    if ($dobCarbon->gt(\Carbon\Carbon::today())) {
+                        $msg = app()->getLocale() == 'ar'
+                            ? "تاريخ الميلاد للمسافر $paxLabel لا يمكن أن يكون في المستقبل."
+                            : "Date of birth for passenger $paxLabel cannot be in the future.";
+                        return back()->with('error', $msg)->withInput();
+                    }
+
+                    if ($paxType === 'infant') {
+                        // Must be strictly under 2 years old on the last travel date
+                        $infantMinDob = $lastTravelDate->copy()->subYears(2)->addDay();
+                        if ($dobCarbon->lt($infantMinDob)) {
+                            $msg = app()->getLocale() == 'ar'
+                                ? "تاريخ ميلاد الرضيع $paxLabel ($dob) غير صالح. يجب أن يكون عمر الرضيع أقل من سنتين في تاريخ الرحلة."
+                                : "Invalid Infant DOB for $paxLabel ($dob). Infant must be under 2 years old on the travel date.";
+                            return back()->with('error', $msg)->withInput();
+                        }
+                    } elseif ($paxType === 'child') {
+                        $childMinDob = $lastTravelDate->copy()->subYears(12)->addDay();
+                        $childMaxDob = $departDate->copy()->subYears(2);
+                        if ($dobCarbon->lt($childMinDob) || $dobCarbon->gt($childMaxDob)) {
+                            $msg = app()->getLocale() == 'ar'
+                                ? "تاريخ ميلاد الطفل $paxLabel ($dob) غير صالح. يجب أن يكون عمر الطفل بين سنتين و 12 سنة في تاريخ الرحلة."
+                                : "Invalid Child DOB for $paxLabel ($dob). Child must be between 2 and 12 years old on the travel date.";
+                            return back()->with('error', $msg)->withInput();
+                        }
+                    } elseif ($paxType === 'adult') {
+                        $adultMaxDob = $departDate->copy()->subYears(12);
+                        if ($dobCarbon->gt($adultMaxDob)) {
+                            $msg = app()->getLocale() == 'ar'
+                                ? "تاريخ ميلاد البالغ $paxLabel ($dob) غير صالح. يجب أن يكون عمر البالغ 12 سنة فأكثر."
+                                : "Invalid Adult DOB for $paxLabel ($dob). Adult must be at least 12 years old.";
+                            return back()->with('error', $msg)->withInput();
+                        }
+                    }
+                } catch (\Exception $e) {
+                    $msg = app()->getLocale() == 'ar'
+                        ? "صيغة تاريخ الميلاد غير صالحة للمسافر $paxLabel."
+                        : "Invalid date of birth format for passenger $paxLabel.";
+                    return back()->with('error', $msg)->withInput();
+                }
 
                 if ($isPassportMandatory) {
                     if (empty($passportNo)) {

@@ -408,31 +408,59 @@
             }
 
             $holderPhone = null;
-            if (!empty($policy->user?->phone)) {
-                $holderPhone = $policy->user->phone;
-            } elseif (!empty($policy->flightBooking?->contact_phone)) {
-                $holderPhone = $policy->flightBooking->contact_phone;
-            } elseif (!empty($policy->hotelBooking?->contact_phone)) {
-                $holderPhone = $policy->hotelBooking->contact_phone;
+            $rawPolicyPhone = null;
+            if (!empty($policy->user?->phone) && !in_array(trim($policy->user->phone), ['-', '--', 'N/A', 'null'])) {
+                $rawPolicyPhone = $policy->user->phone;
+            } elseif (!empty($policy->flightBooking?->contact_phone) && !in_array(trim($policy->flightBooking->contact_phone), ['-', '--', 'N/A', 'null'])) {
+                $rawPolicyPhone = $policy->flightBooking->contact_phone;
+            } elseif (!empty($policy->hotelBooking?->contact_phone) && !in_array(trim($policy->hotelBooking->contact_phone), ['-', '--', 'N/A', 'null'])) {
+                $rawPolicyPhone = $policy->hotelBooking->contact_phone;
             } elseif (!empty($policy->tripBooking?->contact_phone ?? $policy->tripBooking?->phone)) {
-                $holderPhone = $policy->tripBooking->contact_phone ?? $policy->tripBooking->phone;
+                $tPhone = $policy->tripBooking->contact_phone ?? $policy->tripBooking->phone;
+                if (!in_array(trim($tPhone), ['-', '--', 'N/A', 'null'])) {
+                    $rawPolicyPhone = $tPhone;
+                }
             }
 
-            if (empty($holderPhone) && !empty($policy->insured_passengers)) {
+            if (empty($rawPolicyPhone) && !empty($policy->insured_passengers)) {
                 foreach ($policy->insured_passengers as $tp) {
-                    if (!empty($tp['phone'])) {
-                        $holderPhone = $tp['phone'];
+                    if (!empty($tp['phone']) && !in_array(trim($tp['phone']), ['-', '--', 'N/A', 'null'])) {
+                        $rawPolicyPhone = $tp['phone'];
                         break;
                     }
                 }
             }
 
-            if (empty($holderPhone) && $policy->flightBooking && $policy->flightBooking->passengers) {
+            if (empty($rawPolicyPhone) && $policy->flightBooking && $policy->flightBooking->passengers) {
                 foreach ($policy->flightBooking->passengers as $bp) {
-                    if (!empty($bp->phone)) {
-                        $holderPhone = $bp->phone;
+                    if (!empty($bp->phone) && !in_array(trim($bp->phone), ['-', '--', 'N/A', 'null'])) {
+                        $rawPolicyPhone = $bp->phone;
                         break;
                     }
+                }
+            }
+
+            // Format phone with country code
+            if ($rawPolicyPhone) {
+                $cleanedDigits = preg_replace('/[^0-9+]/', '', $rawPolicyPhone);
+                $countryCode = trim($policy->user?->country_code ?? '');
+                if ($countryCode && !str_starts_with($countryCode, '+')) {
+                    $countryCode = '+' . $countryCode;
+                }
+
+                if (!str_starts_with($cleanedDigits, '+')) {
+                    if ($countryCode) {
+                        $trimmedDigits = ltrim($cleanedDigits, '0');
+                        $holderPhone = $countryCode . ' ' . $trimmedDigits;
+                    } elseif (strlen($cleanedDigits) === 9 && str_starts_with($cleanedDigits, '5')) {
+                        $holderPhone = '+966 ' . $cleanedDigits;
+                    } elseif (strlen($cleanedDigits) === 10 && str_starts_with($cleanedDigits, '05')) {
+                        $holderPhone = '+966 ' . substr($cleanedDigits, 1);
+                    } else {
+                        $holderPhone = (strlen($cleanedDigits) >= 10 && !str_starts_with($cleanedDigits, '0')) ? ('+' . $cleanedDigits) : $cleanedDigits;
+                    }
+                } else {
+                    $holderPhone = $cleanedDigits;
                 }
             }
 
@@ -559,7 +587,7 @@
                                 </td>
                                 <td width="50%" valign="top" style="padding-bottom: 8px;">
                                     <span class="info-label">{{ __('Phone') }}</span><br>
-                                    <span class="info-value" dir="ltr">{{ $holderPhone ?: '—' }}</span>
+                                    <span class="info-value" dir="ltr">{{ $holderPhone ?: 'N/A' }}</span>
                                 </td>
                             </tr>
                             @if(!empty($holderEmail))
@@ -607,6 +635,18 @@
         </table>
 
         <!-- ─── INSURED TRAVELERS TABLE ─── -->
+        @php
+            $travelers = $policy->insured_passengers ?? [];
+            $hasRealPassport = false;
+            foreach ($travelers as $tCheck) {
+                $pVal = strtoupper(trim((string)($tCheck['passport_no'] ?? ($tCheck['passport'] ?? ($tCheck['passport_number'] ?? '')))));
+                if ($pVal !== '' && !in_array($pVal, ['-', 'REG', 'N/A', 'NULL'])) {
+                    $hasRealPassport = true;
+                    break;
+                }
+            }
+            $showPassportCol = ($policy->booking_type !== 'hotel') || $hasRealPassport;
+        @endphp
         <div class="section-title" style="margin-top: 4px;">
             🧳 {{ __('Insured Persons / Travelers') }}
         </div>
@@ -614,32 +654,32 @@
             <thead>
                 <tr>
                     <th width="6%">#</th>
-                    <th width="32%">
+                    <th width="{{ $showPassportCol ? '32%' : '42%' }}">
                         👤 {{ __('Full Name (As in Passport)') }}
                     </th>
+                    @if($showPassportCol)
                     <th width="18%">
                         🎫 {{ __('Passport Number') }}
                     </th>
-                    <th width="14%">
+                    @endif
+                    <th width="{{ $showPassportCol ? '14%' : '16%' }}">
                         🌍 {{ __('Nationality') }}
                     </th>
-                    <th width="16%">
+                    <th width="{{ $showPassportCol ? '16%' : '20%' }}">
                         📅 {{ __('Date of Birth') }}
                     </th>
-                    <th width="14%">
+                    <th width="{{ $showPassportCol ? '14%' : '16%' }}">
                         {{ __('Type') }}
                     </th>
                 </tr>
             </thead>
             <tbody>
-                @php
-                    $travelers = $policy->insured_passengers ?? [];
-                @endphp
                 @if(count($travelers) > 0)
                     @foreach($travelers as $idx => $t)
                         @php
                             $rawDob = $t['dob'] ?? ($t['birth_date'] ?? null);
                             $formattedDob = '-';
+                            $resolvedInsType = strtolower(trim((string)($t['type'] ?? 'adult')));
                             if (!empty($rawDob)) {
                                 if (is_string($rawDob) && strlen($rawDob) >= 10) {
                                     $formattedDob = substr($rawDob, 0, 10);
@@ -648,27 +688,39 @@
                                 } else {
                                     $formattedDob = (string)$rawDob;
                                 }
+                                if ($resolvedInsType === 'child') {
+                                    try {
+                                        $refDepDate = $policy->departure_date ? \Carbon\Carbon::parse($policy->departure_date)->startOfDay() : now()->startOfDay();
+                                        if (\Carbon\Carbon::parse($formattedDob)->startOfDay()->diffInYears($refDepDate) < 2) {
+                                            $resolvedInsType = 'infant';
+                                        }
+                                    } catch (\Throwable $e) {}
+                                }
                             }
                         @endphp
                         <tr>
                             <td style="color:#9ca3af; font-weight:700;">{{ str_pad($idx + 1, 2, '0', STR_PAD_LEFT) }}</td>
                             <td style="font-weight: 700; color: #1a1f36;">{{ strtoupper($t['first_name'] ?? ($t['name'] ?? 'TRAVELER')) }} {{ strtoupper($t['last_name'] ?? '') }}</td>
+                            @if($showPassportCol)
                             <td>
                                 <span class="passport-badge">{{ strtoupper($t['passport_no'] ?? ($t['passport'] ?? ($t['passport_number'] ?? '-'))) }}</span>
                             </td>
-                            <td>{{ strtoupper($t['nationality'] ?? 'SA') }}</td>
+                            @endif
+                            <td>{{ !empty($t['nationality']) ? strtoupper($t['nationality']) : '-' }}</td>
                             <td dir="ltr">{{ $formattedDob }}</td>
-                            <td>{{ ucfirst($t['type'] ?? 'Adult') }}</td>
+                            <td>{{ __(ucfirst($resolvedInsType)) }}</td>
                         </tr>
                     @endforeach
                 @else
                     <tr>
                         <td style="color:#9ca3af; font-weight:700;">01</td>
                         <td style="font-weight: 700; color: #1a1f36;">{{ strtoupper($holderName) }}</td>
+                        @if($showPassportCol)
                         <td>
-                            <span class="passport-badge">{{ $policy->user->passport_number ?? 'REGISTERED' }}</span>
+                            <span class="passport-badge">{{ $policy->user->passport_number ?? '-' }}</span>
                         </td>
-                        <td>{{ strtoupper($policy->user->nationality ?? 'SA') }}</td>
+                        @endif
+                        <td>{{ !empty($policy->user?->nationality) ? strtoupper($policy->user->nationality) : (!empty($policy->user?->country) ? strtoupper($policy->user->country) : '-') }}</td>
                         <td dir="ltr">-</td>
                         <td>{{ __('Primary') }}</td>
                     </tr>

@@ -40,6 +40,7 @@ return [
         'password' => env('TRAVELOPRO_PASSWORD'),
         'access' => env('TRAVELOPRO_ACCESS', 'Test'),
         'url' => 'https://travelnext.works/api/aeroVE5/availability',
+        'timeout' => (int)env('TRAVELOPRO_TIMEOUT', 90),
     ],
 
     'tabby' => [

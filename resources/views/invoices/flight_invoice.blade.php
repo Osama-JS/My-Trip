@@ -751,6 +751,22 @@
             </div>
         </div>
 
+        @php
+            $bookingExtras = \App\Helpers\FlightExtraServiceHelper::getBookingAllExtras($booking);
+            $allPassengersExtras = $bookingExtras['passengers'] ?? [];
+            $totalExtraPrice = (float)($bookingExtras['total_price'] ?? 0);
+            
+            // Extract any extra baggage summary across passengers
+            $extraBaggageList = [];
+            foreach ($allPassengersExtras as $pxList) {
+                foreach ($pxList as $ex) {
+                    if (($ex['type'] ?? '') === 'baggage') {
+                        $extraBaggageList[] = $ex['title'] ?? $ex['code'];
+                    }
+                }
+            }
+        @endphp
+
         <!-- ─── FLIGHT ROUTE SECTION ─── -->
         <div class="route-card">
             @if(count($legs) > 0)
@@ -902,6 +918,11 @@
                         <div class="baggage-strip">
                             <span style="color: #64748b; font-weight: 700;">🧳 {{ __('Baggage Allowance') }}:</span>
                             <strong>{{ is_array($baggageInfo) ? implode(', ', $baggageInfo) : $baggageInfo }}</strong>
+                            @if(!empty($extraBaggageList))
+                                <span style="margin-{{ app()->getLocale() == 'ar' ? 'right' : 'left' }}: 8px; color: #059669; font-weight: 700;">
+                                    (+ {{ implode(', ', array_unique($extraBaggageList)) }} {{ __('Confirmed') }})
+                                </span>
+                            @endif
                         </div>
                     </div>
                 @endforeach
@@ -950,6 +971,11 @@
                     <div class="baggage-strip">
                         <span style="color: #64748b; font-weight: 700;">🧳 {{ __('Baggage Allowance') }}:</span>
                         <strong>{{ is_array($baggageInfo) ? implode(', ', $baggageInfo) : $baggageInfo }}</strong>
+                        @if(!empty($extraBaggageList))
+                            <span style="margin-{{ app()->getLocale() == 'ar' ? 'right' : 'left' }}: 8px; color: #059669; font-weight: 700;">
+                                (+ {{ implode(', ', array_unique($extraBaggageList)) }} {{ __('Confirmed') }})
+                            </span>
+                        @endif
                     </div>
                     @endif
                 </div>

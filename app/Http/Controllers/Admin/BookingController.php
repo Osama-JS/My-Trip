@@ -26,7 +26,7 @@ class BookingController extends Controller implements HasMiddleware
                 'searchFlights', 'validateFare', 'createBooking'
             ]),
             new Middleware('permission:view hotels|manage hotels|view bookings|manage bookings', only: [
-                'hotelBookings', 'getHotelData', 'hotelProfits', 'getHotelProfitsData', 'hotelAnalytics', 'showHotel'
+                'hotelBookings', 'getHotelData', 'hotelProfits', 'getHotelProfitsData', 'hotelAnalytics', 'showHotel', 'downloadHotelVoucher'
             ]),
             new Middleware('permission:edit hotels|manage hotels|manage bookings', only: [
                 'getPaidHotelBookings', 'retryHotelSupplierBooking', 'forceConfirmHotelBooking'
@@ -580,8 +580,23 @@ class BookingController extends Controller implements HasMiddleware
 
     public function showHotel($id)
     {
-        $hotelBooking = HotelBooking::with('user')->findOrFail($id);
+        $hotelBooking = HotelBooking::with(['user', 'passengers'])->findOrFail($id);
         return view('admin.bookings.hotels.show', compact('hotelBooking'));
+    }
+
+    public function downloadHotelVoucher($id, \App\Services\InvoiceService $invoiceService)
+    {
+        $booking = HotelBooking::with(['user', 'passengers'])->findOrFail($id);
+        $voucherPath = $invoiceService->generateHotelVoucher($booking);
+
+        if (!$voucherPath) {
+            return back()->with('error', __('تعذّر توليد القسيمة. الرجاء المحاولة لاحقاً.'));
+        }
+
+        $booking->update(['invoice_path' => $voucherPath]);
+        $filePath = \Illuminate\Support\Facades\Storage::disk('public')->path($voucherPath);
+        $filename = 'hotel-voucher-' . ($booking->supplier_confirmation_num ?? $booking->reference_num ?? $booking->id) . '.pdf';
+        return response()->download($filePath, $filename);
     }
 
     public function invoice($id)

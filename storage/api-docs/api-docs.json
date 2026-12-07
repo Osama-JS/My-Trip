@@ -3404,7 +3404,7 @@
                     "Hotels"
                 ],
                 "summary": "الخطوة الأخيرة: إتمام الحجز (Book)",
-                "description": "هذه الخطوة النهائية لإنشاء الحجز في النظام.\n\n**ماذا ترسل:** \n1. كافة الـ IDs المجمعة سابقاً.\n2. إجمالي السعر المؤكد والعملة.\n3. بيانات النزلاء (paxDetails) بهيكلية دقيقة.\n4. البريد والهاتف للمشتري.\n\n**ماذا تستقبل:** \n1. `booking_id`: رقم الحجز في قاعدة بياناتنا.\n2. `payment_info`: كائن يحتوي على روابط الدفع لكل وسيلة (Visa, Mada, Apple Pay, Tamara, Tabby).\n\n**كيف يتم التمييز أن الدفع للفندق؟**\n- الرابط يحتوي على بارامتر `type=hotel`. هذا يخبر نظام الدفع بالبحث داخل جدول حجوزات الفنادق وليس الرحلات أو الطيران.\n\n**كيفية التعامل مع الدفع (للمبرمج):**\n- اختر رابط الوسيلة التي حددها المستخدم من كائن `payment_info` وافتحه في **WebView**.\n- عند انتهاء الدفع بنجاح، سيقوم النظام بالخلفية بتأكيد الحجز مع المورد وإصدار الـ Voucher.\n- لمتابعة حالة الحجز، يمكنك استدعاء دالة 'عرض تفاصيل الحجز' وتفقد حقل الـ `status`.",
+                "description": "هذه الخطوة النهائية لإنشاء الحجز في النظام.\n\n**ماذا ترسل:** \n1. كافة الـ IDs المجمعة سابقاً.\n2. إجمالي السعر المؤكد والعملة.\n3. بيانات النزلاء (`paxDetails`) بهيكلية دقيقة، مع إمكانية إرسال تاريخ الميلاد (`dob` بصيغة `YYYY-MM-DD`) والجنسية (`nationality` برمز الدولة ISO مثل `SA`, `IN`, `EG`) لكل بالغ وطفل (اختياريان في الـ API، ويُنصح بإلزامهما في تطبيق الموبايل لضمان ظهورهما في قسيمة الحجز وشهادة التأمين).\n4. البريد والهاتف للمشتري.\n\n**قواعد التحقق عند إرسال `dob`:**\n- البالغ (`adult`): يجب أن يكون عمره 13 سنة فأكثر بتاريخ تسجيل الدخول.\n- الطفل (`child`): يجب ألا يتجاوز عمره 12 سنة (أو العمر المختار في البحث) بتاريخ تسجيل الدخول، ولا يُسمح بتواريخ مستقبلية.\n\n**ماذا تستقبل:** \n1. `booking_id`: رقم الحجز في قاعدة بياناتنا.\n2. `payment_info`: كائن يحتوي على روابط الدفع لكل وسيلة (Visa, Mada, Apple Pay, Tamara, Tabby).\n\n**كيف يتم التمييز أن الدفع للفندق؟**\n- الرابط يحتوي على بارامتر `type=hotel`. هذا يخبر نظام الدفع بالبحث داخل جدول حجوزات الفنادق وليس الرحلات أو الطيران.\n\n**كيفية التعامل مع الدفع (للمبرمج):**\n- اختر رابط الوسيلة التي حددها المستخدم من كائن `payment_info` وافتحه في **WebView**.\n- عند انتهاء الدفع بنجاح، سيقوم النظام بالخلفية بتأكيد الحجز مع المورد وإصدار الـ Voucher وشهادة التأمين (إن تم اختيارها).\n- لمتابعة حالة الحجز، يمكنك استدعاء دالة 'عرض تفاصيل الحجز' وتفقد حقل الـ `status`.",
                 "operationId": "bookHotel",
                 "requestBody": {
                     "required": true,
@@ -3459,7 +3459,7 @@
                                     },
                                     "customerPhone": {
                                         "type": "string",
-                                        "example": "966500000000"
+                                        "example": "+966500000000"
                                     },
                                     "bookingNote": {
                                         "description": "ملاحظة",
@@ -3474,34 +3474,65 @@
                                         "description": "اسم الفندق",
                                         "type": "string"
                                     },
+                                    "cityName": {
+                                        "description": "اسم المدينة (اختياري)",
+                                        "type": "string",
+                                        "example": "Dubai"
+                                    },
+                                    "countryName": {
+                                        "description": "اسم الدولة (اختياري)",
+                                        "type": "string",
+                                        "example": "United Arab Emirates"
+                                    },
                                     "checkIn": {
-                                        "description": "تاريخ الدخول",
+                                        "description": "تاريخ الدخول (YYYY-MM-DD)",
                                         "type": "string",
                                         "format": "date",
-                                        "example": "2025-12-01"
+                                        "example": "2026-12-15"
                                     },
                                     "checkOut": {
-                                        "description": "تاريخ الخروج",
+                                        "description": "تاريخ الخروج (YYYY-MM-DD)",
                                         "type": "string",
                                         "format": "date",
-                                        "example": "2025-12-10"
+                                        "example": "2026-12-18"
                                     },
                                     "rooms": {
                                         "description": "عدد الغرف",
                                         "type": "integer",
                                         "example": 1
                                     },
+                                    "adults": {
+                                        "description": "إجمالي البالغين",
+                                        "type": "integer",
+                                        "example": 2
+                                    },
+                                    "childs": {
+                                        "description": "إجمالي الأطفال",
+                                        "type": "integer",
+                                        "example": 1
+                                    },
                                     "total_price": {
-                                        "description": "السعر المؤكد",
-                                        "type": "number"
+                                        "description": "السعر المؤكد (شامل التأمين إن وُجد)",
+                                        "type": "number",
+                                        "example": 1260
                                     },
                                     "currency": {
                                         "description": "العملة",
                                         "type": "string",
                                         "example": "SAR"
                                     },
+                                    "include_insurance": {
+                                        "description": "تفعيل التأمين الطبي للفندق (1 = نعم، 0 = لا) - اختياري",
+                                        "type": "integer",
+                                        "example": 1
+                                    },
+                                    "insurance_amount": {
+                                        "description": "مبلغ التأمين إن تم تفعيله - اختياري",
+                                        "type": "number",
+                                        "example": 60
+                                    },
                                     "paxDetails": {
-                                        "description": "بيانات النزلاء لكل غرفة. مثال: [{room_no:1, adult:{title:[Mr], firstName:[John], lastName:[Doe]}}]",
+                                        "description": "بيانات النزلاء لكل غرفة. يدعم dob (YYYY-MM-DD) و nationality (رمز الدولة ISO) اختيارياً لكل بالغ وطفل لظهورهما في قسيمة الحجز وشهادة التأمين.",
                                         "type": "array",
                                         "items": {
                                             "required": [
@@ -3521,7 +3552,8 @@
                                                                 "type": "string"
                                                             },
                                                             "example": [
-                                                                "Mr"
+                                                                "Mr",
+                                                                "Mrs"
                                                             ]
                                                         },
                                                         "firstName": {
@@ -3530,7 +3562,65 @@
                                                                 "type": "string"
                                                             },
                                                             "example": [
-                                                                "John"
+                                                                "John",
+                                                                "Jane"
+                                                            ]
+                                                        },
+                                                        "lastName": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string"
+                                                            },
+                                                            "example": [
+                                                                "Doe",
+                                                                "Doe"
+                                                            ]
+                                                        },
+                                                        "dob": {
+                                                            "description": "تاريخ ميلاد كل بالغ بصيغة YYYY-MM-DD (اختياري؛ إن أُرسل يجب أن يكون العمر 13 سنة فأكثر)",
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string",
+                                                                "format": "date"
+                                                            },
+                                                            "example": [
+                                                                "1990-05-15",
+                                                                "1992-08-20"
+                                                            ]
+                                                        },
+                                                        "nationality": {
+                                                            "description": "جنسية كل بالغ برمز الدولة ISO-2 (اختياري)",
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string"
+                                                            },
+                                                            "example": [
+                                                                "SA",
+                                                                "EG"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "type": "object"
+                                                },
+                                                "child": {
+                                                    "description": "بيانات الأطفال في الغرفة (إن وجدوا)",
+                                                    "properties": {
+                                                        "title": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string"
+                                                            },
+                                                            "example": [
+                                                                "Master"
+                                                            ]
+                                                        },
+                                                        "firstName": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string"
+                                                            },
+                                                            "example": [
+                                                                "Omar"
                                                             ]
                                                         },
                                                         "lastName": {
@@ -3540,6 +3630,37 @@
                                                             },
                                                             "example": [
                                                                 "Doe"
+                                                            ]
+                                                        },
+                                                        "age": {
+                                                            "description": "عمر كل طفل بالسنوات (اختياري)",
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "integer"
+                                                            },
+                                                            "example": [
+                                                                5
+                                                            ]
+                                                        },
+                                                        "dob": {
+                                                            "description": "تاريخ ميلاد كل طفل بصيغة YYYY-MM-DD (اختياري؛ إن أُرسل يجب ألا يتجاوز 12 سنة بتاريخ الدخول)",
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string",
+                                                                "format": "date"
+                                                            },
+                                                            "example": [
+                                                                "2021-06-10"
+                                                            ]
+                                                        },
+                                                        "nationality": {
+                                                            "description": "جنسية كل طفل برمز الدولة ISO-2 (اختياري)",
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string"
+                                                            },
+                                                            "example": [
+                                                                "SA"
                                                             ]
                                                         }
                                                     },
@@ -3558,6 +3679,9 @@
                 "responses": {
                     "200": {
                         "description": "ناجح: استخدم الروابط في payment_info لفتح بوابة الدفع المناسبة."
+                    },
+                    "422": {
+                        "description": "خطأ في التحقق من المدخلات (مثل صيغة تاريخ ميلاد غير صالحة أو عمر لا يطابق نوع النزيل)."
                     }
                 },
                 "security": [

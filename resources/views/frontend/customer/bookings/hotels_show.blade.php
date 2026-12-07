@@ -1341,7 +1341,72 @@ body.dark-mode .wallet-confirm-box div[style*="color: #166534"] {
                         <div class="info-row"><span>{{ __('Room') }}</span><strong>{{ $booking->room_name ?? 'N/A' }}</strong></div>
                         <div class="info-row"><span>{{ __('Board Type') }}</span><strong>{{ $booking->board_type ?? 'N/A' }}</strong></div>
                         <div class="info-row"><span>{{ __('Rooms Count') }}</span><strong>{{ $booking->rooms }}</strong></div>
-                        <div class="info-row"><span>{{ __('Guests') }}</span><strong>{{ $booking->adults }} {{ __('Adult(s)') }}@if($booking->childs > 0), {{ $booking->childs }} {{ __('Child(ren)') }}@endif</strong></div>
+                        @php
+                            $hotelRefCheckIn = $booking->check_in ? \Carbon\Carbon::parse($booking->check_in)->startOfDay() : now()->startOfDay();
+                            $summaryAdults = (int)($booking->adults ?? 1);
+                            $summaryChildren = 0;
+                            $summaryInfants = 0;
+                            if ($booking->passengers && $booking->passengers->isNotEmpty()) {
+                                $summaryAdults = 0;
+                                foreach ($booking->passengers as $sp) {
+                                    $st = strtolower((string)($sp->passenger_type ?? 'adult'));
+                                    if ($st === 'infant') {
+                                        $summaryInfants++;
+                                    } elseif ($st === 'child') {
+                                        $spAge = null;
+                                        if (!empty($sp->dob)) {
+                                            try { $spAge = (int)\Carbon\Carbon::parse($sp->dob)->diffInYears($hotelRefCheckIn); } catch (\Throwable $e) {}
+                                        }
+                                        if ($spAge !== null && $spAge < 2) { $summaryInfants++; } else { $summaryChildren++; }
+                                    } else {
+                                        $summaryAdults++;
+                                    }
+                                }
+                            } elseif ($booking->pax_details && is_array($booking->pax_details)) {
+                                $summaryAdults = 0;
+                                foreach ($booking->pax_details as $sRoom) {
+                                    if (isset($sRoom['pax']) && is_array($sRoom['pax'])) {
+                                        foreach ($sRoom['pax'] as $sp) {
+                                            $isMinorSp = in_array(strtoupper((string)($sp['type'] ?? 'AD')), ['CH', 'INF', 'CHILD', 'INFANT'], true)
+                                                || in_array(strtolower((string)($sp['passenger_type'] ?? '')), ['child', 'infant'], true);
+                                            if ($isMinorSp) {
+                                                $spAge = null;
+                                                if (!empty($sp['dob'])) {
+                                                    try { $spAge = (int)\Carbon\Carbon::parse($sp['dob'])->diffInYears($hotelRefCheckIn); } catch (\Throwable $e) {}
+                                                } elseif (isset($sp['Age']) && $sp['Age'] !== '') {
+                                                    $spAge = (int)$sp['Age'];
+                                                }
+                                                if (strtolower((string)($sp['passenger_type'] ?? '')) === 'infant' || ($spAge !== null && $spAge < 2)) {
+                                                    $summaryInfants++;
+                                                } else {
+                                                    $summaryChildren++;
+                                                }
+                                            } else {
+                                                $summaryAdults++;
+                                            }
+                                        }
+                                    } else {
+                                        $summaryAdults += is_array($sRoom['adult']['firstName'] ?? null) ? count($sRoom['adult']['firstName']) : 0;
+                                        if (is_array($sRoom['child']['firstName'] ?? null)) {
+                                            foreach ($sRoom['child']['firstName'] as $ci => $cfn) {
+                                                $cDob = $sRoom['child']['dob'][$ci] ?? null;
+                                                $cAge = $sRoom['child']['age'][$ci] ?? null;
+                                                $spAge = null;
+                                                if (!empty($cDob)) {
+                                                    try { $spAge = (int)\Carbon\Carbon::parse($cDob)->diffInYears($hotelRefCheckIn); } catch (\Throwable $e) {}
+                                                } elseif ($cAge !== null && $cAge !== '') {
+                                                    $spAge = (int)$cAge;
+                                                }
+                                                if ($spAge !== null && $spAge < 2) { $summaryInfants++; } else { $summaryChildren++; }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                $summaryChildren = (int)($booking->childs ?? 0);
+                            }
+                        @endphp
+                        <div class="info-row"><span>{{ __('Guests') }}</span><strong>{{ $summaryAdults }} {{ __('Adult(s)') }}@if($summaryChildren > 0), {{ $summaryChildren }} {{ __('Child(ren)') }}@endif @if($summaryInfants > 0), {{ $summaryInfants }} {{ __('Infant(s)') }}@endif</strong></div>
                     </div>
                 </div>
             </div>
@@ -1382,9 +1447,10 @@ body.dark-mode .wallet-confirm-box div[style*="color: #166534"] {
                                     @if(isset($room['pax']) && is_array($room['pax']))
                                         @foreach($room['pax'] as $pax)
                                             @php
-                                                $isChild = ($pax['type'] ?? 'AD') === 'CH';
+                                                $isMinor = in_array(strtoupper((string)($pax['type'] ?? 'AD')), ['CH', 'INF', 'CHILD', 'INFANT'], true)
+                                                    || in_array(strtolower((string)($pax['passenger_type'] ?? '')), ['child', 'infant'], true);
                                                 $title = $pax['Title'] ?? $pax['title'] ?? '';
-                                                if ($isChild) {
+                                                if ($isMinor) {
                                                     if (in_array(strtoupper($title), ['MR', 'MR.'])) {
                                                         $title = 'Master';
                                                     } elseif (in_array(strtoupper($title), ['MS', 'MS.'])) {
@@ -1392,11 +1458,25 @@ body.dark-mode .wallet-confirm-box div[style*="color: #166534"] {
                                                     }
                                                 }
                                                 $fullName = trim(($title ? $title . ' ' : '') . ($pax['FirstName'] ?? $pax['firstName'] ?? '') . ' ' . ($pax['LastName'] ?? $pax['lastName'] ?? ''));
+                                                $gNat = !empty($pax['nationality']) ? strtoupper($pax['nationality']) : null;
+                                                $gAge = null;
+                                                if (!empty($pax['dob'])) {
+                                                    try {
+                                                        $refD = $booking->check_in ? \Carbon\Carbon::parse($booking->check_in) : now();
+                                                        $gAge = (int) \Carbon\Carbon::parse($pax['dob'])->diffInYears($refD);
+                                                    } catch (\Throwable $e) {}
+                                                } elseif (isset($pax['Age']) && $pax['Age'] !== '') {
+                                                    $gAge = (int)$pax['Age'];
+                                                }
+                                                $isInfantChip = strtolower((string)($pax['passenger_type'] ?? '')) === 'infant'
+                                                    || ($isMinor && $gAge !== null && $gAge < 2);
+                                                $chipRoleLabel = $isInfantChip ? __('Infant') : ($isMinor ? __('Child') : __('Adult'));
+                                                $chipIcon = $isInfantChip ? 'fa-baby' : ($isMinor ? 'fa-child' : 'fa-user');
                                             @endphp
                                             <div class="guest-chip">
-                                                <i class="fas {{ $isChild ? 'fa-child' : 'fa-user' }}"></i>
+                                                <i class="fas {{ $chipIcon }}"></i>
                                                 <span>{{ $fullName }}</span>
-                                                <small>({{ $isChild ? __('Child') : __('Adult') }})</small>
+                                                <small>({{ $chipRoleLabel }}@if($gAge !== null) · {{ $gAge == 0 ? (app()->getLocale() == 'ar' ? 'أقل من سنة' : '< 1 yr') : $gAge . ' ' . (app()->getLocale() == 'ar' ? 'سنة' : 'yrs') }}@endif @if($gNat) · {{ $gNat }}@endif)</small>
                                             </div>
                                         @endforeach
                                     @endif
@@ -1404,10 +1484,20 @@ body.dark-mode .wallet-confirm-box div[style*="color: #166534"] {
                                     {{-- Flutter App Format (Travelopro native) --}}
                                     @if(isset($room['adult']) && isset($room['adult']['firstName']) && is_array($room['adult']['firstName']))
                                         @foreach($room['adult']['firstName'] as $index => $fName)
+                                            @php
+                                                $aNat = !empty($room['adult']['nationality'][$index]) ? strtoupper($room['adult']['nationality'][$index]) : null;
+                                                $aAge = null;
+                                                if (!empty($room['adult']['dob'][$index])) {
+                                                    try {
+                                                        $refD = $booking->check_in ? \Carbon\Carbon::parse($booking->check_in) : now();
+                                                        $aAge = (int) \Carbon\Carbon::parse($room['adult']['dob'][$index])->diffInYears($refD);
+                                                    } catch (\Throwable $e) {}
+                                                }
+                                            @endphp
                                             <div class="guest-chip">
                                                 <i class="fas fa-user"></i>
                                                 <span>{{ trim(($room['adult']['title'][$index] ?? '') . ' ' . $fName . ' ' . ($room['adult']['lastName'][$index] ?? '')) }}</span>
-                                                <small>({{ __('Adult') }})</small>
+                                                <small>({{ __('Adult') }}@if($aAge !== null) · {{ $aAge }} {{ app()->getLocale() == 'ar' ? 'سنة' : 'yrs' }}@endif @if($aNat) · {{ $aNat }}@endif)</small>
                                             </div>
                                         @endforeach
                                     @endif
@@ -1421,11 +1511,22 @@ body.dark-mode .wallet-confirm-box div[style*="color: #166534"] {
                                                 } elseif (in_array(strtoupper($cTitle), ['MS', 'MS.'])) {
                                                     $cTitle = 'Miss';
                                                 }
+                                                $cNat = !empty($room['child']['nationality'][$index]) ? strtoupper($room['child']['nationality'][$index]) : null;
+                                                $cAgeVal = null;
+                                                if (!empty($room['child']['dob'][$index])) {
+                                                    try {
+                                                        $refD = $booking->check_in ? \Carbon\Carbon::parse($booking->check_in) : now();
+                                                        $cAgeVal = (int) \Carbon\Carbon::parse($room['child']['dob'][$index])->diffInYears($refD);
+                                                    } catch (\Throwable $e) {}
+                                                } elseif (isset($room['child']['age'][$index]) && $room['child']['age'][$index] !== '') {
+                                                    $cAgeVal = (int) $room['child']['age'][$index];
+                                                }
+                                                $cIsInfant = ($cAgeVal !== null && $cAgeVal < 2);
                                             @endphp
                                             <div class="guest-chip">
-                                                <i class="fas fa-child"></i>
+                                                <i class="fas {{ $cIsInfant ? 'fa-baby' : 'fa-child' }}"></i>
                                                 <span>{{ trim($cTitle . ' ' . $fName . ' ' . ($room['child']['lastName'][$index] ?? '')) }}</span>
-                                                <small>({{ __('Child') }})</small>
+                                                <small>({{ $cIsInfant ? __('Infant') : __('Child') }}@if($cAgeVal !== null) · {{ $cAgeVal == 0 ? (app()->getLocale() == 'ar' ? 'أقل من سنة' : '< 1 yr') : $cAgeVal . ' ' . (app()->getLocale() == 'ar' ? 'سنة' : 'yrs') }}@endif @if($cNat) · {{ $cNat }}@endif)</small>
                                             </div>
                                         @endforeach
                                     @endif
@@ -1437,20 +1538,32 @@ body.dark-mode .wallet-confirm-box div[style*="color: #166534"] {
                             <div class="guest-chips">
                                 @foreach($booking->passengers as $pax)
                                     @php
-                                        $isChild = $pax->passenger_type === 'child';
+                                        $rawType = strtolower((string)($pax->passenger_type ?? 'adult'));
+                                        $gNat = !empty($pax->nationality) ? strtoupper($pax->nationality) : null;
+                                        $gAge = null;
+                                        if (!empty($pax->dob)) {
+                                            try {
+                                                $refD = $booking->check_in ? \Carbon\Carbon::parse($booking->check_in) : now();
+                                                $gAge = (int) \Carbon\Carbon::parse($pax->dob)->diffInYears($refD);
+                                            } catch (\Throwable $e) {}
+                                        }
+                                        $isInfantPax = ($rawType === 'infant') || ($rawType === 'child' && $gAge !== null && $gAge < 2);
+                                        $isMinorPax = $isInfantPax || ($rawType === 'child');
                                         $displayName = trim($pax->name);
-                                        if ($isChild) {
+                                        if ($isMinorPax) {
                                             if (preg_match('/^(mr|mr\.)\s+/i', $displayName)) {
                                                 $displayName = preg_replace('/^(mr|mr\.)\s+/i', 'Master ', $displayName);
                                             } elseif (preg_match('/^(ms|ms\.)\s+/i', $displayName)) {
                                                 $displayName = preg_replace('/^(ms|ms\.)\s+/i', 'Miss ', $displayName);
                                             }
                                         }
+                                        $paxRoleLabel = $isInfantPax ? __('Infant') : ($rawType === 'child' ? __('Child') : __('Adult'));
+                                        $paxIcon = $isInfantPax ? 'fa-baby' : ($rawType === 'child' ? 'fa-child' : 'fa-user');
                                     @endphp
                                     <div class="guest-chip">
-                                        <i class="fas {{ $isChild ? 'fa-child' : 'fa-user' }}"></i>
+                                        <i class="fas {{ $paxIcon }}"></i>
                                         <span>{{ $displayName }}</span>
-                                        <small>({{ __($pax->passenger_type) }})</small>
+                                        <small>({{ $paxRoleLabel }}@if($gAge !== null) · {{ $gAge == 0 ? (app()->getLocale() == 'ar' ? 'أقل من سنة' : '< 1 yr') : $gAge . ' ' . (app()->getLocale() == 'ar' ? 'سنة' : 'yrs') }}@endif @if($gNat) · {{ $gNat }}@endif)</small>
                                     </div>
                                 @endforeach
                             </div>

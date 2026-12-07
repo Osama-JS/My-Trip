@@ -55,10 +55,12 @@ class HyperPayService
 
         // Add test mode parameters (REQUIRED for test server & 3DS2)
         if ($this->testMode) {
-            $params['testMode'] = 'EXTERNAL';
-            $params['customParameters[3DS2_enrolled]'] = 'true';
-            // integrity parameter is sometimes required for specific test scenarios
-            $params['integrity'] = 'true';
+            $testModeType = config('hyperpay.test_mode_type', env('HYPERPAY_TEST_MODE_TYPE', 'INTERNAL'));
+            $params['testMode'] = $testModeType;
+            if ($testModeType === 'EXTERNAL') {
+                $params['customParameters[3DS2_enrolled]'] = 'true';
+                $params['integrity'] = 'true';
+            }
         }
 
         // Merge additional params (merchantTransactionId, billing, customer, etc.)

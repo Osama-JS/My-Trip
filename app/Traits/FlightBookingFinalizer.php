@@ -41,8 +41,8 @@ trait FlightBookingFinalizer
                 return;
             }
 
-            Mail::to($recipientEmail)->send(new FlightBookingConfirmedMail($booking, $voucherPath));
-            Log::info("FlightConfirmationEmail: Successfully sent confirmation email to {$recipientEmail} for Flight Booking #{$booking->id} (Ref: {$booking->booking_reference})");
+            Mail::to($recipientEmail)->queue(new FlightBookingConfirmedMail($booking, $voucherPath));
+            Log::info("FlightConfirmationEmail: Successfully queued confirmation email for {$recipientEmail} for Flight Booking #{$booking->id} (Ref: {$booking->booking_reference})");
 
         } catch (\Exception $e) {
             Log::error("FlightConfirmationEmail: Failed to send email for Flight Booking #{$booking->id}: " . $e->getMessage());

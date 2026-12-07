@@ -552,6 +552,12 @@ class PaymentWebController extends Controller
             }
 
             // Extract travelers
+            $refTravelDate = ($type === 'hotel' && !empty($booking->check_in))
+                ? \Carbon\Carbon::parse($booking->check_in)->startOfDay()
+                : (($type === 'flight' && !empty($booking->flightBooking?->departure_date))
+                    ? \Carbon\Carbon::parse($booking->flightBooking->departure_date)->startOfDay()
+                    : now()->startOfDay());
+
             $passengers = [];
             if (method_exists($booking, 'passengers') && $booking->passengers()->exists()) {
                 foreach ($booking->passengers as $p) {
@@ -564,23 +570,63 @@ class PaymentWebController extends Controller
                         $dobFormatted = null;
                     }
 
+                    $paxTypeVal = strtolower((string)($p->passenger_type ?? ($p->type ?? 'adult')));
+                    if ($paxTypeVal === 'child' && !empty($dobFormatted)) {
+                        try {
+                            if (\Carbon\Carbon::parse($dobFormatted)->diffInYears($refTravelDate) < 2) {
+                                $paxTypeVal = 'infant';
+                            }
+                        } catch (\Throwable $e) {}
+                    }
+
                     $passengers[] = [
                         'first_name' => $p->first_name ?? $p->passenger_name ?? 'Traveler',
                         'last_name'  => $p->last_name ?? '',
-                        'passport_no'=> $p->passport_no ?? $p->passport_number ?? 'REG',
-                        'nationality'=> $p->nationality ?? 'SA',
+                        'passport_no'=> $p->passport_no ?? $p->passport_number ?? ($type === 'hotel' ? null : 'REG'),
+                        'nationality'=> !empty($p->nationality) ? strtoupper($p->nationality) : null,
                         'dob'        => $dobFormatted,
                         'phone'      => $p->phone ?? ($booking->contact_phone ?? ($booking->user?->phone ?? null)),
-                        'type'       => $p->passenger_type ?? ($p->type ?? 'adult'),
+                        'type'       => $paxTypeVal,
                     ];
+                }
+            } elseif ($type === 'hotel' && !empty($booking->pax_details) && is_array($booking->pax_details)) {
+                foreach ($booking->pax_details as $room) {
+                    foreach (($room['pax'] ?? []) as $pax) {
+                        $rawDob = $pax['dob'] ?? null;
+                        $dobFormatted = is_string($rawDob) && !empty($rawDob) ? substr($rawDob, 0, 10) : null;
+                        $isMinorPax = isset($pax['type']) && in_array(strtoupper((string)$pax['type']), ['CH', 'INF', 'CHILD', 'INFANT'], true);
+                        $paxTypeVal = 'adult';
+                        if (!empty($pax['passenger_type'])) {
+                            $paxTypeVal = strtolower((string)$pax['passenger_type']);
+                        } elseif ($isMinorPax) {
+                            $ageNum = null;
+                            if ($dobFormatted) {
+                                try {
+                                    $ageNum = (int)\Carbon\Carbon::parse($dobFormatted)->diffInYears($refTravelDate);
+                                } catch (\Throwable $e) {}
+                            } elseif (isset($pax['Age']) && $pax['Age'] !== '') {
+                                $ageNum = (int)$pax['Age'];
+                            }
+                            $paxTypeVal = ($ageNum !== null && $ageNum < 2) ? 'infant' : 'child';
+                        }
+                        $passengers[] = [
+                            'first_name' => $pax['FirstName'] ?? $pax['firstName'] ?? 'Traveler',
+                            'last_name'  => $pax['LastName'] ?? $pax['lastName'] ?? '',
+                            'passport_no'=> $pax['passport_no'] ?? $pax['passport_number'] ?? null,
+                            'nationality'=> !empty($pax['nationality']) ? strtoupper($pax['nationality']) : null,
+                            'dob'        => $dobFormatted,
+                            'phone'      => $booking->contact_phone ?? ($booking->user?->phone ?? null),
+                            'type'       => $paxTypeVal,
+                        ];
+                    }
                 }
             } else {
                 $user = $booking->user;
                 $passengers[] = [
                     'first_name' => $user?->name ?? 'Traveler',
                     'last_name'  => '',
-                    'passport_no'=> $user?->passport_number ?? 'REG',
-                    'nationality'=> $user?->nationality ?? 'SA',
+                    'passport_no'=> $user?->passport_number ?? ($type === 'hotel' ? null : 'REG'),
+                    'nationality'=> !empty($user?->nationality) ? strtoupper($user->nationality) : (!empty($user?->country) ? strtoupper($user->country) : null),
                     'dob'        => null,
                     'phone'      => $booking->contact_phone ?? ($user?->phone ?? null),
                     'type'       => 'adult',
@@ -714,7 +760,7 @@ class PaymentWebController extends Controller
                     $wallet = $walletService->getOrCreateWallet($booking->user_id);
                     $refundAmount = (float)($booking->total_amount ?? 0);
                     if ($refundAmount > 0) {
-                        $walletService->credit(
+                        $tx = $walletService->credit(
                             $wallet->id,
                             $refundAmount,
                             __('استرداد فوري لحجز طيران رقم #:ref لتعذر إصدار التذكرة اللحظي من شركة الطيران', ['ref' => $booking->booking_reference ?: $booking->id]),
@@ -734,6 +780,21 @@ class PaymentWebController extends Controller
                             ]),
                             ['booking_id' => $booking->id, 'type' => 'flight', 'action' => 'wallet']
                         );
+
+                        // Send Email to Customer
+                        try {
+                            app(\App\Services\MailService::class)->sendBookingCancelledRefundedEmail(
+                                $booking->user,
+                                $booking,
+                                $refundAmount,
+                                0.0,
+                                $tx->balance_after ?? null,
+                                'flight',
+                                __('تعذر إصدار التذكرة من قبل شركة الطيران واسترداد كامل المبلغ للمحفظة فوراً')
+                            );
+                        } catch (\Exception $e) {
+                            Log::warning("Failed to send auto-refund email for Booking #{$booking->id}: " . $e->getMessage());
+                        }
                     }
                 } catch (\Exception $e) {
                     Log::error("Wallet auto-refund failed for Booking #{$booking->id}: " . $e->getMessage());

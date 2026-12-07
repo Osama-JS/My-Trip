@@ -193,7 +193,7 @@ class HotelController extends Controller
         path: "/api/hotels/book",
         summary: "الخطوة الأخيرة: إتمام الحجز (Book)",
         operationId: "bookHotel",
-        description: "هذه الخطوة النهائية لإنشاء الحجز في النظام.\n\n**ماذا ترسل:** \n1. كافة الـ IDs المجمعة سابقاً.\n2. إجمالي السعر المؤكد والعملة.\n3. بيانات النزلاء (paxDetails) بهيكلية دقيقة.\n4. البريد والهاتف للمشتري.\n\n**ماذا تستقبل:** \n1. `booking_id`: رقم الحجز في قاعدة بياناتنا.\n2. `payment_info`: كائن يحتوي على روابط الدفع لكل وسيلة (Visa, Mada, Apple Pay, Tamara, Tabby).\n\n**كيف يتم التمييز أن الدفع للفندق؟**\n- الرابط يحتوي على بارامتر `type=hotel`. هذا يخبر نظام الدفع بالبحث داخل جدول حجوزات الفنادق وليس الرحلات أو الطيران.\n\n**كيفية التعامل مع الدفع (للمبرمج):**\n- اختر رابط الوسيلة التي حددها المستخدم من كائن `payment_info` وافتحه في **WebView**.\n- عند انتهاء الدفع بنجاح، سيقوم النظام بالخلفية بتأكيد الحجز مع المورد وإصدار الـ Voucher.\n- لمتابعة حالة الحجز، يمكنك استدعاء دالة 'عرض تفاصيل الحجز' وتفقد حقل الـ `status`.",
+        description: "هذه الخطوة النهائية لإنشاء الحجز في النظام.\n\n**ماذا ترسل:** \n1. كافة الـ IDs المجمعة سابقاً.\n2. إجمالي السعر المؤكد والعملة.\n3. بيانات النزلاء (`paxDetails`) بهيكلية دقيقة، مع إمكانية إرسال تاريخ الميلاد (`dob` بصيغة `YYYY-MM-DD`) والجنسية (`nationality` برمز الدولة ISO مثل `SA`, `IN`, `EG`) لكل بالغ وطفل (اختياريان في الـ API، ويُنصح بإلزامهما في تطبيق الموبايل لضمان ظهورهما في قسيمة الحجز وشهادة التأمين).\n4. البريد والهاتف للمشتري.\n\n**قواعد التحقق عند إرسال `dob`:**\n- البالغ (`adult`): يجب أن يكون عمره 13 سنة فأكثر بتاريخ تسجيل الدخول.\n- الطفل (`child`): يجب ألا يتجاوز عمره 12 سنة (أو العمر المختار في البحث) بتاريخ تسجيل الدخول، ولا يُسمح بتواريخ مستقبلية.\n\n**ماذا تستقبل:** \n1. `booking_id`: رقم الحجز في قاعدة بياناتنا.\n2. `payment_info`: كائن يحتوي على روابط الدفع لكل وسيلة (Visa, Mada, Apple Pay, Tamara, Tabby).\n\n**كيف يتم التمييز أن الدفع للفندق؟**\n- الرابط يحتوي على بارامتر `type=hotel`. هذا يخبر نظام الدفع بالبحث داخل جدول حجوزات الفنادق وليس الرحلات أو الطيران.\n\n**كيفية التعامل مع الدفع (للمبرمج):**\n- اختر رابط الوسيلة التي حددها المستخدم من كائن `payment_info` وافتحه في **WebView**.\n- عند انتهاء الدفع بنجاح، سيقوم النظام بالخلفية بتأكيد الحجز مع المورد وإصدار الـ Voucher وشهادة التأمين (إن تم اختيارها).\n- لمتابعة حالة الحجز، يمكنك استدعاء دالة 'عرض تفاصيل الحجز' وتفقد حقل الـ `status`.",
         tags: ["Hotels"],
         security: [["bearerAuth" => []]],
         requestBody: new OA\RequestBody(
@@ -207,19 +207,25 @@ class HotelController extends Controller
                     new OA\Property(property: "tokenId", type: "string", description: "التوكن"),
                     new OA\Property(property: "clientRef", type: "string", description: "رقم مرجع من عندك", example: "MYTRIP-001"),
                     new OA\Property(property: "customerEmail", type: "string", format: "email", example: "guest@example.com"),
-                    new OA\Property(property: "customerPhone", type: "string", example: "966500000000"),
+                    new OA\Property(property: "customerPhone", type: "string", example: "+966500000000"),
                     new OA\Property(property: "bookingNote", type: "string", description: "ملاحظة", example: "Hotel Booking"),
                     new OA\Property(property: "hotelId", type: "string", description: "معرف الفندق"),
                     new OA\Property(property: "hotelName", type: "string", description: "اسم الفندق"),
-                    new OA\Property(property: "checkIn", type: "string", format: "date", description: "تاريخ الدخول", example: "2025-12-01"),
-                    new OA\Property(property: "checkOut", type: "string", format: "date", description: "تاريخ الخروج", example: "2025-12-10"),
+                    new OA\Property(property: "cityName", type: "string", description: "اسم المدينة (اختياري)", example: "Dubai"),
+                    new OA\Property(property: "countryName", type: "string", description: "اسم الدولة (اختياري)", example: "United Arab Emirates"),
+                    new OA\Property(property: "checkIn", type: "string", format: "date", description: "تاريخ الدخول (YYYY-MM-DD)", example: "2026-12-15"),
+                    new OA\Property(property: "checkOut", type: "string", format: "date", description: "تاريخ الخروج (YYYY-MM-DD)", example: "2026-12-18"),
                     new OA\Property(property: "rooms", type: "integer", description: "عدد الغرف", example: 1),
-                    new OA\Property(property: "total_price", type: "number", description: "السعر المؤكد"),
+                    new OA\Property(property: "adults", type: "integer", description: "إجمالي البالغين", example: 2),
+                    new OA\Property(property: "childs", type: "integer", description: "إجمالي الأطفال", example: 1),
+                    new OA\Property(property: "total_price", type: "number", description: "السعر المؤكد (شامل التأمين إن وُجد)", example: 1260.00),
                     new OA\Property(property: "currency", type: "string", description: "العملة", example: "SAR"),
+                    new OA\Property(property: "include_insurance", type: "integer", description: "تفعيل التأمين الطبي للفندق (1 = نعم، 0 = لا) - اختياري", example: 1),
+                    new OA\Property(property: "insurance_amount", type: "number", description: "مبلغ التأمين إن تم تفعيله - اختياري", example: 60.00),
                     new OA\Property(
                         property: "paxDetails",
                         type: "array",
-                        description: "بيانات النزلاء لكل غرفة. مثال: [{room_no:1, adult:{title:[Mr], firstName:[John], lastName:[Doe]}}]",
+                        description: "بيانات النزلاء لكل غرفة. يدعم dob (YYYY-MM-DD) و nationality (رمز الدولة ISO) اختيارياً لكل بالغ وطفل لظهورهما في قسيمة الحجز وشهادة التأمين.",
                         items: new OA\Items(
                             required: ["room_no", "adult"],
                             properties: [
@@ -228,9 +234,24 @@ class HotelController extends Controller
                                     property: "adult",
                                     type: "object",
                                     properties: [
-                                        new OA\Property(property: "title", type: "array", items: new OA\Items(type: "string"), example: ["Mr"]),
-                                        new OA\Property(property: "firstName", type: "array", items: new OA\Items(type: "string"), example: ["John"]),
-                                        new OA\Property(property: "lastName", type: "array", items: new OA\Items(type: "string"), example: ["Doe"])
+                                        new OA\Property(property: "title", type: "array", items: new OA\Items(type: "string"), example: ["Mr", "Mrs"]),
+                                        new OA\Property(property: "firstName", type: "array", items: new OA\Items(type: "string"), example: ["John", "Jane"]),
+                                        new OA\Property(property: "lastName", type: "array", items: new OA\Items(type: "string"), example: ["Doe", "Doe"]),
+                                        new OA\Property(property: "dob", type: "array", description: "تاريخ ميلاد كل بالغ بصيغة YYYY-MM-DD (اختياري؛ إن أُرسل يجب أن يكون العمر 13 سنة فأكثر)", items: new OA\Items(type: "string", format: "date"), example: ["1990-05-15", "1992-08-20"]),
+                                        new OA\Property(property: "nationality", type: "array", description: "جنسية كل بالغ برمز الدولة ISO-2 (اختياري)", items: new OA\Items(type: "string"), example: ["SA", "EG"])
+                                    ]
+                                ),
+                                new OA\Property(
+                                    property: "child",
+                                    type: "object",
+                                    description: "بيانات الأطفال في الغرفة (إن وجدوا)",
+                                    properties: [
+                                        new OA\Property(property: "title", type: "array", items: new OA\Items(type: "string"), example: ["Master"]),
+                                        new OA\Property(property: "firstName", type: "array", items: new OA\Items(type: "string"), example: ["Omar"]),
+                                        new OA\Property(property: "lastName", type: "array", items: new OA\Items(type: "string"), example: ["Doe"]),
+                                        new OA\Property(property: "age", type: "array", description: "عمر كل طفل بالسنوات (اختياري)", items: new OA\Items(type: "integer"), example: [5]),
+                                        new OA\Property(property: "dob", type: "array", description: "تاريخ ميلاد كل طفل بصيغة YYYY-MM-DD (اختياري؛ إن أُرسل يجب ألا يتجاوز 12 سنة بتاريخ الدخول)", items: new OA\Items(type: "string", format: "date"), example: ["2021-06-10"]),
+                                        new OA\Property(property: "nationality", type: "array", description: "جنسية كل طفل برمز الدولة ISO-2 (اختياري)", items: new OA\Items(type: "string"), example: ["SA"])
                                     ]
                                 )
                             ]
@@ -243,6 +264,10 @@ class HotelController extends Controller
             new OA\Response(
                 response: 200,
                 description: "ناجح: استخدم الروابط في payment_info لفتح بوابة الدفع المناسبة."
+            ),
+            new OA\Response(
+                response: 422,
+                description: "خطأ في التحقق من المدخلات (مثل صيغة تاريخ ميلاد غير صالحة أو عمر لا يطابق نوع النزيل)."
             )
         ]
     )]
@@ -276,6 +301,143 @@ class HotelController extends Controller
 
         if ($validator->fails()) {
             return $this->apiResponse(true, __('Validation failed.'), $validator->errors(), null, 422);
+        }
+
+        // Parse and optionally validate guest DOB & Nationality across all rooms (backward-compatible)
+        $checkInCarbon = \Carbon\Carbon::parse($request->checkIn)->startOfDay();
+        $todayCarbon = \Carbon\Carbon::today();
+        $adultMaxDob = $checkInCarbon->copy()->subYears(13);
+        $adultMinDob = $todayCarbon->copy()->subYears(120);
+        $parsedPaxToSave = [];
+
+        foreach ($request->paxDetails as $roomIdx => $room) {
+            $roomNo = $room['room_no'] ?? ($roomIdx + 1);
+            $roomPaxList = [];
+
+            // Format A: Official Travelopro / Mobile App format (adult/child objects with arrays)
+            if (!empty($room['adult']) && isset($room['adult']['firstName'])) {
+                $adults = $room['adult'];
+                $adultFirstNames = is_array($adults['firstName']) ? $adults['firstName'] : [$adults['firstName']];
+                foreach ($adultFirstNames as $index => $firstName) {
+                    $roomPaxList[] = [
+                        'type' => 'AD',
+                        'Title' => is_array($adults['title'] ?? null) ? ($adults['title'][$index] ?? 'Mr') : ($adults['title'] ?? 'Mr'),
+                        'FirstName' => $firstName,
+                        'LastName' => is_array($adults['lastName'] ?? null) ? ($adults['lastName'][$index] ?? '') : ($adults['lastName'] ?? ''),
+                        'dob' => is_array($adults['dob'] ?? null) ? ($adults['dob'][$index] ?? null) : ($adults['dob'] ?? null),
+                        'nationality' => is_array($adults['nationality'] ?? null) ? ($adults['nationality'][$index] ?? null) : ($adults['nationality'] ?? null),
+                        'age' => null,
+                    ];
+                }
+            }
+            if (!empty($room['child']) && isset($room['child']['firstName'])) {
+                $children = $room['child'];
+                $childFirstNames = is_array($children['firstName']) ? $children['firstName'] : [$children['firstName']];
+                foreach ($childFirstNames as $index => $firstName) {
+                    $roomPaxList[] = [
+                        'type' => 'CH',
+                        'Title' => is_array($children['title'] ?? null) ? ($children['title'][$index] ?? 'Master') : ($children['title'] ?? 'Master'),
+                        'FirstName' => $firstName,
+                        'LastName' => is_array($children['lastName'] ?? null) ? ($children['lastName'][$index] ?? '') : ($children['lastName'] ?? ''),
+                        'dob' => is_array($children['dob'] ?? null) ? ($children['dob'][$index] ?? null) : ($children['dob'] ?? null),
+                        'nationality' => is_array($children['nationality'] ?? null) ? ($children['nationality'][$index] ?? null) : ($children['nationality'] ?? null),
+                        'age' => is_array($children['age'] ?? null) ? ($children['age'][$index] ?? null) : ($children['age'] ?? null),
+                    ];
+                }
+            }
+
+            // Format B: Flat pax[] array format
+            if (empty($roomPaxList) && !empty($room['pax']) && is_array($room['pax'])) {
+                foreach ($room['pax'] as $pax) {
+                    $roomPaxList[] = [
+                        'type' => $pax['type'] ?? 'AD',
+                        'Title' => $pax['Title'] ?? $pax['title'] ?? 'Mr',
+                        'FirstName' => $pax['FirstName'] ?? $pax['firstName'] ?? '',
+                        'LastName' => $pax['LastName'] ?? $pax['lastName'] ?? '',
+                        'dob' => $pax['dob'] ?? $pax['birth_date'] ?? null,
+                        'nationality' => $pax['nationality'] ?? null,
+                        'age' => $pax['Age'] ?? $pax['age'] ?? null,
+                    ];
+                }
+            }
+
+            // Validate optional DOB & normalize nationality if provided
+            foreach ($roomPaxList as $paxItem) {
+                $isChild = strtoupper((string)($paxItem['type'] ?? 'AD')) === 'CH';
+                $rawDob = trim((string)($paxItem['dob'] ?? ''));
+                $formattedDob = null;
+
+                if ($rawDob !== '') {
+                    try {
+                        $dobCarbon = \Carbon\Carbon::parse($rawDob)->startOfDay();
+                    } catch (\Exception $e) {
+                        $msg = app()->getLocale() == 'ar'
+                            ? "صيغة تاريخ الميلاد غير صالحة في الغرفة {$roomNo}."
+                            : "Invalid Date of Birth format in Room {$roomNo}.";
+                        return $this->apiResponse(true, $msg, ['dob' => [$msg]], null, 422);
+                    }
+
+                    if ($isChild) {
+                        $hasDeclaredAge = ($paxItem['age'] !== null && $paxItem['age'] !== '');
+                        if ($hasDeclaredAge) {
+                            $declaredAge = max(0, (int)$paxItem['age']);
+                            $childMinDob = $checkInCarbon->copy()->subYears($declaredAge + 1)->addDay();
+                            $childMaxDob = $checkInCarbon->copy()->subYears($declaredAge);
+                            if ($childMaxDob->gt($todayCarbon)) {
+                                $childMaxDob = $todayCarbon->copy();
+                            }
+                            if ($dobCarbon->gt($todayCarbon) || $dobCarbon->lt($childMinDob) || $dobCarbon->gt($childMaxDob)) {
+                                $ageLabel = $declaredAge === 0
+                                    ? (app()->getLocale() == 'ar' ? 'أقل من سنة' : '< 1 year')
+                                    : (app()->getLocale() == 'ar' ? "{$declaredAge} سنوات" : "{$declaredAge} years");
+                                $msg = app()->getLocale() == 'ar'
+                                    ? "تاريخ ميلاد الطفل في الغرفة {$roomNo} غير صالح. يجب أن يطابق العمر المحدد ({$ageLabel}): بين {$childMinDob->format('Y-m-d')} و {$childMaxDob->format('Y-m-d')}."
+                                    : "Invalid Child Date of Birth in Room {$roomNo}. DOB must match the selected age ({$ageLabel}): between {$childMinDob->format('Y-m-d')} and {$childMaxDob->format('Y-m-d')}.";
+                                return $this->apiResponse(true, $msg, ['dob' => [$msg]], null, 422);
+                            }
+                        } else {
+                            $childMinDob = $checkInCarbon->copy()->subYears(13)->addDay();
+                            if ($dobCarbon->gt($todayCarbon) || $dobCarbon->lt($childMinDob)) {
+                                $msg = app()->getLocale() == 'ar'
+                                    ? "تاريخ ميلاد الطفل في الغرفة {$roomNo} غير صالح. لا يجب أن يتجاوز عمر الطفل 12 سنة في تاريخ تسجيل الدخول."
+                                    : "Invalid Child Date of Birth in Room {$roomNo}. Child age must not exceed 12 years on check-in date.";
+                                return $this->apiResponse(true, $msg, ['dob' => [$msg]], null, 422);
+                            }
+                        }
+                    } else {
+                        if ($dobCarbon->gt($todayCarbon) || $dobCarbon->gt($adultMaxDob) || $dobCarbon->lt($adultMinDob)) {
+                            $msg = app()->getLocale() == 'ar'
+                                ? "تاريخ ميلاد البالغ في الغرفة {$roomNo} غير صالح. يجب أن يكون عمر البالغ 13 سنة فأكثر."
+                                : "Invalid Adult Date of Birth in Room {$roomNo}. Adult guest must be at least 13 years old.";
+                            return $this->apiResponse(true, $msg, ['dob' => [$msg]], null, 422);
+                        }
+                    }
+                    $formattedDob = $dobCarbon->format('Y-m-d');
+                }
+
+                $rawNat = strtoupper(trim((string)($paxItem['nationality'] ?? '')));
+                $normalizedNat = ($rawNat !== '' && !in_array($rawNat, ['-', 'N/A', 'NULL'])) ? substr($rawNat, 0, 10) : null;
+
+                $resolvedType = 'adult';
+                if ($isChild) {
+                    $effectiveAge = null;
+                    if ($formattedDob !== null) {
+                        $effectiveAge = (int) \Carbon\Carbon::parse($formattedDob)->diffInYears($checkInCarbon);
+                    } elseif ($paxItem['age'] !== null && $paxItem['age'] !== '') {
+                        $effectiveAge = (int) $paxItem['age'];
+                    }
+                    $resolvedType = ($effectiveAge !== null && $effectiveAge < 2) ? 'infant' : 'child';
+                }
+
+                $parsedPaxToSave[] = [
+                    'type' => $resolvedType,
+                    'title' => $paxItem['Title'] ?? ($isChild ? 'Master' : 'Mr'),
+                    'first_name' => $paxItem['FirstName'] ?? '',
+                    'last_name' => $paxItem['LastName'] ?? '',
+                    'dob' => $formattedDob,
+                    'nationality' => $normalizedNat,
+                ];
+            }
         }
 
         $referenceNum = 'HTL-' . strtoupper(uniqid());
@@ -361,61 +523,26 @@ class HotelController extends Controller
                 'currency' => $hotelBooking->currency,
             ];
 
-            // Save detailed guests to booking_passengers table for unified access
-            foreach ($request->paxDetails as $room) {
-                $paxList = [];
-
-                // Handle official Travelopro format: adult/child as objects with arrays
-                if (!empty($room['adult']) && isset($room['adult']['firstName'])) {
-                    $adults = $room['adult'];
-                    foreach (($adults['firstName'] ?? []) as $index => $firstName) {
-                        $paxList[] = [
-                            'type' => 'AD',
-                            'Title' => $adults['title'][$index] ?? 'Mr',
-                            'FirstName' => $firstName,
-                            'LastName' => $adults['lastName'][$index] ?? '',
-                        ];
-                    }
+            // Save detailed guests (including optional dob & nationality) to booking_passengers table
+            foreach ($parsedPaxToSave as $pax) {
+                $type = $pax['type'];
+                $title = $pax['title'];
+                if (in_array($type, ['child', 'infant'], true) && in_array(strtoupper($title), ['MR', 'MR.'])) {
+                    $title = 'Master';
                 }
-                if (!empty($room['child']) && isset($room['child']['firstName'])) {
-                    $children = $room['child'];
-                    foreach (($children['firstName'] ?? []) as $index => $firstName) {
-                        $paxList[] = [
-                            'type' => 'CH',
-                            'Title' => $children['title'][$index] ?? 'Master',
-                            'FirstName' => $firstName,
-                            'LastName' => $children['lastName'][$index] ?? '',
-                        ];
-                    }
-                }
+                $fName = $pax['first_name'];
+                $lName = $pax['last_name'];
 
-                // Also support internal flat pax[] format (from web frontend or old apps)
-                if (empty($paxList) && !empty($room['pax']) && is_array($room['pax'])) {
-                    foreach ($room['pax'] as $pax) {
-                        $paxList[] = [
-                            'type' => $pax['type'] ?? 'AD',
-                            'Title' => $pax['Title'] ?? $pax['title'] ?? 'Mr',
-                            'FirstName' => $pax['FirstName'] ?? $pax['firstName'] ?? '',
-                            'LastName' => $pax['LastName'] ?? $pax['lastName'] ?? '',
-                        ];
-                    }
-                }
-
-                foreach ($paxList as $pax) {
-                    $type = (isset($pax['type']) && strtoupper($pax['type']) === 'CH') ? 'child' : 'adult';
-                    $title = $pax['Title'] ?? 'Mr';
-                    $fName = $pax['FirstName'] ?? '';
-                    $lName = $pax['LastName'] ?? '';
-
-                    if (!empty($fName) && !empty($lName)) {
-                        $hotelBooking->passengers()->create([
-                            'name' => "{$title} {$fName} {$lName}",
-                            'first_name' => $fName,
-                            'last_name' => $lName,
-                            'title' => $title,
-                            'passenger_type' => $type,
-                        ]);
-                    }
+                if (!empty($fName) && !empty($lName)) {
+                    $hotelBooking->passengers()->create([
+                        'name' => "{$title} {$fName} {$lName}",
+                        'first_name' => $fName,
+                        'last_name' => $lName,
+                        'title' => $title,
+                        'dob' => $pax['dob'],
+                        'nationality' => $pax['nationality'],
+                        'passenger_type' => $type,
+                    ]);
                 }
             }
 
