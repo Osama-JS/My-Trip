@@ -300,6 +300,64 @@
         font-size: 0.95rem;
         margin: 0;
     }
+
+    @media (max-width: 640px) {
+        .notif-card {
+            border-radius: 16px;
+        }
+        .notif-header {
+            padding: 18px 16px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .notif-header h3 {
+            font-size: 1.05rem;
+        }
+        .notif-item {
+            padding: 16px;
+            gap: 12px;
+            align-items: flex-start;
+        }
+        .notif-icon-box {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            font-size: 1.05rem;
+        }
+        .notif-meta {
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .notif-title {
+            font-size: 0.95rem;
+            flex-wrap: wrap;
+        }
+        .notif-content-text {
+            font-size: 0.86rem;
+        }
+        .empty-notif {
+            padding: 48px 20px;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .filter-pills-row {
+            gap: 8px;
+        }
+        .filter-pill {
+            padding: 7px 14px;
+            font-size: 0.8rem;
+        }
+        .notif-header form {
+            width: 100%;
+        }
+        .btn-mark-all {
+            width: 100%;
+            justify-content: center;
+            padding: 10px 14px;
+            font-size: 0.82rem;
+        }
+    }
 </style>
 @endpush
 

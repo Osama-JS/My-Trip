@@ -36,7 +36,10 @@ class FrontendController extends Controller
      */
     public function home()
     {
-        $banners = Banner::active()->ordered()->get();
+        $banners = Banner::active()
+            ->with(['trip.toCountry', 'trip.toCity'])
+            ->ordered()
+            ->get();
         
         $featuredTrips = Trip::active()
             ->where('is_featured', true)
@@ -47,18 +50,18 @@ class FrontendController extends Controller
 
         $destinations = Country::active()
             ->whereHas('cities')
-            ->withCount(['cities' => function($q) {
-                $q->where('active', true);
-            }])
+            ->withCount([
+                'cities' => function($q) {
+                    $q->where('active', true);
+                },
+                'toTrips as trips_count' => function($q) {
+                    $q->active();
+                }
+            ])
             ->take(8)
             ->get();
 
-        // Get destination trip counts
-        foreach ($destinations as $dest) {
-            $dest->trips_count = Trip::active()->where('to_country_id', $dest->id)->count();
-        }
-
-        $questions = Question::where('active', true)->take(4)->get();
+        $questions = Question::where('active', true)->take(6)->get();
 
         $stats = [
             'trips' => Trip::active()->count(),
@@ -68,7 +71,7 @@ class FrontendController extends Controller
         ];
 
         $latestTrips = Trip::active()
-            ->with(['images', 'fromCountry', 'toCountry', 'toCity', 'company', 'rates'])
+            ->with(['images', 'fromCountry', 'toCountry', 'toCity', 'company', 'rates', 'categories'])
             ->latest()
             ->take(6)
             ->get();
@@ -79,9 +82,22 @@ class FrontendController extends Controller
 
         $countries = Country::active()->get();
 
+        $favoriteTripIds = auth()->check()
+            ? auth()->user()->favorites()->pluck('trip_id')->toArray()
+            : [];
+
+        $testimonials = TripRate::with(['user', 'trip'])
+            ->where('rate', '>=', 4)
+            ->whereNotNull('review')
+            ->where('review', '!=', '')
+            ->latest()
+            ->take(3)
+            ->get();
+
         return view('frontend.home', compact(
             'banners', 'featuredTrips', 'destinations', 'questions',
-            'stats', 'latestTrips', 'categories', 'countries'
+            'stats', 'latestTrips', 'categories', 'countries',
+            'favoriteTripIds', 'testimonials'
         ));
     }
 

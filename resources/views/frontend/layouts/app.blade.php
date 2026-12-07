@@ -5,12 +5,21 @@
     $siteDescription = \App\Models\Setting::get('site_description_' . app()->getLocale(), config('app.name'));
 @endphp
 <!DOCTYPE html>
-<html lang="{{ $locale }}" dir="{{ $locale == 'ar' ? 'rtl' : 'ltr' }}">
+<html lang="{{ $locale }}" dir="{{ $locale == 'ar' ? 'rtl' : 'ltr' }}" data-theme="light">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script>
+        (function() {
+            try {
+                var saved = localStorage.getItem('fe_theme');
+                var theme = (saved === 'dark' || saved === 'light') ? saved : 'light';
+                document.documentElement.setAttribute('data-theme', theme);
+            } catch (e) {}
+        })();
+    </script>
     <title>@yield('title', __('Tourism Platform')) - {{ $siteName }}</title>
     <meta name="description"
         content="@yield('meta_description', __('Discover amazing travel experiences. Book tours, flights, and hotels with the best prices.'))">
@@ -32,7 +41,7 @@
     {{-- Premium Frontend CSS --}}
     <link rel="stylesheet" href="{{ asset('css/frontend.css') }}?v={{ filemtime(public_path('css/frontend.css')) }}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-    <link href="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/css/select2.min.css" rel="stylesheet" />
+    <link href="{{ asset('vendor/select2/css/select2.min.css') }}" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
 
     @stack('styles')
@@ -104,6 +113,13 @@
 
                 {{-- Mobile Auth & Lang inside Drawer --}}
                 <div class="fe-nav-bottom-mobile">
+                    <button type="button" class="fe-mobile-theme-btn" onclick="toggleFrontendTheme()">
+                        <i class="fas fa-moon fe-icon-dark"></i>
+                        <i class="fas fa-sun fe-icon-light"></i>
+                        <span class="fe-theme-label-dark">{{ __('Dark Mode') }}</span>
+                        <span class="fe-theme-label-light">{{ __('Light Mode') }}</span>
+                    </button>
+
                     @auth
                         <a href="{{ auth()->user()->dashboard_url }}"
                             class="fe-btn fe-btn-primary w-full" style="justify-content: center;">
@@ -126,6 +142,12 @@
 
             {{-- Actions (Desktop only for Auth, Mobile for Toggle and Lang) --}}
             <div class="fe-header-actions">
+                {{-- Theme Switcher (Global) --}}
+                <button type="button" class="fe-theme-toggle" id="feThemeToggle" onclick="toggleFrontendTheme()" title="{{ __('Toggle Theme') }}" aria-label="{{ __('Toggle Theme') }}">
+                    <i class="fas fa-moon fe-icon-dark"></i>
+                    <i class="fas fa-sun fe-icon-light"></i>
+                </button>
+
                 {{-- Language Switch (Global) --}}
                 @if($locale == 'ar')
                     <a href="{{ route('lang.switch', 'en') }}" class="fe-lang-switch">
@@ -178,11 +200,42 @@
         $facebookUrl = \App\Models\Setting::get('facebook_url');
         $twitterUrl = \App\Models\Setting::get('twitter_url');
         $instagramUrl = \App\Models\Setting::get('instagram_url');
+        $contactPhone = \App\Models\Setting::get('contact_phone');
+        $contactEmail = \App\Models\Setting::get('contact_email');
+        $whatsappClean = $contactPhone ? preg_replace('/[^0-9]/', '', $contactPhone) : '';
+        $whatsappUrl = $whatsappClean ? 'https://wa.me/' . $whatsappClean : '#';
     @endphp
-    <footer class="fe-footer">
-        <div class="fe-container">
+    <footer class="fe-footer fe-footer-pro">
+        <div class="fe-footer-glow"></div>
+        <div class="fe-container fe-footer-inner">
+            {{-- Top Trust & Value Ribbon --}}
+            <div class="fe-footer-trust-ribbon">
+                <div class="fe-footer-trust-item">
+                    <div class="fe-footer-trust-icon"><i class="fas fa-headset"></i></div>
+                    <div>
+                        <strong>{{ __('24/7 Customer Support') }}</strong>
+                        <span>{{ __('Dedicated team ready to assist you anytime') }}</span>
+                    </div>
+                </div>
+                <div class="fe-footer-trust-item">
+                    <div class="fe-footer-trust-icon"><i class="fas fa-bolt"></i></div>
+                    <div>
+                        <strong>{{ __('Instant Booking Confirmation') }}</strong>
+                        <span>{{ __('Direct e-tickets and verified hotel vouchers') }}</span>
+                    </div>
+                </div>
+                <div class="fe-footer-trust-item">
+                    <div class="fe-footer-trust-icon"><i class="fas fa-shield-alt"></i></div>
+                    <div>
+                        <strong>{{ __('100% Secure Checkout') }}</strong>
+                        <span>{{ __('Encrypted transactions with trusted gateways') }}</span>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Main Footer Grid --}}
             <div class="fe-footer-grid">
-                {{-- Brand --}}
+                {{-- Column 1: Brand & Social Hub --}}
                 <div class="fe-footer-brand">
                     <a href="{{ route('home') }}" class="fe-logo">
                         <div class="fe-logo-icon">
@@ -195,64 +248,112 @@
                         </div>
                         <span>{{ $siteName }}</span>
                     </a>
-                    <p>{{ $siteDescription }}</p>
+                    <p class="fe-footer-desc">{{ $siteDescription }}</p>
+
+                    <div class="fe-footer-license-badge">
+                        <i class="fas fa-check-circle"></i>
+                        <span>{{ __('Certified Travel & Tourism Platform') }}</span>
+                    </div>
+
                     <div class="fe-footer-social">
-                        <a href="{{ $facebookUrl }}"><i class="fab fa-facebook-f"></i></a>
-                        <a href="{{ $twitterUrl }}"><i class="fab fa-twitter"></i></a>
-                        <a href="{{ $instagramUrl }}"><i class="fab fa-instagram"></i></a>
-                        <a href="#"><i class="fab fa-whatsapp"></i></a>
+                        <a href="{{ $facebookUrl ?: '#' }}" aria-label="Facebook" @if($facebookUrl) target="_blank" rel="noopener" @endif>
+                            <i class="fab fa-facebook-f"></i>
+                        </a>
+                        <a href="{{ $twitterUrl ?: '#' }}" aria-label="Twitter" @if($twitterUrl) target="_blank" rel="noopener" @endif>
+                            <i class="fab fa-twitter"></i>
+                        </a>
+                        <a href="{{ $instagramUrl ?: '#' }}" aria-label="Instagram" @if($instagramUrl) target="_blank" rel="noopener" @endif>
+                            <i class="fab fa-instagram"></i>
+                        </a>
+                        <a href="{{ $whatsappUrl }}" aria-label="WhatsApp" @if($whatsappClean) target="_blank" rel="noopener" @endif>
+                            <i class="fab fa-whatsapp"></i>
+                        </a>
                     </div>
                 </div>
 
-                {{-- Quick Links --}}
+                {{-- Column 2: Booking Services --}}
                 <div>
                     <h4 class="fe-footer-heading">{{ __('Quick Links') }}</h4>
                     <ul class="fe-footer-links">
-                        <li><a href="{{ route('home') }}">{{ __('Home') }}</a></li>
-                        <li><a href="{{ route('trips.index') }}">{{ __('Tour Packages') }}</a></li>
-                        <li><a href="{{ route('flights') }}">{{ __('Flights') }}</a></li>
-                        <li><a href="{{ route('hotels') }}">{{ __('Hotels') }}</a></li>
-                        <li><a href="{{ route('destinations') }}">{{ __('Destinations') }}</a></li>
+                        <li><a href="{{ route('home') }}"><i class="fas fa-chevron-right fe-rtl-flip"></i> {{ __('Home') }}</a></li>
+                        <li><a href="{{ route('flights') }}"><i class="fas fa-chevron-right fe-rtl-flip"></i> {{ __('Flights') }}</a></li>
+                        <li><a href="{{ route('hotels') }}"><i class="fas fa-chevron-right fe-rtl-flip"></i> {{ __('Hotels') }}</a></li>
+                        <li><a href="{{ route('trips.index') }}"><i class="fas fa-chevron-right fe-rtl-flip"></i> {{ __('Tour Packages') }}</a></li>
+                        <li><a href="{{ route('destinations') }}"><i class="fas fa-chevron-right fe-rtl-flip"></i> {{ __('Destinations') }}</a></li>
+                        <li><a href="{{ route('about') }}"><i class="fas fa-chevron-right fe-rtl-flip"></i> {{ __('About Us') }}</a></li>
                     </ul>
                 </div>
 
-                {{-- Information --}}
+                {{-- Column 3: Information & Policies --}}
                 <div>
                     <h4 class="fe-footer-heading">{{ __('Information') }}</h4>
                     <ul class="fe-footer-links">
                         @foreach($footer_pages as $fpage)
                             <li>
                                 <a href="{{ route('pages.show', $fpage->slug) }}">
+                                    <i class="fas fa-chevron-right fe-rtl-flip"></i>
                                     {{ app()->getLocale() == 'ar' ? $fpage->title_ar : $fpage->title_en }}
                                 </a>
                             </li>
                         @endforeach
                         @if($footer_pages->isEmpty())
-                            <li><a href="{{ route('about') }}">{{ __('About Us') }}</a></li>
+                            <li><a href="{{ route('about') }}"><i class="fas fa-chevron-right fe-rtl-flip"></i> {{ __('About Us') }}</a></li>
                         @endif
+                        @auth
+                            <li><a href="{{ auth()->user()->dashboard_url }}"><i class="fas fa-chevron-right fe-rtl-flip"></i> {{ __('Dashboard') }}</a></li>
+                        @else
+                            <li><a href="{{ route('login') }}"><i class="fas fa-chevron-right fe-rtl-flip"></i> {{ __('Login') }}</a></li>
+                        @endauth
                     </ul>
                 </div>
 
-                {{-- Contact --}}
-                @php
-                    $contactPhone = \App\Models\Setting::get('contact_phone');
-                    $contactEmail = \App\Models\Setting::get('contact_email');
-                @endphp
+                {{-- Column 4: Direct Contact Cards --}}
                 <div>
                     <h4 class="fe-footer-heading">{{ __('Contact Us') }}</h4>
-                    <ul class="fe-footer-links">
-                        <li><i class="fas fa-envelope" style="margin-inline-end:8px;color:var(--accent)"></i>
-                            {{$contactEmail}}</li>
-                        <li><i class="fas fa-phone" style="margin-inline-end:8px;color:var(--accent)"></i>
-                            {{$contactPhone}}</li>
-                        <li><i class="fas fa-map-marker-alt" style="margin-inline-end:8px;color:var(--accent)"></i>
-                            {{ __('Saudi Arabia') }}</li>
-                    </ul>
+                    <div class="fe-footer-contact-list">
+                        <a href="{{ $contactPhone ? 'tel:' . $contactPhone : '#' }}" class="fe-footer-contact-item">
+                            <span class="fe-fc-icon"><i class="fas fa-phone-alt"></i></span>
+                            <div>
+                                <small>{{ __('Call Us Directly') }}</small>
+                                <strong dir="ltr">{{ $contactPhone ?: '+966 50 000 0000' }}</strong>
+                            </div>
+                        </a>
+
+                        <a href="{{ $contactEmail ? 'mailto:' . $contactEmail : '#' }}" class="fe-footer-contact-item">
+                            <span class="fe-fc-icon"><i class="fas fa-envelope"></i></span>
+                            <div>
+                                <small>{{ __('Email Support') }}</small>
+                                <strong>{{ $contactEmail ?: 'support@' . request()->getHost() }}</strong>
+                            </div>
+                        </a>
+
+                        <div class="fe-footer-contact-item fe-footer-contact-static">
+                            <span class="fe-fc-icon"><i class="fas fa-map-marker-alt"></i></span>
+                            <div>
+                                <small>{{ __('Saudi Arabia') }}</small>
+                                <strong>{{ __('24/7 Service') }}</strong>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <div class="fe-footer-bottom">
-                <p>© {{ date('Y') }} {{ $siteName }} - {{ __('All Rights Reserved') }}</p>
+            {{-- Footer Bottom Bar --}}
+            <div class="fe-footer-bottom fe-footer-bottom-pro">
+                <p class="fe-footer-copy">© {{ date('Y') }} {{ $siteName }} - {{ __('All Rights Reserved') }}</p>
+
+                <div class="fe-footer-payments">
+                    <span class="fe-pay-label">{{ __('We Accept') }}:</span>
+                    <span class="fe-pay-badge fe-pay-mada">mada مدى</span>
+                    <span class="fe-pay-badge fe-pay-visa"><i class="fab fa-cc-visa"></i> VISA</span>
+                    <span class="fe-pay-badge fe-pay-mc"><i class="fab fa-cc-mastercard"></i> Mastercard</span>
+                    <span class="fe-pay-badge fe-pay-apple"><i class="fab fa-apple-pay"></i></span>
+                    <span class="fe-pay-badge fe-pay-ssl"><i class="fas fa-lock"></i> SSL</span>
+                </div>
+
+                <button type="button" class="fe-back-to-top" onclick="window.scrollTo({ top: 0, behavior: 'smooth' })" title="{{ __('Back to top') }}" aria-label="{{ __('Back to top') }}">
+                    <i class="fas fa-arrow-up"></i>
+                </button>
             </div>
         </div>
     </footer>
@@ -271,9 +372,34 @@
 
     {{-- ═══ SCRIPTS ═══ --}}
     <script src="{{ asset('js/jquery.min.js') }}"></script>
-    <script src="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/js/select2.min.js"></script>
+    <script src="{{ asset('vendor/select2/js/select2.full.min.js') }}"></script>
     <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.js"></script>
     <script>
+        // Theme Switcher (Light / Dark Mode)
+        function applyFrontendTheme(theme) {
+            const normalized = theme === 'dark' ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', normalized);
+            if (document.body) {
+                document.body.classList.toggle('dark-mode', normalized === 'dark');
+            }
+            try {
+                localStorage.setItem('fe_theme', normalized);
+            } catch (e) {}
+        }
+
+        window.toggleFrontendTheme = function() {
+            const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+            applyFrontendTheme(current === 'dark' ? 'light' : 'dark');
+        };
+
+        // Sync body class immediately on load
+        (function() {
+            const initial = document.documentElement.getAttribute('data-theme') || 'light';
+            if (document.body) {
+                document.body.classList.toggle('dark-mode', initial === 'dark');
+            }
+        })();
+
         // Header scroll effect
         window.addEventListener('scroll', () => {
             const header = document.getElementById('feHeader');
@@ -327,21 +453,98 @@
 
         // Banner slider
         function initSlider() {
+            const slider = document.querySelector('.fe-banner-slider');
             const track = document.querySelector('.fe-banner-track');
+            const slides = document.querySelectorAll('.fe-banner-slide');
             const dots = document.querySelectorAll('.fe-banner-dot');
-            if (!track || !dots.length) return;
-            let current = 0;
-            const total = dots.length;
+            const prevBtns = document.querySelectorAll('.fe-banner-prev');
+            const nextBtns = document.querySelectorAll('.fe-banner-next');
+            const counterEl = document.getElementById('feBannerCurrentIdx');
+            const progressBar = document.getElementById('feBannerProgressBar');
+            if (!track || !slides.length) return;
 
-            function goTo(i) {
-                current = i;
-                const dir = document.documentElement.dir === 'rtl' ? 1 : -1;
-                track.style.transform = `translateX(${dir * current * 100}%)`;
-                dots.forEach((d, idx) => d.classList.toggle('active', idx === current));
+            let current = 0;
+            const total = slides.length;
+            let timer = null;
+
+            function restartProgress() {
+                if (!progressBar || total <= 1) return;
+                progressBar.style.animation = 'none';
+                void progressBar.offsetWidth;
+                progressBar.style.animation = 'feBannerProgress 5s linear forwards';
+                progressBar.style.animationPlayState = 'running';
             }
 
-            dots.forEach((d, i) => d.addEventListener('click', () => goTo(i)));
-            setInterval(() => goTo((current + 1) % total), 5000);
+            function goTo(i) {
+                current = (i + total) % total;
+                const dir = document.documentElement.dir === 'rtl' ? 1 : -1;
+                track.style.transform = `translateX(${dir * current * 100}%)`;
+                slides.forEach((s, idx) => s.classList.toggle('active', idx === current));
+                dots.forEach((d, idx) => d.classList.toggle('active', idx === current));
+                if (counterEl) {
+                    counterEl.textContent = String(current + 1).padStart(2, '0');
+                }
+                restartProgress();
+            }
+
+            function startAuto() {
+                if (total <= 1) return;
+                stopAuto();
+                restartProgress();
+                timer = setInterval(() => goTo(current + 1), 5000);
+            }
+
+            function stopAuto() {
+                if (timer) {
+                    clearInterval(timer);
+                    timer = null;
+                }
+                if (progressBar) {
+                    progressBar.style.animationPlayState = 'paused';
+                }
+            }
+
+            dots.forEach((d, i) => d.addEventListener('click', () => { goTo(i); startAuto(); }));
+            prevBtns.forEach(btn => btn.addEventListener('click', () => { goTo(current - 1); startAuto(); }));
+            nextBtns.forEach(btn => btn.addEventListener('click', () => { goTo(current + 1); startAuto(); }));
+
+            if (slider) {
+                slider.addEventListener('mouseenter', stopAuto);
+                slider.addEventListener('mouseleave', startAuto);
+
+                slider.addEventListener('keydown', (e) => {
+                    if (total <= 1) return;
+                    const isRtl = document.documentElement.dir === 'rtl';
+                    if (e.key === 'ArrowRight') {
+                        goTo(isRtl ? current - 1 : current + 1);
+                        startAuto();
+                    } else if (e.key === 'ArrowLeft') {
+                        goTo(isRtl ? current + 1 : current - 1);
+                        startAuto();
+                    }
+                });
+
+                let touchStartX = 0;
+                slider.addEventListener('touchstart', (e) => {
+                    touchStartX = e.changedTouches[0].screenX;
+                    stopAuto();
+                }, { passive: true });
+                slider.addEventListener('touchend', (e) => {
+                    const diff = e.changedTouches[0].screenX - touchStartX;
+                    const isRtl = document.documentElement.dir === 'rtl';
+                    if (Math.abs(diff) > 40) {
+                        if ((diff < 0 && !isRtl) || (diff > 0 && isRtl)) {
+                            goTo(current + 1);
+                        } else {
+                            goTo(current - 1);
+                        }
+                    }
+                    startAuto();
+                }, { passive: true });
+            }
+
+            slides[0].classList.add('active');
+            startAuto();
         }
         document.addEventListener('DOMContentLoaded', initSlider);
     </script>

@@ -174,10 +174,21 @@ html[dir="rtl"] .pass-path-line i {
     grid-template-columns: repeat(4, 1fr);
     gap: 16px;
 }
+.pass-details-grid.pass-details-grid--roundtrip {
+    grid-template-columns: repeat(5, 1fr);
+}
 @media (max-width: 768px) {
-    .pass-details-grid {
+    .pass-details-grid,
+    .pass-details-grid.pass-details-grid--roundtrip {
         grid-template-columns: repeat(2, 1fr);
-        gap: 20px;
+        gap: 16px;
+    }
+}
+@media (max-width: 480px) {
+    .pass-details-grid,
+    .pass-details-grid.pass-details-grid--roundtrip {
+        grid-template-columns: 1fr;
+        gap: 12px;
     }
 }
 .pass-label {
@@ -1619,7 +1630,7 @@ body.dark-mode .wallet-confirm-box {
             @endif
 
             <div class="boarding-pass-stub-line">
-                <div class="pass-details-grid" style="{{ $isRoundTrip ? 'grid-template-columns: repeat(5, 1fr);' : '' }}">
+                <div class="pass-details-grid {{ $isRoundTrip ? 'pass-details-grid--roundtrip' : '' }}">
                     <div>
                         <span class="pass-label">{{ __('PASSENGER') }}</span>
                         <span class="pass-val">{{ auth()->user()->full_name ?? ($booking->user->full_name ?? ($booking->user->name ?? 'Guest')) }}</span>

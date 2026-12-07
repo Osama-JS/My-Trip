@@ -178,6 +178,18 @@
     @media (max-width: 576px) {
         .drawer-grid { grid-template-columns: 1fr; }
     }
+    .date-range-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+    @media (max-width: 480px) {
+        .date-range-grid { grid-template-columns: 1fr; }
+        .support-header-banner { padding: 20px; }
+        .support-header-banner h2 { font-size: 1.35rem; }
+        .filters-drawer { padding: 16px; }
+        .drawer-actions { flex-wrap: wrap; }
+    }
     .form-group-custom {
         display: flex;
         flex-direction: column;
@@ -578,7 +590,7 @@
                         <option value="urgent" {{ request('priority') === 'urgent' ? 'selected' : '' }}>{{ __('Urgent') }}</option>
                     </select>
                 </div>
-                <div class="form-group-custom" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <div class="form-group-custom date-range-grid">
                     <div>
                         <label>{{ __('From') }}</label>
                         <input type="date" name="date_from" class="input-field-custom" value="{{ request('date_from') }}">

@@ -19,7 +19,7 @@
         <h3>{{ __('Notice') }}</h3>
         <p style="color: #64748b; font-weight: 500;">{{ $customErrorMessage }}</p>
         <a href="{{ route('flights') }}" class="fe-btn fe-btn-outline" style="margin-top:var(--space-4);">
-            <i class="fas fa-arrow-left"></i> {{ __('New Search') }}
+            <i class="fas fa-arrow-left fe-rtl-flip"></i> {{ __('New Search') }}
         </a>
     </div>
 @elseif(empty($itineraries))
@@ -29,7 +29,7 @@
         <h3>{{ __('No Flights Found') }}</h3>
         <p>{{ __("We couldn't find flights for your route and dates. Try different dates or airports.") }}</p>
         <a href="{{ route('flights') }}" class="fe-btn fe-btn-outline" style="margin-top:var(--space-4);">
-            <i class="fas fa-arrow-left"></i> {{ __('New Search') }}
+            <i class="fas fa-arrow-left fe-rtl-flip"></i> {{ __('New Search') }}
         </a>
     </div>
 @else
@@ -232,17 +232,17 @@
 
                 <div class="fr-legs-col">
                     {{-- Trip Type Header Badge --}}
-                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: -5px;">
+                    <div class="fr-trip-header-row" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: -5px;">
                         @if($isRoundTrip)
-                            <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; font-weight: 800; background: #eff6ff; color: #1d4ed8; padding: 3px 10px; border-radius: 20px; border: 1px solid #bfdbfe;">
+                            <span class="fr-trip-badge-rt">
                                 <i class="fas fa-sync-alt fa-spin-hover"></i> {{ __('Round Trip') }}
                             </span>
                         @else
-                            <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; font-weight: 800; background: #f8fafc; color: #475569; padding: 3px 10px; border-radius: 20px; border: 1px solid #e2e8f0;">
+                            <span class="fr-trip-badge-ow">
                                 <i class="fas fa-plane"></i> {{ __('One Way') }}
                             </span>
                         @endif
-                        <span style="font-size: 0.75rem; color: #64748b; font-weight: 600;">
+                        <span class="fr-total-dur">
                             <i class="far fa-clock me-1"></i> {{ __('Total Duration') }}: {{ $totalDurationStr }}
                         </span>
                     </div>
@@ -274,22 +274,22 @@
                         
                         {{-- Leg Label / Divider --}}
                         @if($optIndex > 0)
-                            <div class="fr-return-divider" style="margin: 4px 0; font-size: 0.78rem; color: #0284c7; font-weight: 800; display: flex; align-items: center; gap: 8px;">
-                                <span style="background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 6px; border: 1px solid #bae6fd;">
+                            <div class="fr-return-divider fr-leg-return-head">
+                                <span class="fr-leg-pill-return">
                                     <i class="fas fa-plane-arrival me-1"></i> {{ __('Return Flight') }}
                                 </span>
-                                <span style="font-size: 0.72rem; color: #64748b; font-weight: 600;">{{ $dep->format('d M Y') }}</span>
+                                <span class="fr-leg-date">{{ $dep->format('d M Y') }}</span>
                             </div>
                         @elseif($isRoundTrip)
-                            <div style="margin-bottom: -10px; font-size: 0.78rem; color: #2563eb; font-weight: 800; display: flex; align-items: center; gap: 8px;">
-                                <span style="background: #eff6ff; color: #1d4ed8; padding: 2px 8px; border-radius: 6px; border: 1px solid #dbeafe;">
+                            <div class="fr-leg-outbound-head">
+                                <span class="fr-leg-pill-outbound">
                                     <i class="fas fa-plane-departure me-1"></i> {{ __('Outbound Flight') }}
                                 </span>
-                                <span style="font-size: 0.72rem; color: #64748b; font-weight: 600;">{{ $dep->format('d M Y') }}</span>
+                                <span class="fr-leg-date">{{ $dep->format('d M Y') }}</span>
                             </div>
                         @endif
 
-                        <div class="fr-leg" style="{{ $optIndex > 0 ? 'background: #f8fafc; padding: 10px 14px; border-radius: 10px; border: 1px dashed #cbd5e1;' : ($isRoundTrip ? 'background: #ffffff; padding: 10px 14px; border-radius: 10px; border: 1px solid #e2e8f0;' : '') }}">
+                        <div class="fr-leg {{ $optIndex > 0 ? 'fr-leg-box-return' : ($isRoundTrip ? 'fr-leg-box-outbound' : '') }}">
                             <div class="fr-leg-time">
                                 <span class="fr-time">{{ $dep->format('H:i') }}</span>
                                 <span class="fr-airport">{{ $firstSeg['DepartureAirportLocationCode'] }}</span>
@@ -324,12 +324,12 @@
                     @endforeach
                     
                     {{-- Baggage Allowance & Perks info bar --}}
-                    <div class="fr-card-perks" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--gray-100); font-size: 0.78rem; color: var(--gray-600);">
-                        <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
-                            <span style="display: inline-flex; align-items: center; gap: 5px; color: #0f766e; font-weight: 700; background: #f0fdfa; padding: 3px 8px; border-radius: 5px; border: 1px solid #ccfbf1;">
+                    <div class="fr-card-perks">
+                        <div class="fr-card-perks-left">
+                            <span class="fr-baggage-pill">
                                 <i class="fas fa-suitcase-rolling"></i> {{ __('Baggage') }}: {{ $mainBaggageDisplay }}
                             </span>
-                            <span style="display: inline-flex; align-items: center; gap: 5px; color: #475569;">
+                            <span class="fr-cabin-pill">
                                 <i class="fas fa-couch"></i> {{ $searchParams['class'] ?? 'Economy' }}
                             </span>
                         </div>
@@ -349,8 +349,7 @@
                                 data-baggage="{{ $mainBaggageDisplay }}"
                                 data-cabin-baggage="{{ $fbCabin ?? '' }}"
                                 data-fare-basis="{{ $firstFb['FareBasisCode'] ?? '' }}"
-                                title="{{ __('View ticket cancellation and refund rules') }}"
-                                style="background: #f0f9ff; border: 1px solid #bae6fd; color: #0284c7; font-weight: 700; border-radius: 6px; padding: 3px 9px; font-size: 0.75rem; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: all 0.2s;">
+                                title="{{ __('View ticket cancellation and refund rules') }}">
                             <i class="fas fa-file-contract text-primary"></i> {{ __('Fare Rules') }}
                         </button>
                     </div>
@@ -387,7 +386,7 @@
                         'refund_penalty' => $firstFb['PenaltyDetails']['RefundPenaltyAmount'] ?? '',
                         'fare_basis' => is_array($firstFb['FareBasisCode'] ?? '') ? implode('/', array_filter($firstFb['FareBasisCode'])) : ($firstFb['FareBasisCode'] ?? '')
                     ])) }}" class="fe-btn fe-btn-primary fr-select-btn">
-                        {{ __('Select') }} <i class="fas fa-arrow-right"></i>
+                        {{ __('Select') }} <i class="fas fa-arrow-right fe-rtl-flip"></i>
                     </a>
                 </div>
             </div>

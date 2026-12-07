@@ -13,7 +13,7 @@
 <div class="fe-container" style="margin-top: -40px; margin-bottom: 80px;">
     {{-- ═══ SESSION ERROR ALERT ═══ --}}
     @if(session('error'))
-        <div class="fe-alert fe-alert-danger" style="margin-bottom: 25px; background: #fff1f2; color: #9f1239; padding: 18px 24px; border-radius: 16px; border: 1.5px solid #fda4af; display: flex; align-items: center; gap: 15px; font-weight: 700; box-shadow: 0 10px 25px -5px rgba(225, 29, 72, 0.1);">
+        <div class="fe-alert fe-alert-danger" style="margin-bottom: 25px; background: #fff1f2; color: #9f1239; padding: 18px 24px; border-radius: 16px; border: 1.5px solid #fda4af; display: flex; align-items: center; flex-wrap: wrap; gap: 15px; font-weight: 700; box-shadow: 0 10px 25px -5px rgba(225, 29, 72, 0.1);">
             <div style="width: 44px; height: 44px; border-radius: 12px; background: #ffe4e6; color: #e11d48; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0;">
                 <i class="fas fa-exclamation-triangle"></i>
             </div>
@@ -189,7 +189,7 @@
 
                 {{-- Selected Flight Itinerary Overview Banner --}}
                 <div class="fe-booking-card" style="background: linear-gradient(to right, #ffffff, #f8fafc); border-left: 4px solid var(--primary);">
-                    <div class="fe-card-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--gray-100); padding-bottom: 12px;">
+                    <div class="fe-card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--gray-100); padding-bottom: 12px;">
                         <div style="display: flex; align-items: center; gap: 8px;">
                             <i class="fas fa-plane text-primary"></i>
                             <h3 style="margin: 0; font-size: 1.1rem; font-weight: 800;">{{ __('Selected Flight Itinerary') }}</h3>
@@ -217,13 +217,13 @@
                             </div>
                             @if(!empty($outboundSegments))
                                 @foreach($outboundSegments as $seg)
-                                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem; color: #334155; padding: 4px 0;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 0.82rem; color: #334155; padding: 4px 0;">
                                         <span><strong><span class="notranslate" translate="no">{{ $seg['from'] }}</span> <i class="fas fa-long-arrow-alt-{{ app()->isLocale('ar') ? 'left' : 'right' }} mx-1"></i> <span class="notranslate" translate="no">{{ $seg['to'] }}</span></strong> @if(!empty($seg['flight_no']))<small class="text-muted notranslate" translate="no">({{ $seg['flight_no'] }})</small>@endif</span>
                                         <span class="fw-bold">{{ $seg['dep'] ?? '' }} - {{ $seg['arr'] ?? '' }}</span>
                                     </div>
                                 @endforeach
                             @else
-                                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: #334155;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 0.85rem; color: #334155;">
                                     <span><strong><span class="notranslate" translate="no">{{ $details['from'] ?? '' }}</span> <i class="fas fa-long-arrow-alt-{{ app()->isLocale('ar') ? 'left' : 'right' }} mx-1"></i> <span class="notranslate" translate="no">{{ $details['to'] ?? '' }}</span></strong> ({{ $details['airline'] ?? '' }})</span>
                                     <span class="fw-bold">{{ $details['dep_time'] ?? '' }} - {{ $details['arr_time'] ?? '' }}</span>
                                 </div>
@@ -233,7 +233,7 @@
                         {{-- Return Leg Details if Round Trip --}}
                         @if($isRoundTrip)
                             <div style="background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 10px; padding: 12px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
-                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;">
                                     <span style="font-weight: 800; color: #0369a1; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px;">
                                         <i class="fas fa-plane-arrival"></i> {{ __('Return Flight') }}: <span class="notranslate" translate="no">{{ $details['to'] ?? '' }}</span> <i class="fas fa-long-arrow-alt-{{ app()->isLocale('ar') ? 'left' : 'right' }} mx-1"></i> <span class="notranslate" translate="no">{{ $details['from'] ?? '' }}</span>
                                     </span>
@@ -243,13 +243,13 @@
                                 </div>
                                 @if(!empty($returnSegments))
                                     @foreach($returnSegments as $seg)
-                                        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem; color: #0f172a; padding: 4px 0;">
+                                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 0.82rem; color: #0f172a; padding: 4px 0;">
                                             <span><strong><span class="notranslate" translate="no">{{ $seg['from'] }}</span> <i class="fas fa-long-arrow-alt-{{ app()->isLocale('ar') ? 'left' : 'right' }} mx-1"></i> <span class="notranslate" translate="no">{{ $seg['to'] }}</span></strong> @if(!empty($seg['flight_no']))<small class="text-muted notranslate" translate="no">({{ $seg['flight_no'] }})</small>@endif</span>
                                             <span class="fw-bold">{{ $seg['dep'] ?? '' }} - {{ $seg['arr'] ?? '' }}</span>
                                         </div>
                                     @endforeach
                                 @else
-                                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: #0f172a;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 0.85rem; color: #0f172a;">
                                         <span><strong><span class="notranslate" translate="no">{{ $details['to'] ?? '' }}</span> <i class="fas fa-long-arrow-alt-{{ app()->isLocale('ar') ? 'left' : 'right' }} mx-1"></i> <span class="notranslate" translate="no">{{ $details['from'] ?? '' }}</span></strong></span>
                                         <span class="fw-bold">{{ __('Return Included') }}</span>
                                     </div>
@@ -423,7 +423,7 @@
             {{-- Sidebar Summary --}}
             <aside class="fe-booking-sidebar">
                 <div class="fe-summary-card">
-                    <div class="fe-summary-header" style="display: flex; justify-content: space-between; align-items: center;">
+                    <div class="fe-summary-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
                         <h3 style="margin: 0;">{{ __('Flight Summary') }}</h3>
                         @if($isRoundTrip)
                             <span class="badge" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 0.72rem; font-weight: 800; padding: 2px 8px; border-radius: 12px;">
@@ -483,7 +483,7 @@
                                 {{-- Comprehensive Itinerary Segments Breakdown --}}
                                 @if(!empty($details['segments']) && is_array($details['segments']))
                                     <div class="fe-summary-segments" style="margin: 12px 0 15px; background: var(--gray-50); border-radius: 10px; padding: 12px; font-size: 0.85rem; border: 1px solid var(--gray-200);">
-                                        <div style="font-weight: 800; color: var(--dark); margin-bottom: 8px; font-size: 0.8rem; text-transform: uppercase; display: flex; align-items: center; justify-content: space-between;">
+                                        <div style="font-weight: 800; color: var(--dark); margin-bottom: 8px; font-size: 0.8rem; text-transform: uppercase; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;">
                                             <span>{{ __('Flight Route Details') }}</span>
                                             @if($isRoundTrip)
                                                 <small style="color: var(--primary); font-weight: 700;">({{ __('Both Legs') }})</small>
@@ -496,7 +496,7 @@
                                                 <i class="fas fa-plane-departure"></i> {{ __('Outbound') }}:
                                             </div>
                                             @foreach($outboundSegments as $index => $seg)
-                                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; padding-inline-start: 6px;">
+                                                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; padding-inline-start: 6px;">
                                                     <span style="font-weight: 700; color: var(--dark);">
                                                         {{ $seg['from'] ?? '' }} 
                                                         <i class="fas fa-arrow-{{ app()->isLocale('ar') ? 'left' : 'right' }}" style="font-size:0.7rem; margin:0 4px; color: var(--gray-400);"></i> 
@@ -516,7 +516,7 @@
                                                 <i class="fas fa-plane-arrival"></i> {{ __('Return') }}:
                                             </div>
                                             @foreach($returnSegments as $index => $seg)
-                                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; padding-inline-start: 6px;">
+                                                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; padding-inline-start: 6px;">
                                                     <span style="font-weight: 700; color: var(--dark);">
                                                         {{ $seg['from'] ?? '' }} 
                                                         <i class="fas fa-arrow-{{ app()->isLocale('ar') ? 'left' : 'right' }}" style="font-size:0.7rem; margin:0 4px; color: var(--gray-400);"></i> 
@@ -3823,7 +3823,9 @@ $(document).ready(function() {
     padding: 25px 20px;
     display: flex;
     justify-content: center;
+    overflow-x: auto;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     position: relative;
 }
 .blueprint-canvas {
@@ -4263,6 +4265,211 @@ $(document).ready(function() {
     color: #64748b;
     text-transform: uppercase;
     letter-spacing: 0.5px;
+}
+
+.fe-booking-main,
+.fe-booking-sidebar,
+.fe-form-group,
+.fe-summary-card {
+    min-width: 0;
+    max-width: 100%;
+}
+.fe-title-group {
+    max-width: 200px;
+}
+.select2-container {
+    width: 100% !important;
+    max-width: 100% !important;
+}
+
+@media (max-width: 1024px) {
+    .fe-booking-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+    }
+    .fe-booking-sidebar {
+        order: -1;
+        position: static;
+    }
+    .fe-summary-card {
+        position: static;
+    }
+}
+
+@media (max-width: 768px) {
+    .fe-booking-header {
+        padding: 88px 0 64px;
+    }
+    .fe-booking-header h1 {
+        font-size: 1.65rem;
+    }
+    .fe-booking-header p {
+        font-size: 0.92rem;
+    }
+    .fe-session-timer-card {
+        padding: 14px 16px !important;
+        gap: 12px !important;
+    }
+    .fe-guest-auth-card {
+        padding: 18px 16px;
+        border-radius: 16px;
+    }
+    .fe-guest-auth-content {
+        min-width: 0;
+        width: 100%;
+    }
+    .fe-guest-auth-title {
+        font-size: 1rem;
+    }
+    .fe-btn-guest-login {
+        white-space: normal;
+        text-align: center;
+        padding: 12px 18px;
+        font-size: 0.88rem;
+    }
+    .fe-booking-card {
+        border-radius: 16px;
+        margin-bottom: 18px;
+    }
+    .fe-card-header {
+        padding: 14px 16px;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .fe-card-body {
+        padding: 16px;
+    }
+    .fe-title-group {
+        max-width: 100%;
+    }
+    .passport-dropzone {
+        padding: 20px 14px;
+    }
+    .passport-dropzone h5 {
+        font-size: 0.98rem;
+    }
+    .fe-summary-card {
+        border-radius: 16px;
+    }
+    .fe-summary-header {
+        padding: 14px 16px;
+        border-radius: 16px 16px 0 0;
+    }
+    .fe-summary-body {
+        padding: 16px;
+    }
+    .summary-route-visual {
+        gap: 8px;
+    }
+    .summary-route-visual .code {
+        font-size: 1.35rem;
+    }
+    .fe-summary-item {
+        flex-wrap: wrap;
+        gap: 4px 10px;
+        font-size: 0.82rem;
+    }
+    .fe-summary-item .value {
+        word-break: break-word;
+    }
+    .fe-summary-total {
+        padding: 14px;
+    }
+    .total-value .amount {
+        font-size: 1.6rem;
+    }
+    .fe-insurance-card {
+        padding: 16px;
+    }
+    .fe-ins-benefits-grid {
+        grid-template-columns: 1fr;
+    }
+    .fe-modal-dialog {
+        width: calc(100% - 20px) !important;
+        max-width: 100% !important;
+        border-radius: 16px;
+    }
+    .fe-modal-header,
+    .fe-modal-footer {
+        padding: 14px 16px;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .aircraft-container {
+        padding: 16px 10px;
+        justify-content: flex-start;
+    }
+    .blueprint-canvas {
+        min-width: 0;
+        width: 100%;
+    }
+    .blueprint-meta-bar {
+        max-width: 100%;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px 12px;
+    }
+    .schematic-wing {
+        display: none;
+    }
+    .schematic-fuselage {
+        width: 100%;
+        max-width: 440px;
+        border-radius: 70px 70px 24px 24px;
+    }
+    .schematic-service-zone,
+    .aircraft-col-headers,
+    .aircraft-exit-row-banner {
+        margin-left: 10px;
+        margin-right: 10px;
+        padding-left: 10px;
+        padding-right: 10px;
+    }
+}
+
+@media (max-width: 560px) {
+    .aircraft-col-headers,
+    .aircraft-cabin-row,
+    .col-head-trio,
+    .cabin-trio {
+        gap: 4px;
+    }
+    .aircraft-cabin-row {
+        padding: 4px 6px;
+    }
+    .col-head-item,
+    .seat-box,
+    .seat-box-empty {
+        width: 34px;
+    }
+    .seat-box,
+    .seat-box-empty {
+        height: 44px;
+    }
+    .col-head-aisle,
+    .cabin-aisle-track {
+        width: 30px;
+    }
+    .cabin-window {
+        width: 5px;
+        height: 18px;
+    }
+    .row-num-indicator {
+        width: 22px;
+        height: 22px;
+        font-size: 0.65rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .legend-grid {
+        grid-template-columns: 1fr;
+    }
+    .es-options,
+    .es-options-grid {
+        grid-template-columns: 1fr !important;
+    }
 }
 </style>
 @endpush

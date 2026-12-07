@@ -57,7 +57,7 @@
             font-family: "Font Awesome 5 Free", "Font Awesome 5 Brands" !important;
         }
 
-        .cdash-wrapper { display: flex; min-height: 100vh; }
+        .cdash-wrapper { display: flex; min-height: 100vh; width: 100%; overflow-x: clip; }
 
         /* Sidebar Styles */
         .cdash-sidebar {
@@ -139,6 +139,7 @@
         /* Main Area */
         .cdash-main {
             flex: 1; margin-inline-start: var(--sidebar-width);
+            min-width: 0; width: 100%; max-width: 100%;
             min-height: 100vh; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
@@ -169,9 +170,19 @@
             border-bottom-color: rgba(51, 65, 85, 0.5);
         }
 
+        .cdash-topbar-start {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            flex: 1;
+        }
+
         .cdash-topbar-title-wrapper {
             display: flex;
             flex-direction: column;
+            min-width: 0;
+            overflow: hidden;
         }
 
         .cdash-topbar-actions {
@@ -180,6 +191,26 @@
             gap: 12px;
             justify-content: flex-end;
             flex-wrap: nowrap;
+            flex-shrink: 0;
+        }
+
+        .cdash-search-trigger {
+            width: auto !important;
+            padding: 0 12px;
+            gap: 8px;
+        }
+        .cdash-search-label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+        .cdash-search-kbd {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            background: var(--bg-main);
+            border: 1px solid var(--border-color);
+            padding: 2px 6px;
+            border-radius: 6px;
         }
 
         .cdash-topbar-btn {
@@ -208,8 +239,8 @@
             transform: translateY(-2px);
         }
 
-        .cdash-topbar-title { font-weight: 900; font-size: 1.15rem; color: var(--text-main); line-height: 1.2; }
-        .cdash-topbar-subtitle { font-size: 0.75rem; color: var(--text-muted); font-weight: 500; margin-top: 2px; }
+        .cdash-topbar-title { font-weight: 900; font-size: 1.15rem; color: var(--text-main); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cdash-topbar-subtitle { font-size: 0.75rem; color: var(--text-muted); font-weight: 500; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
         /* Topbar User Avatar button */
         .topbar-avatar-btn {
@@ -276,6 +307,8 @@
             .cdash-main { margin-inline-start: 0 !important; }
             .cdash-burger { display: block; }
             .cdash-overlay.visible { display: block; }
+            .cdash-search-label, .cdash-search-kbd { display: none; }
+            .cdash-search-trigger { width: 40px !important; padding: 0; }
         }
 
         /* Dropdowns Styling */
@@ -295,9 +328,57 @@
             box-shadow: 0 25px 50px -12px rgba(0,0,0,0.4);
         }
         
-        .notif-dropdown { width: 360px; }
-        .cdash-lang-dropdown { min-width: 160px; }
-        .cdash-user-dropdown { width: 280px; }
+        .notif-dropdown { width: 360px; max-width: calc(100vw - 24px); }
+        .cdash-lang-dropdown { min-width: 160px; max-width: calc(100vw - 24px); }
+        .cdash-user-dropdown { width: 280px; max-width: calc(100vw - 24px); }
+
+        @media (max-width: 576px) {
+            .cdash-topbar {
+                padding: 0 12px;
+                gap: 8px;
+            }
+            .cdash-topbar-start {
+                gap: 4px;
+            }
+            .cdash-burger {
+                padding: 4px !important;
+                font-size: 1.25rem;
+                flex-shrink: 0;
+            }
+            .cdash-topbar-title {
+                font-size: 1rem;
+            }
+            .cdash-topbar-subtitle {
+                display: none;
+            }
+            .cdash-topbar-actions {
+                gap: 6px;
+            }
+            .cdash-topbar-btn,
+            .cdash-search-trigger {
+                width: 34px !important;
+                height: 34px;
+                border-radius: 10px;
+                font-size: 0.9rem;
+            }
+            .topbar-avatar-btn img {
+                width: 28px;
+                height: 28px;
+            }
+            .notification-wrapper {
+                position: static !important;
+            }
+            .notif-dropdown {
+                top: calc(100% + 8px);
+                inset-inline-start: 12px;
+                inset-inline-end: 12px;
+                width: auto;
+                max-width: calc(100vw - 24px);
+            }
+            .cdash-content {
+                padding: 16px;
+            }
+        }
 
         .notif-dropdown.show, .cdash-lang-dropdown.show, .cdash-user-dropdown.show { 
             display: block; 
@@ -1229,7 +1310,7 @@
             
             {{-- Top Bar --}}
             <header class="cdash-topbar">
-                <div class="d-flex align-items-center">
+                <div class="cdash-topbar-start">
                     <button class="cdash-burger" onclick="toggleSidebar()">
                         <i class="fas fa-bars"></i>
                     </button>
@@ -1248,10 +1329,10 @@
                     </a>
                     
                     {{-- Spotlight Search Trigger --}}
-                    <button onclick="openSearchModal()" class="cdash-topbar-btn d-flex align-items-center gap-2 px-3" style="width: auto; height: 40px;" title="{{ __('Search...') }}">
+                    <button onclick="openSearchModal()" class="cdash-topbar-btn cdash-search-trigger" title="{{ __('Search...') }}">
                         <i class="fas fa-search"></i>
-                        <span class="d-none d-lg-inline-block text-muted small" style="font-weight: 600;">{{ __('Search...') }}</span>
-                        <kbd class="d-none d-lg-inline-block bg-light text-muted border px-1.5 rounded" style="font-size: 0.65rem; border-color: var(--border-color) !important;">⌘K</kbd>
+                        <span class="cdash-search-label">{{ __('Search...') }}</span>
+                        <kbd class="cdash-search-kbd">⌘K</kbd>
                     </button>
 
                     {{-- Quick Theme Toggle --}}

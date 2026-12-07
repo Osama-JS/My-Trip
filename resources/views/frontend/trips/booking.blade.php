@@ -886,6 +886,11 @@
         .fe-booking-sidebar { order: -1; }
         .fe-summary-glass { position: static; }
     }
+    @media (max-width: 768px) {
+        .fe-input-row { grid-template-columns: 1fr; gap: 14px; margin-bottom: 14px; }
+        .fe-pax-body { padding: 16px; }
+        .fe-form-row .fe-input-group { max-width: 100% !important; }
+    }
     .readonly-field-1, .readonly-field-2, .readonly-field-3, .readonly-field-4, .readonly-field-5, .readonly-field-6, .readonly-field-7, .readonly-field-8, .readonly-field-9 {
         pointer-events: none !important;
         background-color: #f8fafc !important;

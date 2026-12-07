@@ -41,14 +41,14 @@
         <div class="fe-container">
             {{-- Header --}}
             <header class="fe-trip-details-header">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 20px;">
-                    <div>
+                <div class="fe-hotel-header-row" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 20px;">
+                    <div style="min-width: 0;">
                         <div class="fe-hotel-stars" style="color: #ffc107; margin-bottom: 10px; font-size: 0.9rem;">
                             @for($i=1; $i<=5; $i++)
                                 <i class="{{ $i <= $rating ? 'fas' : 'far' }} fa-star"></i>
                             @endfor
                         </div>
-                        <h1 style="font-size: 2.5rem; font-weight: 900; color: var(--dark); margin-bottom: 15px; line-height: 1.2;">
+                        <h1 class="fe-hotel-main-title" style="font-size: 2.5rem; font-weight: 900; color: var(--dark); margin-bottom: 15px; line-height: 1.2;">
                             {{ $hotelName }}
                         </h1>
                         <div class="fe-details-meta">
@@ -105,16 +105,16 @@
                 @endphp
                 
                 {{-- Premium 5-Image Grid --}}
-                <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; grid-template-rows: 200px 200px; gap: 12px; height: 412px; border-radius: 20px; overflow: hidden;">
+                <div class="fe-gallery-grid" style="display: grid; grid-template-columns: 2fr 1fr 1fr; grid-template-rows: 200px 200px; gap: 12px; height: 412px; border-radius: 20px; overflow: hidden;">
                     {{-- Main large image --}}
-                    <div style="grid-row: span 2; overflow: hidden; border-radius: 16px; position: relative; cursor: pointer;" onclick="openGallery(0)">
+                    <div class="fe-gallery-main-tile" style="grid-row: span 2; overflow: hidden; border-radius: 16px; position: relative; cursor: pointer;" onclick="openGallery(0)">
                         <img src="{{ $mainImg }}" alt="{{ $hotelName }}" style="width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.5s ease;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
                     </div>
                     
                     {{-- Secondary images --}}
                     @for($i = 1; $i <= 4; $i++)
                         @php $imgUrl = $images[$i]['url'] ?? null; @endphp
-                        <div style="overflow: hidden; border-radius: 16px; position: relative; cursor: pointer; {{ !$imgUrl ? 'background: #f8fafc;' : '' }}" onclick="openGallery({{ $i }})">
+                        <div class="fe-gallery-sub-tile" style="overflow: hidden; border-radius: 16px; position: relative; cursor: pointer; {{ !$imgUrl ? 'background: #f8fafc;' : '' }}" onclick="openGallery({{ $i }})">
                             @if($imgUrl)
                                 <img src="{{ $imgUrl }}" style="width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.5s ease;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
                                 @if($i === 4 && $count > 5)
@@ -182,8 +182,8 @@
                         
                         <div class="fe-rooms-list" style="display: flex; flex-direction: column; gap: 20px;">
                             @forelse($rawRooms as $room)
-                                <div class="fe-room-card-detailed" style="background: white; border: 1px solid var(--gray-100); border-radius: 20px; padding: 25px; display: flex; justify-content: space-between; align-items: center; gap: 30px; transition: all 0.3s ease; box-shadow: 0 4px 15px rgba(0,0,0,0.02);">
-                                    <div style="flex: 1;">
+                                <div class="fe-room-card-detailed" style="background: white; border: 1px solid var(--gray-100); border-radius: 20px; padding: 25px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 24px; transition: all 0.3s ease; box-shadow: 0 4px 15px rgba(0,0,0,0.02);">
+                                    <div style="flex: 1; min-width: 220px;">
                                         <h4 style="font-size: 1.2rem; font-weight: 800; color: var(--dark); margin-bottom: 10px;">
                                             {{ $room['roomType'] ?? $room['room_type'] ?? __('Standard Room') }}
                                         </h4>
@@ -199,7 +199,7 @@
                                         </div>
                                     </div>
                                     
-                                    <div style="text-align: right; min-width: 180px; padding-left: 20px; border-left: 1px solid var(--gray-100);">
+                                    <div class="fe-room-price-col" style="text-align: right; min-width: 180px; padding-left: 20px; border-left: 1px solid var(--gray-100);">
                                         <div style="margin-bottom: 15px;">
                                             <span style="display:block; font-size: 0.75rem; color: var(--gray-400); font-weight: 700;">{{ __('TOTAL FOR :n NIGHTS', ['n' => $nights ?? 1]) }}</span>
                                             <span style="font-size: 1.8rem; font-weight: 900; color: var(--primary);">
@@ -302,19 +302,19 @@
         </div>
     </section>
     {{-- Fullscreen Gallery Modal --}}
-    <div id="hotelGalleryModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 9999; flex-direction: column; align-items: center; justify-content: center; padding: 40px;">
-        <button onclick="closeGallery()" style="position: absolute; top: 30px; right: 30px; background: none; border: none; color: white; font-size: 2rem; cursor: pointer; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">
+    <div id="hotelGalleryModal" class="fe-gallery-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 9999; flex-direction: column; align-items: center; justify-content: center; padding: 40px;">
+        <button class="fe-gallery-close" onclick="closeGallery()" style="position: absolute; top: 30px; right: 30px; background: none; border: none; color: white; font-size: 2rem; cursor: pointer; transition: transform 0.2s; z-index: 10;" onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">
             <i class="fas fa-times"></i>
         </button>
         
-        <div style="position: relative; width: 100%; max-width: 1000px; display: flex; align-items: center; justify-content: center;">
-            <button onclick="prevImage()" style="position: absolute; left: -60px; background: rgba(255,255,255,0.1); border: none; width: 50px; height: 50px; border-radius: 50%; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.2)'" onmouseout="this.style.background='rgba(255,255,255,0.1)'">
+        <div class="fe-gallery-stage" style="position: relative; width: 100%; max-width: 1000px; display: flex; align-items: center; justify-content: center;">
+            <button class="fe-gallery-nav fe-gallery-nav-prev" onclick="prevImage()" style="position: absolute; left: -60px; background: rgba(255,255,255,0.15); border: none; width: 50px; height: 50px; border-radius: 50%; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s; z-index: 5;" onmouseover="this.style.background='rgba(255,255,255,0.28)'" onmouseout="this.style.background='rgba(255,255,255,0.15)'">
                 <i class="fas fa-chevron-left"></i>
             </button>
             
             <img id="galleryCurrentImg" src="" style="max-width: 100%; max-height: 80vh; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.5);">
             
-            <button onclick="nextImage()" style="position: absolute; right: -60px; background: rgba(255,255,255,0.1); border: none; width: 50px; height: 50px; border-radius: 50%; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.2)'" onmouseout="this.style.background='rgba(255,255,255,0.1)'">
+            <button class="fe-gallery-nav fe-gallery-nav-next" onclick="nextImage()" style="position: absolute; right: -60px; background: rgba(255,255,255,0.15); border: none; width: 50px; height: 50px; border-radius: 50%; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s; z-index: 5;" onmouseover="this.style.background='rgba(255,255,255,0.28)'" onmouseout="this.style.background='rgba(255,255,255,0.15)'">
                 <i class="fas fa-chevron-right"></i>
             </button>
         </div>
@@ -323,7 +323,7 @@
             1 / {{ $count }}
         </div>
         
-        <div id="galleryThumbnails" style="margin-top: 30px; display: flex; gap: 10px; overflow-x: auto; max-width: 800px; padding: 10px;">
+        <div id="galleryThumbnails" style="margin-top: 30px; display: flex; gap: 10px; overflow-x: auto; max-width: 100%; padding: 10px;">
             @foreach($images as $idx => $img)
                 <img src="{{ $img['url'] }}" onclick="openGallery({{ $idx }})" class="gal-thumb" data-idx="{{ $idx }}" style="width: 60px; height: 60px; object-fit: cover; border-radius: 8px; cursor: pointer; opacity: 0.5; transition: all 0.2s; border: 2px solid transparent;">
             @endforeach
@@ -373,11 +373,28 @@
         to { transform: translateY(0); opacity: 1; }
     }
 
+    @media (max-width: 1180px) {
+        .fe-gallery-modal { padding: 20px !important; }
+        .fe-gallery-nav-prev { left: 12px !important; background: rgba(0,0,0,0.55) !important; width: 42px !important; height: 42px !important; }
+        .fe-gallery-nav-next { right: 12px !important; background: rgba(0,0,0,0.55) !important; width: 42px !important; height: 42px !important; }
+        .fe-gallery-close { top: 16px !important; right: 16px !important; }
+    }
+
     @media (max-width: 1024px) {
-        .fe-grid { grid-template-columns: 1fr !important; }
-        .fe-booking-sidebar { display: none; }
-        .fe-premium-gallery div { grid-template-columns: 1fr !important; grid-template-rows: auto !important; height: auto !important; }
-        .fe-premium-gallery div > div:not(:first-child) { display: none; }
+        .fe-grid { grid-template-columns: 1fr !important; gap: 28px !important; }
+        .fe-booking-sidebar { display: block; order: -1; }
+        .fe-booking-sidebar .fe-booking-card { position: static !important; }
+        .fe-gallery-grid { grid-template-columns: 1fr !important; grid-template-rows: auto !important; height: 280px !important; }
+        .fe-gallery-sub-tile { display: none !important; }
+    }
+
+    @media (max-width: 768px) {
+        .fe-hotel-header-row { flex-direction: column; gap: 14px !important; }
+        .fe-hotel-main-title { font-size: 1.65rem !important; }
+        .fe-section-heading { font-size: 1.25rem; margin-bottom: 18px; }
+        .fe-room-card-detailed { flex-direction: column; align-items: stretch !important; padding: 18px !important; gap: 16px !important; }
+        .fe-room-price-col { width: 100%; min-width: 0 !important; padding-left: 0 !important; border-left: none !important; padding-top: 14px; border-top: 1px solid var(--gray-100); text-align: start !important; }
+        .fe-gallery-grid { height: 230px !important; }
     }
 </style>
 @endpush

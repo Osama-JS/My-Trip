@@ -544,7 +544,7 @@ html[dir="rtl"] .aprice-currency-label {
                         <i class="fas fa-plus"></i> {{ __('Add Season') }}
                     </button>
                 </div>
-                <div style="padding:0;">
+                <div style="padding:0; overflow-x:auto; -webkit-overflow-scrolling:touch;">
                     <table class="aprice-table">
                         <thead>
                             <tr>
@@ -589,7 +589,7 @@ html[dir="rtl"] .aprice-currency-label {
 
         {{-- ── Right Column: Packages & Pricing Matrix ── --}}
         <div id="packages-container">
-            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
                 <h5 style="margin:0; font-weight:900; color:var(--text-primary); font-size:1.1rem; display:flex; align-items:center; gap:8px;">
                     <i class="fas fa-box-open" style="color:var(--accent);"></i> {{ __('Packages & Pricing Matrix') }}
                 </h5>

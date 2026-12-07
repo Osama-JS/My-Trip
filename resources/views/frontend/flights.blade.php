@@ -5,13 +5,29 @@
 
 @section('content')
     {{-- Premium Hero Section --}}
-    <section class="fe-flights-hero">
+    <section class="fe-flights-hero fe-flights-hero-pro">
         <div class="fe-hero-overlay"></div>
+        <div class="fe-hero-grid-pattern"></div>
         <div class="fe-container">
             <div class="fe-hero-content-v2">
-                <div class="fe-badge"><i class="fas fa-sparkles"></i> {{ __('Premium Flight Experience') }}</div>
+                <div class="fe-hero-breadcrumb" style="margin-bottom: var(--space-4);">
+                    <a href="{{ route('home') }}">{{ __('Home') }}</a>
+                    <i class="fas fa-chevron-right fe-rtl-flip"></i>
+                    <span>{{ __('Flights') }}</span>
+                </div>
+
+                <div class="fe-badge">
+                    <span class="fe-badge-pulse"></span>
+                    <i class="fas fa-plane-departure"></i> {{ __('Premium Flight Experience') }}
+                </div>
                 <h1 class="fe-hero-title-v2">{{ __('Explore the World') }} <span>{{ __('With Ease') }}</span></h1>
                 <p class="fe-hero-desc-v2">{{ __('Compare thousands of flights and find the best deals for your next adventure.') }}</p>
+
+                <div class="fe-hero-trust-row">
+                    <span><i class="fas fa-globe"></i> +500 {{ __('Airlines') }}</span>
+                    <span><i class="fas fa-passport"></i> {{ __('Smart AI Passport Scan') }}</span>
+                    <span><i class="fas fa-bolt"></i> {{ __('Instant Ticket Issuance') }}</span>
+                </div>
             </div>
 
             {{-- New Search Card --}}
@@ -19,7 +35,7 @@
                 <div class="fe-search-tabs">
                     <label class="fe-search-tab-item">
                         <input type="radio" name="journeyType" value="OneWay" checked>
-                        <span><i class="fas fa-arrow-right"></i> {{ __('One Way') }}</span>
+                        <span><i class="fas fa-arrow-right fe-rtl-flip"></i> {{ __('One Way') }}</span>
                     </label>
                     <label class="fe-search-tab-item">
                         <input type="radio" name="journeyType" value="Return">
@@ -33,17 +49,17 @@
                         {{-- From / To with Swap --}}
                         <div class="fe-input-group-v2 from-to-wrapper">
                             <div class="fe-input-sub" style="position:relative;">
-                                <label>{{ __('From') }}</label>
-                                <input type="text" id="airport_from_text" class="fe-ghost-input" style="width:100%;font-size:1.1rem;font-weight:800;color:var(--dark);background:transparent;border:none;outline:none;" placeholder="{{ __('Enter City') }}" autocomplete="off" required>
+                                <label><i class="fas fa-plane-departure text-primary"></i> {{ __('From') }}</label>
+                                <input type="text" id="airport_from_text" class="fe-ghost-input" placeholder="{{ __('Enter City') }}" autocomplete="off" required>
                                 <input type="hidden" name="from" id="airport_from" required>
                                 <div class="custom-autocomplete-dropdown" id="dropdown_from" style="display:none;"></div>
                             </div>
-                            <button type="button" class="fe-swap-btn" id="swapAirports" title="{{ __('Swap') }}">
+                            <button type="button" class="fe-swap-btn" id="swapAirports" title="{{ __('Swap') }}" aria-label="{{ __('Swap') }}">
                                 <i class="fas fa-exchange-alt"></i>
                             </button>
                             <div class="fe-input-sub border-start" style="position:relative;">
-                                <label>{{ __('To') }}</label>
-                                <input type="text" id="airport_to_text" class="fe-ghost-input" style="width:100%;font-size:1.1rem;font-weight:800;color:var(--dark);background:transparent;border:none;outline:none;" placeholder="{{ __('Enter City') }}" autocomplete="off" required>
+                                <label><i class="fas fa-plane-arrival text-primary"></i> {{ __('To') }}</label>
+                                <input type="text" id="airport_to_text" class="fe-ghost-input" placeholder="{{ __('Enter City') }}" autocomplete="off" required>
                                 <input type="hidden" name="to" id="airport_to" required>
                                 <div class="custom-autocomplete-dropdown" id="dropdown_to" style="display:none;"></div>
                             </div>
@@ -138,12 +154,39 @@
 
                         {{-- Search Button --}}
                         <div class="fe-search-action-v2">
-                            <button type="submit" class="fe-search-btn-v2">
+                            <button type="submit" class="fe-search-btn-v2 fe-search-btn-wide">
                                 <i class="fas fa-search"></i>
+                                <span>{{ __('Search') }}</span>
                             </button>
                         </div>
                     </div>
                 </form>
+
+                {{-- Popular Quick Routes Bar --}}
+                @php
+                    $isAr = app()->getLocale() === 'ar';
+                    $quickRoutes = [
+                        ['from' => 'RUH', 'fromLabel' => $isAr ? 'الرياض (RUH)' : 'Riyadh (RUH)', 'to' => 'JED', 'toLabel' => $isAr ? 'جدة (JED)' : 'Jeddah (JED)', 'title' => $isAr ? 'الرياض ⇄ جدة' : 'RUH ⇄ JED'],
+                        ['from' => 'RUH', 'fromLabel' => $isAr ? 'الرياض (RUH)' : 'Riyadh (RUH)', 'to' => 'DXB', 'toLabel' => $isAr ? 'دبي (DXB)' : 'Dubai (DXB)', 'title' => $isAr ? 'الرياض ⇄ دبي' : 'RUH ⇄ DXB'],
+                        ['from' => 'JED', 'fromLabel' => $isAr ? 'جدة (JED)' : 'Jeddah (JED)', 'to' => 'CAI', 'toLabel' => $isAr ? 'القاهرة (CAI)' : 'Cairo (CAI)', 'title' => $isAr ? 'جدة ⇄ القاهرة' : 'JED ⇄ CAI'],
+                        ['from' => 'RUH', 'fromLabel' => $isAr ? 'الرياض (RUH)' : 'Riyadh (RUH)', 'to' => 'IST', 'toLabel' => $isAr ? 'إسطنبول (IST)' : 'Istanbul (IST)', 'title' => $isAr ? 'الرياض ⇄ إسطنبول' : 'RUH ⇄ IST'],
+                        ['from' => 'DMM', 'fromLabel' => $isAr ? 'الدمام (DMM)' : 'Dammam (DMM)', 'to' => 'LHR', 'toLabel' => $isAr ? 'لندن (LHR)' : 'London (LHR)', 'title' => $isAr ? 'الدمام ⇄ لندن' : 'DMM ⇄ LHR'],
+                    ];
+                @endphp
+                <div class="fe-popular-routes-bar">
+                    <span class="fe-quick-label"><i class="fas fa-bolt text-accent"></i> {{ __('Popular Routes') }}:</span>
+                    @foreach($quickRoutes as $qr)
+                        <button type="button"
+                                class="fe-route-chip"
+                                data-from="{{ $qr['from'] }}"
+                                data-from-label="{{ $qr['fromLabel'] }}"
+                                data-to="{{ $qr['to'] }}"
+                                data-to-label="{{ $qr['toLabel'] }}">
+                            <i class="fas fa-plane"></i>
+                            <span>{{ $qr['title'] }}</span>
+                        </button>
+                    @endforeach
+                </div>
             </div>
         </div>
     </section>
@@ -151,37 +194,119 @@
     <div class="fe-container">
         {{-- Results Area --}}
         <div id="flightResults" class="fe-results-section">
-            <div class="fe-empty-state">
-                <svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--gray-300);margin:0 auto var(--space-4)">
-                    <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>
-                </svg>
-                <p style="color:var(--gray-400);font-size:1.1rem">{{ __('Enter your travel details above to search for available flights.') }}</p>
+            <div class="fe-flight-empty-card">
+                <div class="fe-flight-empty-icon">
+                    <i class="fas fa-plane-departure"></i>
+                </div>
+                <h3>{{ __('Ready for Takeoff?') }}</h3>
+                <p>{{ __('Enter your travel details above to search for available flights.') }}</p>
             </div>
         </div>
     </div>
 
     <div class="fe-container">
-        {{-- How it works --}}
+        {{-- Pre-Search Discovery Sections --}}
         <div id="howItWorks" style="padding:var(--space-10) 0 var(--space-16)">
-            <h2 style="text-align:center;font-size:1.5rem;font-weight:800;margin-bottom:var(--space-8)">{{ __('How Flight Booking Works') }}</h2>
-            <div class="fe-features-grid">
-                <div class="fe-feature-card">
-                    <div class="fe-feature-icon"><i class="fas fa-search"></i></div>
+            {{-- Popular Flight Corridors --}}
+            @php
+                $corridors = [
+                    [
+                        'code' => 'DXB',
+                        'city' => $isAr ? 'دبي' : 'Dubai',
+                        'country' => $isAr ? 'الإمارات العربية المتحدة' : 'United Arab Emirates',
+                        'from' => 'RUH',
+                        'fromLabel' => $isAr ? 'الرياض (RUH)' : 'Riyadh (RUH)',
+                        'toLabel' => $isAr ? 'دبي (DXB)' : 'Dubai (DXB)',
+                        'img' => 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?q=80&w=900&auto=format&fit=crop',
+                    ],
+                    [
+                        'code' => 'CAI',
+                        'city' => $isAr ? 'القاهرة' : 'Cairo',
+                        'country' => $isAr ? 'مصر' : 'Egypt',
+                        'from' => 'JED',
+                        'fromLabel' => $isAr ? 'جدة (JED)' : 'Jeddah (JED)',
+                        'toLabel' => $isAr ? 'القاهرة (CAI)' : 'Cairo (CAI)',
+                        'img' => 'https://images.unsplash.com/photo-1572252009286-268acec5ca0a?q=80&w=900&auto=format&fit=crop',
+                    ],
+                    [
+                        'code' => 'IST',
+                        'city' => $isAr ? 'إسطنبول' : 'Istanbul',
+                        'country' => $isAr ? 'تركيا' : 'Turkey',
+                        'from' => 'RUH',
+                        'fromLabel' => $isAr ? 'الرياض (RUH)' : 'Riyadh (RUH)',
+                        'toLabel' => $isAr ? 'إسطنبول (IST)' : 'Istanbul (IST)',
+                        'img' => 'https://images.unsplash.com/photo-1524231757912-21f4fe3a7200?q=80&w=900&auto=format&fit=crop',
+                    ],
+                    [
+                        'code' => 'LHR',
+                        'city' => $isAr ? 'لندن' : 'London',
+                        'country' => $isAr ? 'المملكة المتحدة' : 'United Kingdom',
+                        'from' => 'RUH',
+                        'fromLabel' => $isAr ? 'الرياض (RUH)' : 'Riyadh (RUH)',
+                        'toLabel' => $isAr ? 'لندن (LHR)' : 'London (LHR)',
+                        'img' => 'https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?q=80&w=900&auto=format&fit=crop',
+                    ],
+                ];
+            @endphp
+
+            <div class="fe-section-header fe-section-header-sm" style="margin-bottom:var(--space-10);">
+                <span class="fe-section-subtitle">{{ __('Top Flight Destinations') }}</span>
+                <h2 class="fe-section-title">{{ __('Popular Flight Corridors') }}</h2>
+                <p class="fe-section-desc">{{ __('Select a destination below to pre-fill your flight search in one click.') }}</p>
+            </div>
+
+            <div class="fe-flight-corridors-grid" style="margin-bottom:var(--space-16);">
+                @foreach($corridors as $cor)
+                <div class="fe-corridor-card fe-animate">
+                    <div class="fe-corridor-img">
+                        <img src="{{ $cor['img'] }}" alt="{{ $cor['city'] }}" loading="lazy">
+                        <div class="fe-corridor-overlay"></div>
+                        <span class="fe-corridor-code">{{ $cor['code'] }}</span>
+                    </div>
+                    <div class="fe-corridor-body">
+                        <span class="fe-corridor-country">{{ $cor['country'] }}</span>
+                        <h4>{{ $cor['city'] }}</h4>
+                        <button type="button"
+                                class="fe-corridor-btn"
+                                data-from="{{ $cor['from'] }}"
+                                data-from-label="{{ $cor['fromLabel'] }}"
+                                data-to="{{ $cor['code'] }}"
+                                data-to-label="{{ $cor['toLabel'] }}">
+                            <span>{{ __('Select Destination') }}</span>
+                            <i class="fas fa-arrow-right fe-rtl-flip"></i>
+                        </button>
+                    </div>
+                </div>
+                @endforeach
+            </div>
+
+            <div class="fe-section-header fe-section-header-sm" style="margin-bottom:var(--space-10);">
+                <span class="fe-section-subtitle">{{ __('Simple Process') }}</span>
+                <h2 class="fe-section-title">{{ __('How Flight Booking Works') }}</h2>
+            </div>
+
+            <div class="fe-steps-grid fe-steps-grid-4">
+                <div class="fe-step-card">
+                    <div class="fe-step-num">01</div>
+                    <div class="fe-step-icon"><i class="fas fa-search"></i></div>
                     <h4 class="fe-feature-title">{{ __('Search') }}</h4>
                     <p class="fe-feature-desc">{{ __('Enter your departure and destination cities with travel dates.') }}</p>
                 </div>
-                <div class="fe-feature-card">
-                    <div class="fe-feature-icon"><i class="fas fa-list"></i></div>
+                <div class="fe-step-card">
+                    <div class="fe-step-num">02</div>
+                    <div class="fe-step-icon"><i class="fas fa-list"></i></div>
                     <h4 class="fe-feature-title">{{ __('Compare') }}</h4>
                     <p class="fe-feature-desc">{{ __('Compare prices and schedules from multiple airlines.') }}</p>
                 </div>
-                <div class="fe-feature-card">
-                    <div class="fe-feature-icon"><i class="fas fa-credit-card"></i></div>
-                    <h4 class="fe-feature-title">{{ __('Book') }}</h4>
-                    <p class="fe-feature-desc">{{ __('Book your flight securely with our safe payment system.') }}</p>
+                <div class="fe-step-card">
+                    <div class="fe-step-num">03</div>
+                    <div class="fe-step-icon"><i class="fas fa-passport"></i></div>
+                    <h4 class="fe-feature-title">{{ __('Scan & Book') }}</h4>
+                    <p class="fe-feature-desc">{{ __('Auto-fill traveler details with AI passport scan and pay securely.') }}</p>
                 </div>
-                <div class="fe-feature-card">
-                    <div class="fe-feature-icon"><i class="fas fa-ticket-alt"></i></div>
+                <div class="fe-step-card">
+                    <div class="fe-step-num">04</div>
+                    <div class="fe-step-icon"><i class="fas fa-ticket-alt"></i></div>
                     <h4 class="fe-feature-title">{{ __('Fly') }}</h4>
                     <p class="fe-feature-desc">{{ __('Receive your e-ticket and enjoy your flight!') }}</p>
                 </div>
@@ -474,6 +599,101 @@
             toVal.value = tempVal;
         });
 
+        // 5b. Quick Route Chips & Corridor Cards + Homepage Query Prefill
+        function applyQuickRoute(fromCode, fromLabel, toCode, toLabel, scrollToForm) {
+            const fromTxt = document.getElementById('airport_from_text');
+            const fromVal = document.getElementById('airport_from');
+            const toTxt = document.getElementById('airport_to_text');
+            const toVal = document.getElementById('airport_to');
+            const depInput = document.getElementById('departDate');
+
+            if (fromTxt && fromVal && fromCode) {
+                fromVal.value = fromCode;
+                fromTxt.value = fromLabel || fromCode;
+            }
+            if (toTxt && toVal && toCode) {
+                toVal.value = toCode;
+                toTxt.value = toLabel || toCode;
+            }
+            if (depInput && !depInput.value) {
+                const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+                if (departPicker) {
+                    departPicker.setDate(tomorrow, true);
+                } else {
+                    depInput.value = tomorrow;
+                }
+            }
+            if (scrollToForm && form) {
+                form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        document.querySelectorAll('.fe-route-chip, .fe-corridor-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                applyQuickRoute(
+                    this.dataset.from,
+                    this.dataset.fromLabel,
+                    this.dataset.to,
+                    this.dataset.toLabel,
+                    this.classList.contains('fe-corridor-btn')
+                );
+            });
+        });
+
+        (function prefillFromUrl() {
+            const qp = new URLSearchParams(window.location.search);
+            const extractCode = (str) => {
+                if (!str) return '';
+                const paren = str.match(/\(([A-Z]{3})\)/i);
+                if (paren) return paren[1].toUpperCase();
+                const prefix = str.trim().match(/^([A-Z]{3})\b/i);
+                return prefix ? prefix[1].toUpperCase() : '';
+            };
+
+            const orig = qp.get('origin') || qp.get('from');
+            const dest = qp.get('destination') || qp.get('to');
+            const depDate = qp.get('departure_date') || qp.get('departDate');
+            const jType = qp.get('journeyType');
+            const cabin = qp.get('class');
+            const adults = parseInt(qp.get('adults') || '0', 10);
+
+            if (orig) {
+                const code = extractCode(orig);
+                if (code) document.getElementById('airport_from').value = code;
+                document.getElementById('airport_from_text').value = orig;
+            }
+            if (dest) {
+                const code = extractCode(dest);
+                if (code) document.getElementById('airport_to').value = code;
+                document.getElementById('airport_to_text').value = dest;
+            }
+            if (depDate) {
+                if (departPicker) departPicker.setDate(depDate, true);
+                else document.getElementById('departDate').value = depDate;
+            }
+            if (jType === 'Return') {
+                const rtRadio = document.querySelector('input[name="journeyType"][value="Return"]');
+                if (rtRadio) {
+                    rtRadio.checked = true;
+                    rtRadio.dispatchEvent(new Event('change'));
+                }
+            }
+            if (cabin) {
+                const cabinBtn = document.querySelector(`.class-opt[data-class="${cabin}"]`);
+                if (cabinBtn) {
+                    document.querySelectorAll('.class-opt').forEach(o => o.classList.remove('active'));
+                    cabinBtn.classList.add('active');
+                    selectedClass = cabin;
+                }
+            }
+            if (adults >= 1 && adults <= 9) {
+                paxCounts.adult = adults;
+            }
+            if (cabin || adults >= 1) {
+                updatePaxUI();
+            }
+        })();
+
         // 6. AJAX Form Submit
         form.addEventListener('submit', function(e) {
             e.preventDefault();
@@ -618,38 +838,45 @@
             <div class="fr-sidebar-card">
                 <div class="fr-sidebar-head">
                     <h3><i class="fas fa-sliders-h"></i> {{ __('Filters') }}</h3>
-                    <button onclick="resetFrFilters()" class="fr-reset-btn">{{ __('Reset') }}</button>
-                </div>
-                <div class="fr-filter-group">
-                    <div class="fr-filter-label-row">
-                        <span><i class="fas fa-tag"></i> {{ __('Max Price') }}</span>
-                        <span class="fr-val" id="frPriceVal"></span>
-                    </div>
-                    <div class="fr-slider-wrap">
-                        <input type="range" id="frPriceRange" class="fr-slider">
-                        <div class="fr-range-labels"><span id="frMinP"></span><span id="frMaxP"></span></div>
+                    <div class="fr-sidebar-head-actions">
+                        <button onclick="resetFrFilters()" class="fr-reset-btn">{{ __('Reset') }}</button>
+                        <button type="button" class="fr-filter-toggle-btn" onclick="const card = this.closest('.fr-sidebar-card'); const isOpen = card.classList.toggle('is-open'); this.setAttribute('aria-expanded', isOpen ? 'true' : 'false');" aria-expanded="false" aria-label="{{ __('Filters') }}">
+                            <i class="fas fa-chevron-down"></i>
+                        </button>
                     </div>
                 </div>
-                <div class="fr-filter-group">
-                    <div class="fr-filter-label-row">
-                        <span><i class="fas fa-hourglass"></i> {{ __('Max Duration') }}</span>
-                        <span class="fr-val" id="frDurVal"></span>
+                <div class="fr-sidebar-body">
+                    <div class="fr-filter-group">
+                        <div class="fr-filter-label-row">
+                            <span><i class="fas fa-tag"></i> {{ __('Max Price') }}</span>
+                            <span class="fr-val" id="frPriceVal"></span>
+                        </div>
+                        <div class="fr-slider-wrap">
+                            <input type="range" id="frPriceRange" class="fr-slider">
+                            <div class="fr-range-labels"><span id="frMinP"></span><span id="frMaxP"></span></div>
+                        </div>
                     </div>
-                    <div class="fr-slider-wrap">
-                        <input type="range" id="frDurRange" class="fr-slider">
+                    <div class="fr-filter-group">
+                        <div class="fr-filter-label-row">
+                            <span><i class="fas fa-hourglass"></i> {{ __('Max Duration') }}</span>
+                            <span class="fr-val" id="frDurVal"></span>
+                        </div>
+                        <div class="fr-slider-wrap">
+                            <input type="range" id="frDurRange" class="fr-slider">
+                        </div>
                     </div>
-                </div>
-                <div class="fr-filter-group">
-                    <label class="fr-filter-label-row"><span><i class="fas fa-plane"></i> {{ __('Stops') }}</span></label>
-                    <div class="fr-check-list">
-                        <label class="fr-check"><input type="checkbox" class="fr-stop" value="0" checked><span class="fr-checkmark"></span><span>{{ __('Non-stop') }}</span></label>
-                        <label class="fr-check"><input type="checkbox" class="fr-stop" value="1" checked><span class="fr-checkmark"></span><span>{{ __('1 Stop') }}</span></label>
-                        <label class="fr-check"><input type="checkbox" class="fr-stop" value="2" checked><span class="fr-checkmark"></span><span>{{ __('2+ Stops') }}</span></label>
+                    <div class="fr-filter-group">
+                        <label class="fr-filter-label-row"><span><i class="fas fa-plane"></i> {{ __('Stops') }}</span></label>
+                        <div class="fr-check-list">
+                            <label class="fr-check"><input type="checkbox" class="fr-stop" value="0" checked><span class="fr-checkmark"></span><span>{{ __('Non-stop') }}</span></label>
+                            <label class="fr-check"><input type="checkbox" class="fr-stop" value="1" checked><span class="fr-checkmark"></span><span>{{ __('1 Stop') }}</span></label>
+                            <label class="fr-check"><input type="checkbox" class="fr-stop" value="2" checked><span class="fr-checkmark"></span><span>{{ __('2+ Stops') }}</span></label>
+                        </div>
                     </div>
-                </div>
-                <div class="fr-filter-group" id="frAirlinesList">
-                    <label class="fr-filter-label-row"><span><i class="fas fa-building"></i> {{ __('Airlines') }}</span></label>
-                    <div class="fr-check-list" id="frAirlinesContainer"></div>
+                    <div class="fr-filter-group" id="frAirlinesList">
+                        <label class="fr-filter-label-row"><span><i class="fas fa-building"></i> {{ __('Airlines') }}</span></label>
+                        <div class="fr-check-list" id="frAirlinesContainer"></div>
+                    </div>
                 </div>
             </div>`;
         }
@@ -1218,8 +1445,8 @@
     .fe-hero-overlay {
         position: absolute;
         inset: 0;
-        background: url('https://images.unsplash.com/photo-1436491865332-7a61a109c05a?q=80&w=2070&auto=format&fit=crop') center/cover;
-        opacity: 0.2;
+        background: url('https://images.unsplash.com/photo-1436491865332-7a61a109cc05?q=80&w=2070&auto=format&fit=crop') center/cover;
+        opacity: 0.22;
         mix-blend-mode: overlay;
     }
     .fe-hero-content-v2 {
@@ -1775,6 +2002,309 @@
     .fe-btn-close:hover {
         background: rgba(239, 68, 68, 0.85);
         color: #ffffff;
+    }
+
+    .fr-sidebar-head-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .fr-filter-toggle-btn {
+        display: none;
+        background: var(--gray-100);
+        border: 1px solid var(--gray-200);
+        color: var(--dark);
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: transform 0.2s ease;
+    }
+    .fr-filter-toggle-btn i {
+        transition: transform 0.2s ease;
+    }
+    .fr-sidebar-card.is-open .fr-filter-toggle-btn i {
+        transform: rotate(180deg);
+    }
+
+    @media (max-width: 1024px) {
+        .fr-sidebar-card {
+            position: static;
+            padding: 18px;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .fe-flights-hero {
+            padding: 104px 0 56px;
+            min-height: auto;
+        }
+        .fe-hero-content-v2 {
+            margin-bottom: var(--space-6);
+        }
+        .fe-hero-title-v2 {
+            font-size: clamp(1.75rem, 7vw, 2.5rem);
+        }
+        .fe-hero-desc-v2 {
+            font-size: 0.98rem;
+        }
+        .fe-search-card-premium {
+            padding: 18px 16px;
+            margin-top: -32px;
+            border-radius: var(--radius-xl);
+        }
+        .fe-search-tabs {
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+        .fe-search-tab-item span {
+            padding: 8px 14px;
+            font-size: 0.85rem;
+        }
+        .fe-input-group-v2 {
+            padding: 12px 14px;
+        }
+        .fe-pax-popover {
+            left: 0 !important;
+            right: 0 !important;
+            width: 100%;
+            max-width: 100%;
+            padding: 16px;
+        }
+
+        /* Collapsible Sidebar Filters */
+        .fr-filter-toggle-btn {
+            display: inline-flex;
+        }
+        .fr-sidebar-card:not(.is-open) .fr-sidebar-head {
+            margin-bottom: 0;
+            padding-bottom: 0;
+            border-bottom: none;
+        }
+        .fr-sidebar-card:not(.is-open) .fr-sidebar-body {
+            display: none;
+        }
+
+        /* Results Header & Sort Bar */
+        .fr-results-header {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 10px;
+            padding: 12px 14px;
+        }
+        .fr-results-count {
+            flex-wrap: wrap;
+            gap: 8px;
+            font-size: 0.88rem;
+        }
+        .fr-route {
+            margin-inline-start: 0;
+            padding-inline-start: 0;
+            border-inline-start: none;
+        }
+        .fr-sort-bar {
+            gap: 6px;
+        }
+        .fr-sort-btn,
+        .fr-order-toggle-btn {
+            font-size: 0.78rem;
+            padding: 5px 10px;
+        }
+
+        /* Flight Card Mobile Layout */
+        .fr-flight-card {
+            grid-template-columns: 1fr;
+            max-width: 100%;
+        }
+        .fr-airline-col {
+            flex-direction: row;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 14px;
+            border-inline-end: none;
+            border-bottom: 1px solid var(--gray-100);
+        }
+        .fr-airline-logo {
+            width: 38px;
+        }
+        .fr-legs-col {
+            padding: 14px;
+            gap: 14px;
+            min-width: 0;
+        }
+        .fr-trip-header-row {
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 0 !important;
+        }
+        .fr-leg {
+            display: grid;
+            grid-template-columns: minmax(56px, auto) minmax(0, 1fr) minmax(56px, auto);
+            align-items: center;
+            gap: 10px;
+        }
+        .fr-leg-time {
+            min-width: 0;
+        }
+        .fr-time {
+            font-size: 1.1rem;
+        }
+        .fr-airport {
+            font-size: 0.8rem;
+        }
+        .fr-leg-middle {
+            min-width: 0;
+        }
+        .fr-path {
+            max-width: 130px;
+            gap: 4px;
+        }
+        .fr-layover-badge {
+            display: inline-block;
+            max-width: 100%;
+            font-size: 0.68rem !important;
+            line-height: 1.35;
+            text-align: center;
+            white-space: normal;
+            word-break: break-word;
+        }
+        .fr-card-perks {
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .fr-card-perks-left {
+            flex-wrap: wrap;
+            gap: 6px;
+            min-width: 0;
+        }
+        .fr-price-col {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            align-items: center;
+            gap: 2px 12px;
+            padding: 12px 14px;
+            border-inline-start: none;
+            border-top: 1px solid var(--gray-100);
+        }
+        .fr-price {
+            text-align: start;
+            margin-bottom: 0;
+        }
+        .fr-price-amount {
+            font-size: 1.45rem;
+        }
+        .fr-price-note {
+            margin-bottom: 0;
+            text-align: start;
+        }
+        .fr-select-btn {
+            grid-row: 1 / 3;
+            grid-column: 2;
+            width: auto;
+            min-width: 120px;
+            padding: 0 18px;
+            height: 42px;
+        }
+        html[data-theme="dark"] .fr-airline-col {
+            border-bottom-color: var(--dm-border);
+        }
+        html[data-theme="dark"] .fr-price-col {
+            border-top-color: var(--dm-border);
+        }
+
+        /* Skeleton Card */
+        .fr-skeleton-card {
+            height: auto;
+            grid-template-columns: 1fr;
+            padding: 16px;
+            gap: 12px;
+        }
+        .sk-logo {
+            justify-self: start;
+        }
+        .sk-body {
+            padding: 4px 0;
+        }
+        .sk-price {
+            justify-self: start;
+        }
+
+        /* Fare Rules Modal */
+        .fe-modal-overlay {
+            padding: 12px;
+        }
+        .fe-modal-header {
+            padding: 14px 16px;
+        }
+        .fe-modal-body {
+            padding: 14px 16px;
+        }
+        .fe-modal-footer {
+            padding: 12px 16px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .fare-rule-view-formatted {
+            overflow-x: auto;
+            word-break: break-word;
+        }
+    }
+
+    @media (max-width: 640px) {
+        .from-to-wrapper {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 10px;
+        }
+        .from-to-wrapper .fe-input-sub.border-start {
+            border-left: 0;
+            border-right: 0;
+            border-top: 1px solid var(--gray-100);
+            padding-top: 10px;
+        }
+        .fe-swap-btn {
+            align-self: center;
+            transform: rotate(90deg);
+            width: 34px;
+            height: 34px;
+        }
+        .fe-swap-btn:hover {
+            transform: rotate(270deg);
+        }
+    }
+
+    @media (max-width: 480px) {
+        .class-options {
+            grid-template-columns: 1fr;
+        }
+        .fr-leg {
+            grid-template-columns: minmax(48px, auto) minmax(0, 1fr) minmax(48px, auto);
+            gap: 6px;
+        }
+        .fr-time {
+            font-size: 1rem;
+        }
+        .fr-path {
+            max-width: 96px;
+        }
+        .fr-price-col {
+            grid-template-columns: 1fr;
+            gap: 6px;
+        }
+        .fr-price-col .fr-price,
+        .fr-price-col .fr-price-note {
+            text-align: center;
+        }
+        .fr-price-col .fr-price-note {
+            margin-bottom: 4px;
+        }
+        .fr-price-col .fr-select-btn {
+            grid-row: auto;
+            grid-column: auto;
+            width: 100%;
+        }
     }
 </style>
 @endpush
