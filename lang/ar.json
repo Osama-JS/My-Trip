@@ -4009,20 +4009,5 @@
     "Best rates across thousands of verified stays": "أفضل الأسعار لآلاف الفنادق والمنتجعات الموثوقة",
     "Encrypted checkout via Mada, Visa, Tabby & Tamara": "دفع مشفر وآمن عبر مدى وفيزا وتابي وتمارا",
     "Quick access with just one verification code": "دخول وتسجيل سريع برمز تحقق واحد فقط",
-    "Complete your details for faster bookings": "أكمل بياناتك لحجوزات أسرع في كل مرة",
-    "Email Whitelist": "القائمة البيضاء للإيميل",
-    "Email Domain Whitelist": "القائمة البيضاء لامتدادات البريد الإلكتروني",
-    "Enable Email Domain Whitelist": "تفعيل القائمة البيضاء لامتدادات البريد الإلكتروني",
-    "Only allow registration with email domains listed below.": "السماح بالتسجيل فقط باستخدام امتدادات البريد الإلكتروني المدرجة أدناه.",
-    "Also Enforce on Customer Login": "تطبيق القيد عند تسجيل الدخول للعملاء أيضاً",
-    "Admins and agents are always exempt from this restriction to prevent accidental lockout.": "يُستثنى المشرفون والوكلاء دائماً من هذا القيد لتفادي فقدان صلاحية الدخول.",
-    "Allowed Email Domains": "امتدادات البريد الإلكتروني المسموحة",
-    "Allowed email domains:": "امتدادات البريد المسموحة:",
-    "Add Domain": "إضافة",
-    "Type a domain like gmail.com or @gmail.com and press Add or Enter.": "اكتب امتداد البريد مثل gmail.com أو @gmail.com ثم اضغط إضافة أو Enter.",
-    "Quick Add Common Domains": "إضافة سريعة للامتدادات الشائعة",
-    "No domains added yet.": "لم تتم إضافة أي امتدادات بعد.",
-    "Email domain is not allowed. Allowed domains: :domains": "عذراً، امتداد البريد الإلكتروني غير مسموح به. الامتدادات المسموحة: :domains",
-    "Invalid email domain format: :domains": "صيغة امتداد البريد غير صالحة: :domains",
-    "Please add at least one allowed email domain before enabling the whitelist.": "يرجى إضافة امتداد بريد إلكتروني واحد على الأقل قبل تفعيل القائمة البيضاء."
+    "Complete your details for faster bookings": "أكمل بياناتك لحجوزات أسرع في كل مرة"
 }

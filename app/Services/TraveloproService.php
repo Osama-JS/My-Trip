@@ -18,13 +18,18 @@ class TraveloproService
     protected function logApiTransaction($action, $endpoint, $method, $requestPayload, $responsePayload, $statusCode, $executionTime, $bookingId = null)
     {
         try {
+            $sanitizedRequest = is_array($requestPayload) ? $requestPayload : $requestPayload;
+            if (is_array($sanitizedRequest) && isset($sanitizedRequest['user_password'])) {
+                $sanitizedRequest['user_password'] = '***';
+            }
+
             return \App\Models\FlightApiLog::create([
                 'user_id' => auth()->id(),
                 'booking_id' => $bookingId,
                 'action' => $action,
                 'endpoint' => $endpoint,
                 'method' => $method,
-                'request_payload' => $requestPayload,
+                'request_payload' => $sanitizedRequest,
                 'response_payload' => $responsePayload,
                 'status_code' => $statusCode,
                 'ip_address' => request()->ip(),
@@ -35,6 +40,92 @@ class TraveloproService
             Log::error('Failed to save FlightApiLog', ['error' => $e->getMessage()]);
             return null;
         }
+    }
+
+    /**
+     * Determine whether a Travelopro FareType string represents an LCC (Low-Cost Carrier) fare.
+     * In Travelopro Aero API, WebFare = LCC (ticketed directly at Booking step; Ticket Order API must NOT be called).
+     * Public / Private = Non-LCC (GDS/NDC fare; requires Ticket Order API after Booking + Payment).
+     */
+    public static function isLccFareType(?string $fareType): bool
+    {
+        if (empty($fareType)) {
+            return false;
+        }
+
+        $normalized = strtolower(trim($fareType));
+        return in_array($normalized, ['webfare', 'lcc', 'lowcost', 'low_cost'], true);
+    }
+
+    /**
+     * Determine whether a local Booking is an LCC flight booking where Ticket Order API must be skipped.
+     * Checks FlightBooking itinerary metadata first, then falls back to the stored createBooking API log.
+     */
+    public function isLccBooking($booking): bool
+    {
+        if (!$booking) {
+            return false;
+        }
+
+        // 1. Check persisted itinerary_data metadata on FlightBooking
+        $itineraryData = $booking->flightBooking->itinerary_data ?? null;
+        if (is_string($itineraryData)) {
+            $itineraryData = json_decode($itineraryData, true);
+        }
+        if (is_array($itineraryData)) {
+            if (array_key_exists('is_lcc', $itineraryData)) {
+                return filter_var($itineraryData['is_lcc'], FILTER_VALIDATE_BOOLEAN);
+            }
+            if (!empty($itineraryData['fare_type'])) {
+                return self::isLccFareType((string) $itineraryData['fare_type']);
+            }
+            if (!empty($itineraryData['FareType'])) {
+                return self::isLccFareType((string) $itineraryData['FareType']);
+            }
+        }
+
+        // 2. Fallback: inspect the createBooking FlightApiLog for this booking
+        try {
+            $log = \App\Models\FlightApiLog::where('action', 'createBooking')
+                ->where(function ($q) use ($booking) {
+                    $q->where('booking_id', $booking->id);
+                    if (!empty($booking->booking_reference)) {
+                        $q->orWhere('response_payload', 'like', '%' . $booking->booking_reference . '%');
+                    }
+                })
+                ->latest('id')
+                ->first();
+
+            if ($log) {
+                $req = is_string($log->request_payload) ? json_decode($log->request_payload, true) : $log->request_payload;
+                $res = is_string($log->response_payload) ? json_decode($log->response_payload, true) : $log->response_payload;
+
+                $reqFareType = $req['flightBookingInfo']['fareType'] ?? ($req['fareType'] ?? null);
+                if (self::isLccFareType(is_string($reqFareType) ? $reqFareType : null)) {
+                    return true;
+                }
+
+                $bookResult = $res['BookFlightResponse']['BookFlightResult']
+                    ?? $res['CreateBookingResponse']['CreateBookingResult']
+                    ?? $res['AirBookingResponse']['AirBookingResult']
+                    ?? $res['AirBookingResult']
+                    ?? [];
+
+                if (isset($bookResult['IsLCC']) && filter_var($bookResult['IsLCC'], FILTER_VALIDATE_BOOLEAN)) {
+                    return true;
+                }
+
+                // If Travelopro already returned TicketStatus=TICKETED at booking time, it is auto-ticketed (LCC)
+                $bookStatus = strtoupper((string) ($bookResult['TicketStatus'] ?? ($bookResult['Status'] ?? '')));
+                if ($bookStatus === 'TICKETED') {
+                    return true;
+                }
+            }
+        } catch (\Exception $e) {
+            Log::warning("isLccBooking fallback inspection failed for Booking #{$booking->id}: " . $e->getMessage());
+        }
+
+        return false;
     }
 
     /**
@@ -492,12 +583,18 @@ class TraveloproService
         ]);
 
         $url = $this->endpoint('revalidate');
+        $startTime = microtime(true);
 
         try {
             $response = $this->httpClient(60)->post($url, $payload);
+            $executionTime = round(microtime(true) - $startTime, 4);
+            $rawJson = $response->json();
+
+            // Log raw supplier request & response (before local profit margin mutation) for certification/audit
+            $this->logApiTransaction('validateFare', $url, 'POST', $payload, $rawJson ?? ['raw_body' => $response->body()], $response->status(), $executionTime);
 
             if ($response->successful()) {
-                $result = $response->json();
+                $result = $rawJson;
                 
                 // Apply Profit Margin
                 $margin     = floatval(\App\Models\Setting::get('flight_margin', 0));
@@ -959,12 +1056,15 @@ class TraveloproService
         ]);
 
         $url = $this->endpoint('extra_services');
+        $startTime = microtime(true);
 
         try {
             $response = $this->httpClient(60)->post($url, $payload);
+            $executionTime = round(microtime(true) - $startTime, 4);
+            $raw = $response->json();
+            $this->logApiTransaction('extraServices', $url, 'POST', $payload, $raw ?? ['raw_body' => $response->body()], $response->status(), $executionTime);
 
             if ($response->successful()) {
-                $raw = $response->json();
                 if (isset($raw['Errors']) || isset($raw['Error'])) {
                     Log::warning('Travelopro Extra Services Response Error', ['response' => $raw]);
                 } else {
@@ -1001,12 +1101,16 @@ class TraveloproService
         ]);
 
         $url = $this->endpoint('fare_rules');
+        $startTime = microtime(true);
 
         try {
             $response = $this->httpClient(60)->post($url, $payload);
+            $executionTime = round(microtime(true) - $startTime, 4);
+            $raw = $response->json();
+            $this->logApiTransaction('fareRules', $url, 'POST', $payload, $raw ?? ['raw_body' => $response->body()], $response->status(), $executionTime);
 
             if ($response->successful()) {
-                return $response->json();
+                return $raw;
             }
 
             Log::error('Travelopro Fare Rules Error', [
@@ -1038,12 +1142,16 @@ class TraveloproService
         ]);
 
         $url = $this->endpoint('post_ticket_status');
+        $startTime = microtime(true);
 
         try {
             $response = $this->httpClient(60)->post($url, $payload);
+            $executionTime = round(microtime(true) - $startTime, 4);
+            $raw = $response->json();
+            $this->logApiTransaction('postTicketStatus', $url, 'POST', $payload, $raw ?? ['raw_body' => $response->body()], $response->status(), $executionTime);
 
             if ($response->successful()) {
-                return $response->json();
+                return $raw;
             }
 
             Log::error('Travelopro Post-Ticket Status Error', [

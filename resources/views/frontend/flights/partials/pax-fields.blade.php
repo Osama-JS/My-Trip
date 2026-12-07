@@ -30,7 +30,7 @@
                     <div class="dropzone-content">
                         <i class="fas fa-cloud-upload-alt fa-3x mb-3 text-primary"></i>
                         <h5>{{ __('Click or Drag & Drop') }} {{ $docTypeLabel }}</h5>
-                        <p class="text-muted mb-0">{{ __('Supports JPG, PNG for AI auto-fill') }}</p>
+                        <p class="text-muted mb-0">{{ __('Supports JPG, PNG formats') }}</p>
                         
                         <div class="success-indicator d-none mt-2" id="success_indicator_{{ $index }}">
                             <i class="fas fa-check-circle text-success fa-3x mb-2"></i>
@@ -45,7 +45,7 @@
                     <div class="ai-loading-overlay d-none align-items-center justify-content-center" id="ai-loading-{{ $index }}" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.95); z-index: 10; border-radius: 14px;">
                         <div class="text-center">
                             <i class="fas fa-circle-notch fa-spin fa-3x mb-3" style="color: var(--primary);"></i>
-                            <div style="font-weight: 800; color: var(--dark); font-size: 1.1rem;">{{ __('Scanning AI Data...') }}</div>
+                            <div style="font-weight: 800; color: var(--dark); font-size: 1.1rem;">{{ __('Processing document...') }}</div>
                             <p class="text-muted small mt-1">{{ __('Extracting your details automatically') }}</p>
                         </div>
                     </div>

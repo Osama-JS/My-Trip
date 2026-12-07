@@ -1,0 +1,427 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\Booking;
+use App\Models\FlightApiLog;
+use App\Models\HotelApiLog;
+use App\Models\HotelBooking;
+use App\Services\TraveloproService;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\File;
+use ZipArchive;
+
+class ExportTraveloproCertificationLogs extends Command
+{
+    protected $signature = 'travelopro:export-certification-logs
+                            {--flight-ref=* : Specific Flight booking reference(s) (UniqueID) or local Booking ID(s)}
+                            {--hotel-ref=* : Specific Hotel booking reference(s) or local HotelBooking ID(s)}
+                            {--days=30 : Number of past days to search for recent test bookings when refs are not specified}
+                            {--output= : Custom output directory path}
+                            {--zip : Also create a ready-to-send ZIP archive}';
+
+    protected $description = 'Export complete Travelopro/Trawex Flight (Non-LCC & LCC) and Hotel API request/response logs for certification.';
+
+    public function handle(): int
+    {
+        $timestamp = now()->format('Ymd_His');
+        $baseDir = $this->option('output')
+            ?: storage_path("app/certification_logs/flyvio_trawex_certification_{$timestamp}");
+
+        File::ensureDirectoryExists($baseDir . DIRECTORY_SEPARATOR . 'Flights');
+        File::ensureDirectoryExists($baseDir . DIRECTORY_SEPARATOR . 'Hotels');
+
+        $manifest = [
+            'platform'     => 'FlyVio (https://flyvio.net)',
+            'generated_at' => now()->toIso8601String(),
+            'notes'        => [
+                'Ticket Order API (ticket_order) is included ONLY for applicable Non-LCC flight bookings.',
+                'LCC / WebFare flight bookings are ticketed at booking creation and skip Ticket Order API.',
+                'Sensitive user_password fields are masked as ***.',
+            ],
+            'flights'      => [],
+            'hotels'       => [],
+        ];
+
+        $this->info('Exporting Flight API Certification Logs...');
+        $manifest['flights'] = $this->exportFlightLogs($baseDir . DIRECTORY_SEPARATOR . 'Flights');
+
+        $this->info('Exporting Hotel API Certification Logs...');
+        $manifest['hotels'] = $this->exportHotelLogs($baseDir . DIRECTORY_SEPARATOR . 'Hotels');
+
+        // Copy API Integration Flowchart HTML if present in docs/
+        $flowchartPath = base_path('docs/trawex_api_integration_flowchart.html');
+        if (File::exists($flowchartPath)) {
+            File::copy($flowchartPath, $baseDir . DIRECTORY_SEPARATOR . 'FlyVio_API_Integration_Flowchart.html');
+            $this->info('Included FlyVio_API_Integration_Flowchart.html in export package.');
+        }
+
+        File::put(
+            $baseDir . DIRECTORY_SEPARATOR . 'MANIFEST.json',
+            json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+        );
+
+        $this->newLine();
+        $this->info("Certification logs exported successfully to:");
+        $this->line("  {$baseDir}");
+
+        if ($this->option('zip')) {
+            $zipPath = $baseDir . '.zip';
+            if ($this->createZip($baseDir, $zipPath)) {
+                $this->info("ZIP archive created: {$zipPath}");
+            } else {
+                $this->warn('ZipArchive PHP extension not available; please zip the output folder manually.');
+            }
+        }
+
+        return self::SUCCESS;
+    }
+
+    protected function exportFlightLogs(string $flightsDir): array
+    {
+        $days = max(1, (int) $this->option('days'));
+        $refs = (array) $this->option('flight-ref');
+        $travelopro = app(TraveloproService::class);
+        $summary = [];
+
+        $bookings = collect();
+        if (!empty($refs)) {
+            foreach ($refs as $ref) {
+                $b = Booking::with('flightBooking')
+                    ->where('booking_reference', $ref)
+                    ->orWhere('id', is_numeric($ref) ? (int) $ref : -1)
+                    ->first();
+                if ($b) {
+                    $bookings->push($b);
+                } else {
+                    $this->warn("Flight booking not found for ref/id: {$ref}");
+                }
+            }
+        } else {
+            // Auto-select latest Non-LCC and latest LCC bookings from recent history
+            $recent = Booking::with('flightBooking')
+                ->whereHas('flightBooking')
+                ->where('created_at', '>=', now()->subDays($days))
+                ->latest('id')
+                ->limit(50)
+                ->get();
+
+            $nonLcc = $recent->first(fn ($b) => !$travelopro->isLccBooking($b));
+            $lcc    = $recent->first(fn ($b) => $travelopro->isLccBooking($b));
+
+            if ($nonLcc) {
+                $bookings->push($nonLcc);
+            }
+            if ($lcc && (!$nonLcc || $lcc->id !== $nonLcc->id)) {
+                $bookings->push($lcc);
+            }
+        }
+
+        if ($bookings->isEmpty()) {
+            $this->warn('No matching flight bookings found. Exporting latest raw FlightApiLog entries as fallback...');
+            $latestLogs = FlightApiLog::where('created_at', '>=', now()->subDays($days))
+                ->orderBy('id', 'asc')
+                ->limit(50)
+                ->get();
+
+            if ($latestLogs->isNotEmpty()) {
+                $fallbackDir = $flightsDir . DIRECTORY_SEPARATOR . 'Recent_Flight_Logs';
+                File::ensureDirectoryExists($fallbackDir);
+                $step = 1;
+                foreach ($latestLogs as $log) {
+                    $this->writeLogPair($fallbackDir, $step++, $log);
+                }
+                $summary[] = [
+                    'folder' => 'Recent_Flight_Logs',
+                    'count'  => $latestLogs->count(),
+                ];
+            }
+            return $summary;
+        }
+
+        foreach ($bookings as $booking) {
+            $isLcc = $travelopro->isLccBooking($booking);
+            $typeLabel = $isLcc ? 'LCC' : 'Non_LCC';
+            $safeRef = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) ($booking->booking_reference ?: "ID_{$booking->id}"));
+            $folderName = "{$typeLabel}_Booking_{$safeRef}";
+            $targetDir = $flightsDir . DIRECTORY_SEPARATOR . $folderName;
+            File::ensureDirectoryExists($targetDir);
+
+            // Gather session_id from booking or createBooking log
+            $sessionId = $booking->supplier_session_id;
+            $bookLog = FlightApiLog::where('action', 'createBooking')
+                ->where(function ($q) use ($booking) {
+                    $q->where('booking_id', $booking->id);
+                    if (!empty($booking->booking_reference)) {
+                        $q->orWhere('response_payload', 'like', '%' . $booking->booking_reference . '%');
+                    }
+                })
+                ->latest('id')
+                ->first();
+
+            if ($bookLog) {
+                $req = $this->decodePayload($bookLog->request_payload);
+                $sessionId = $req['flightBookingInfo']['flight_session_id'] ?? $sessionId;
+            }
+
+            // Collect all logs belonging to this session and/or booking
+            $logs = FlightApiLog::query()
+                ->where(function ($q) use ($booking, $sessionId) {
+                    $q->where('booking_id', $booking->id);
+                    if (!empty($booking->booking_reference)) {
+                        $q->orWhere('request_payload', 'like', '%' . $booking->booking_reference . '%')
+                          ->orWhere('response_payload', 'like', '%' . $booking->booking_reference . '%');
+                    }
+                    if (!empty($sessionId) && $sessionId !== 'N/A') {
+                        $q->orWhere('request_payload', 'like', '%' . $sessionId . '%')
+                          ->orWhere('response_payload', 'like', '%' . $sessionId . '%');
+                    }
+                })
+                ->orderBy('id', 'asc')
+                ->get();
+
+            $step = 1;
+            $exportedActions = [];
+            foreach ($logs as $log) {
+                // CRITICAL Trawex Certification Rule: NEVER include Ticket Order API logs for LCC bookings
+                if ($isLcc && in_array($log->action, ['orderTicket', 'ticket_order'], true)) {
+                    $this->warn("  [{$folderName}] Skipped legacy Ticket Order log #{$log->id} (LCC booking).");
+                    continue;
+                }
+
+                $this->writeLogPair($targetDir, $step++, $log);
+                $exportedActions[] = [
+                    'action'      => $log->action,
+                    'endpoint'    => $log->endpoint,
+                    'status_code' => $log->status_code,
+                    'timestamp'   => optional($log->created_at)->toIso8601String(),
+                ];
+            }
+
+            $this->line("  Exported {$folderName} ({$typeLabel}): " . count($exportedActions) . ' API step(s).');
+            $summary[] = [
+                'folder'            => $folderName,
+                'booking_id'        => $booking->id,
+                'booking_reference' => $booking->booking_reference,
+                'carrier_type'      => $typeLabel,
+                'session_id'        => $sessionId,
+                'steps'             => $exportedActions,
+            ];
+        }
+
+        return $summary;
+    }
+
+    protected function exportHotelLogs(string $hotelsDir): array
+    {
+        $days = max(1, (int) $this->option('days'));
+        $refs = (array) $this->option('hotel-ref');
+        $summary = [];
+
+        $hotelBookings = collect();
+        if (!empty($refs)) {
+            foreach ($refs as $ref) {
+                $hb = HotelBooking::where('reference_num', $ref)
+                    ->orWhere('supplier_confirmation_num', $ref)
+                    ->orWhere('id', is_numeric($ref) ? (int) $ref : -1)
+                    ->first();
+                if ($hb) {
+                    $hotelBookings->push($hb);
+                } else {
+                    $this->warn("Hotel booking not found for ref/id: {$ref}");
+                }
+            }
+        } else {
+            $latestHotel = HotelBooking::where('created_at', '>=', now()->subDays($days))
+                ->latest('id')
+                ->first();
+            if ($latestHotel) {
+                $hotelBookings->push($latestHotel);
+            }
+        }
+
+        // Also fallback to the latest Hotel Booking API log if no local HotelBooking record exists
+        if ($hotelBookings->isEmpty()) {
+            $latestBookLog = HotelApiLog::where('action', 'Hotel Booking')
+                ->where('created_at', '>=', now()->subDays($days))
+                ->latest('id')
+                ->first();
+
+            if ($latestBookLog) {
+                $req = $this->decodePayload($latestBookLog->request_payload);
+                $res = $this->decodePayload($latestBookLog->response_payload);
+                $sessionId = $req['sessionId'] ?? null;
+                $refNum = $res['referenceNum'] ?? ($res['supplierConfirmationNum'] ?? "Log_{$latestBookLog->id}");
+                $summary[] = $this->exportHotelSession($hotelsDir, (string) $refNum, $sessionId, null);
+                return $summary;
+            }
+
+            $this->warn('No recent Hotel bookings or Hotel Booking API logs found.');
+            return $summary;
+        }
+
+        foreach ($hotelBookings as $hb) {
+            $refNum = $hb->reference_num ?: ($hb->supplier_confirmation_num ?: "ID_{$hb->id}");
+            $sessionId = $hb->session_id ?? null;
+
+            if (empty($sessionId)) {
+                $bookLog = HotelApiLog::where('action', 'Hotel Booking')
+                    ->where(function ($q) use ($hb) {
+                        $q->where('booking_id', $hb->id);
+                        if (!empty($hb->reference_num)) {
+                            $q->orWhere('response_payload', 'like', '%' . $hb->reference_num . '%');
+                        }
+                        if (!empty($hb->supplier_confirmation_num)) {
+                            $q->orWhere('response_payload', 'like', '%' . $hb->supplier_confirmation_num . '%');
+                        }
+                    })
+                    ->latest('id')
+                    ->first();
+
+                if ($bookLog) {
+                    $req = $this->decodePayload($bookLog->request_payload);
+                    $sessionId = $req['sessionId'] ?? null;
+                }
+            }
+
+            $summary[] = $this->exportHotelSession($hotelsDir, (string) $refNum, $sessionId, $hb);
+        }
+
+        return $summary;
+    }
+
+    protected function exportHotelSession(string $hotelsDir, string $refNum, ?string $sessionId, ?HotelBooking $hb): array
+    {
+        $safeRef = preg_replace('/[^A-Za-z0-9_\-]/', '_', $refNum);
+        $folderName = "Hotel_Booking_{$safeRef}";
+        $targetDir = $hotelsDir . DIRECTORY_SEPARATOR . $folderName;
+        File::ensureDirectoryExists($targetDir);
+
+        $logs = HotelApiLog::query()
+            ->where(function ($q) use ($hb, $sessionId, $refNum) {
+                if ($hb) {
+                    $q->where('booking_id', $hb->id);
+                    if (!empty($hb->reference_num)) {
+                        $q->orWhere('request_payload', 'like', '%' . $hb->reference_num . '%')
+                          ->orWhere('response_payload', 'like', '%' . $hb->reference_num . '%');
+                    }
+                    if (!empty($hb->supplier_confirmation_num)) {
+                        $q->orWhere('request_payload', 'like', '%' . $hb->supplier_confirmation_num . '%')
+                          ->orWhere('response_payload', 'like', '%' . $hb->supplier_confirmation_num . '%');
+                    }
+                } elseif (!empty($refNum)) {
+                    $q->where('response_payload', 'like', '%' . $refNum . '%');
+                }
+                if (!empty($sessionId)) {
+                    $q->orWhere('request_payload', 'like', '%' . $sessionId . '%')
+                      ->orWhere('response_payload', 'like', '%' . $sessionId . '%');
+                }
+            })
+            ->orderBy('id', 'asc')
+            ->get();
+
+        $step = 1;
+        $exportedActions = [];
+        foreach ($logs as $log) {
+            $this->writeLogPair($targetDir, $step++, $log);
+            $exportedActions[] = [
+                'action'      => $log->action,
+                'endpoint'    => $log->endpoint,
+                'status_code' => $log->status_code,
+                'timestamp'   => optional($log->created_at)->toIso8601String(),
+            ];
+        }
+
+        $this->line("  Exported {$folderName}: " . count($exportedActions) . ' API step(s).');
+
+        return [
+            'folder'        => $folderName,
+            'reference_num' => $refNum,
+            'session_id'    => $sessionId,
+            'steps'         => $exportedActions,
+        ];
+    }
+
+    protected function writeLogPair(string $dir, int $step, $log): void
+    {
+        $prefix = str_pad((string) $step, 2, '0', STR_PAD_LEFT);
+        $slug = strtolower(preg_replace('/[^A-Za-z0-9]+/', '_', (string) $log->action));
+        $slug = trim($slug, '_');
+
+        $req = $this->maskSecrets($this->decodePayload($log->request_payload));
+        $res = $this->decodePayload($log->response_payload);
+
+        $meta = [
+            'step'           => $step,
+            'action'         => $log->action,
+            'method'         => $log->method,
+            'endpoint'       => $log->endpoint,
+            'http_status'    => $log->status_code,
+            'execution_time' => $log->execution_time,
+            'timestamp'      => optional($log->created_at)->toIso8601String(),
+        ];
+
+        $reqWrapper = [
+            '_meta'   => $meta,
+            'request' => $req,
+        ];
+
+        $resWrapper = [
+            '_meta'    => $meta,
+            'response' => $res,
+        ];
+
+        File::put(
+            $dir . DIRECTORY_SEPARATOR . "{$prefix}_{$slug}_request.json",
+            json_encode($reqWrapper, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+        );
+        File::put(
+            $dir . DIRECTORY_SEPARATOR . "{$prefix}_{$slug}_response.json",
+            json_encode($resWrapper, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+        );
+    }
+
+    protected function decodePayload($payload)
+    {
+        if (is_string($payload)) {
+            $decoded = json_decode($payload, true);
+            return json_last_error() === JSON_ERROR_NONE ? $decoded : $payload;
+        }
+        return $payload;
+    }
+
+    protected function maskSecrets($data)
+    {
+        if (!is_array($data)) {
+            return $data;
+        }
+        foreach ($data as $key => $value) {
+            if (is_string($key) && in_array(strtolower($key), ['user_password', 'password'], true)) {
+                $data[$key] = '***';
+            } elseif (is_array($value)) {
+                $data[$key] = $this->maskSecrets($value);
+            }
+        }
+        return $data;
+    }
+
+    protected function createZip(string $sourceDir, string $zipPath): bool
+    {
+        if (!class_exists(ZipArchive::class)) {
+            return false;
+        }
+        $zip = new ZipArchive();
+        if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            return false;
+        }
+
+        $files = File::allFiles($sourceDir);
+        foreach ($files as $file) {
+            $relativePath = str_replace($sourceDir . DIRECTORY_SEPARATOR, '', $file->getPathname());
+            $zip->addFile($file->getPathname(), str_replace('\\', '/', $relativePath));
+        }
+
+        $zip->close();
+        return true;
+    }
+}

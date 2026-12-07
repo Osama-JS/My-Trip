@@ -1686,6 +1686,19 @@ class FrontendController extends Controller
                 $itineraryPayload = $result['AirBookingResponse']['AirBookingResult'];
             }
 
+            // Persist fare_type and is_lcc flag so post-payment ticketing calls Ticket Order API ONLY for Non-LCC bookings
+            $bookedFareType = $request->get('fareType')
+                ?? ($bookingResult['FareType'] ?? ($bookingResult['AirItineraryFareInfo']['FareType'] ?? 'Private'));
+            $isLccBooked = \App\Services\TraveloproService::isLccFareType(is_string($bookedFareType) ? $bookedFareType : null)
+                || (isset($bookingResult['IsLCC']) && filter_var($bookingResult['IsLCC'], FILTER_VALIDATE_BOOLEAN))
+                || (strtoupper((string) ($bookingResult['TicketStatus'] ?? ($bookingResult['Status'] ?? ''))) === 'TICKETED');
+
+            if (!is_array($itineraryPayload)) {
+                $itineraryPayload = [];
+            }
+            $itineraryPayload['fare_type'] = $bookedFareType;
+            $itineraryPayload['is_lcc'] = $isLccBooked;
+
             \App\Models\FlightBooking::create([
                 'user_id' => auth()->id(),
                 'booking_id' => $booking->id,

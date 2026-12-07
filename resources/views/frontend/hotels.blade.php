@@ -4,18 +4,33 @@
 @section('meta_description', __('Search and book hotels at the best prices worldwide.'))
 
 @section('content')
-    {{-- Page Header --}}
-    <div class="fe-page-header fe-hotels-hero">
-        <div class="fe-container">
-            <div class="fe-breadcrumb">
-                <a href="{{ route('home') }}">{{ __('Home') }}</a>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
-                <span class="current">{{ __('Hotel Booking') }}</span>
+    {{-- Page Header (Matched to Flights Pro Hero) --}}
+    <section class="fe-page-header fe-hotels-hero fe-flights-hero-pro">
+        <div class="fe-hotels-hero-overlay"></div>
+        <div class="fe-hero-grid-pattern"></div>
+        <div class="fe-container" style="position:relative;z-index:2;">
+            <div class="fe-hero-content-v2">
+                <div class="fe-hero-breadcrumb" style="margin-bottom: var(--space-4);">
+                    <a href="{{ route('home') }}">{{ __('Home') }}</a>
+                    <i class="fas fa-chevron-right fe-rtl-flip"></i>
+                    <span>{{ __('Hotels') }}</span>
+                </div>
+
+                <div class="fe-badge">
+                    <span class="fe-badge-pulse"></span>
+                    <i class="fas fa-hotel"></i> {{ __('Premium Hotel Experience') }}
+                </div>
+                <h1 class="fe-hero-title-v2">{{ __('Explore Best') }} <span>{{ __('Hotels') }}</span></h1>
+                <p class="fe-hero-desc-v2">{{ __('Search and book over 1 million properties worldwide with real-time availability.') }}</p>
+
+                <div class="fe-hero-trust-row">
+                    <span><i class="fas fa-hotel"></i> +1M {{ __('Properties') }}</span>
+                    <span><i class="fas fa-bolt"></i> {{ __('Instant Confirmation') }}</span>
+                    <span><i class="fas fa-shield-alt"></i> {{ __('Best Price Guarantee') }}</span>
+                </div>
             </div>
-            <h1><i class="fas fa-hotel" style="margin-inline-end:12px"></i>{{ __('Explore Best Hotels') }}</h1>
-            <p>{{ __('Search and book over 1 million properties worldwide with real-time availability.') }}</p>
         </div>
-    </div>
+    </section>
 
     {{-- Search Card --}}
     <div class="fe-container" style="margin-top:-60px;position:relative;z-index:1001">
@@ -135,7 +150,7 @@
             </button>
         </div>
 
-        <div class="fe-hotels-layout" style="display: grid; grid-template-columns: 280px 1fr; gap: 30px; align-items: start;">
+        <div class="fe-hotels-layout" id="hotelsMainLayout">
             {{-- Sidebar Filter --}}
             <aside class="fe-sidebar" id="hotelFilterSidebar" style="display: none; position: sticky; top: 100px;">
                 {{-- Sidebar Close Button (mobile) --}}
@@ -185,10 +200,10 @@
             <div id="hotelFiltersOverlay" class="filters-overlay"></div>
 
             {{-- Main Results Area --}}
-            <div id="hotelResults" style="min-height:400px; width: 100%;">
-                <div class="fe-empty-state" style="padding:100px 0; text-align: center;">
-                    <div class="fe-empty-icon" style="background:var(--primary-50);color:var(--primary);width:100px;height:100px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto var(--space-6)">
-                        <i class="fas fa-hotel" style="font-size:3rem"></i>
+            <div id="hotelResults" style="width: 100%;">
+                <div class="fe-hotel-empty-card">
+                    <div class="fe-hotel-empty-icon">
+                        <i class="fas fa-hotel"></i>
                     </div>
                     <h3>{{ __('Ready to find your perfect stay?') }}</h3>
                     <p>{{ __('Enter your destination and dates above to explore thousands of hotels.') }}</p>
@@ -269,20 +284,72 @@
     .custom-autocomplete-dropdown::-webkit-scrollbar-track { background: transparent; }
     .custom-autocomplete-dropdown::-webkit-scrollbar-thumb { background: var(--gray-300); border-radius: 3px; }
 
-    /* ═══ HOTELS HERO ═══ */
-    .fe-hotels-hero {
-        background: linear-gradient(135deg, var(--primary) 0%, #2c3e50 100%);
-        padding: 100px 0 140px;
+    /* ═══ HOTELS HERO (Matched to Flights Hero Typography & Styling) ═══ */
+    .fe-hotels-hero,
+    .fe-hotels-hero.fe-flights-hero-pro {
+        background: linear-gradient(135deg, #071324 0%, #0d2744 55%, #0f4c81 100%);
+        padding: 110px 0 150px;
         color: white;
         text-align: center;
         position: relative;
-        overflow: visible;
+        overflow: hidden;
     }
-    .fe-hotels-hero h1 { color: white; font-size: 3rem; font-weight: 900; }
-    .fe-hotels-hero p { color: rgba(255,255,255,0.85); font-size: 1.1rem; }
+    .fe-hotels-hero-overlay {
+        position: absolute;
+        inset: 0;
+        background: url('https://images.unsplash.com/photo-1566073771259-6a8506099945?q=80&w=2070&auto=format&fit=crop') center/cover no-repeat;
+        opacity: 0.24;
+        mix-blend-mode: overlay;
+        pointer-events: none;
+    }
+    .fe-hotels-hero .fe-hero-content-v2 {
+        position: relative;
+        z-index: 2;
+        color: white;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        margin-bottom: 0;
+    }
+    .fe-hotels-hero .fe-hero-breadcrumb {
+        align-self: flex-start;
+    }
+    .fe-hotels-hero .fe-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 16px;
+        background: rgba(255,255,255,0.1);
+        backdrop-filter: blur(10px);
+        border-radius: var(--radius-full);
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: var(--accent);
+        margin-bottom: var(--space-4);
+    }
+    .fe-hotels-hero .fe-hero-title-v2 {
+        font-size: clamp(2.2rem, 4.5vw, 3.4rem);
+        font-weight: 900;
+        line-height: 1.15;
+        margin-bottom: var(--space-4);
+        color: #ffffff;
+    }
+    .fe-hotels-hero .fe-hero-title-v2 span { color: var(--accent); }
+    .fe-hotels-hero .fe-hero-desc-v2 {
+        font-size: 1.12rem;
+        color: rgba(255,255,255,0.88);
+        max-width: 660px;
+        margin: 0 auto;
+    }
+    .fe-hotels-hero .fe-hero-trust-row {
+        justify-content: center;
+    }
     @media (max-width: 768px) {
-        .fe-hotels-hero { padding: 80px 0 100px; }
-        .fe-hotels-hero h1 { font-size: 2rem; }
+        .fe-hotels-hero,
+        .fe-hotels-hero.fe-flights-hero-pro { padding: 90px 0 105px; }
+        .fe-hotels-hero .fe-hero-title-v2 { font-size: clamp(1.75rem, 7vw, 2.5rem); }
+        .fe-hotels-hero .fe-hero-desc-v2 { font-size: 0.98rem; }
     }
 
     /* ═══ PREMIUM SEARCH CARD ═══ */
@@ -507,11 +574,76 @@
     .fe-view-btn.active { background: var(--primary); color: white; box-shadow: 0 4px 10px rgba(15, 76, 129, 0.2); }
 
     /* ═══ HOTELS LAYOUT ═══ */
-    .fe-hotels-layout { margin-top: 40px; margin-bottom: 60px; }
+    .fe-hotels-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 30px;
+        align-items: start;
+        margin-top: 24px;
+        margin-bottom: 40px;
+    }
+    .fe-hotels-layout.has-sidebar {
+        grid-template-columns: 280px minmax(0, 1fr);
+    }
     #hotelResults, .fe-hotels-list, .fe-hotel-card, .fe-search-col { min-width: 0; max-width: 100%; }
     .fe-child-ages-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     @media (max-width: 1023px) {
-        .fe-hotels-layout { grid-template-columns: minmax(0, 1fr) !important; margin-top: 0; }
+        .fe-hotels-layout,
+        .fe-hotels-layout.has-sidebar { grid-template-columns: minmax(0, 1fr) !important; margin-top: 0; }
+    }
+
+    /* ═══ CENTERED EMPTY STATE CARD (Light & Dark Mode) ═══ */
+    .fe-hotel-empty-card {
+        text-align: center;
+        padding: var(--space-12) var(--space-6);
+        background: #ffffff;
+        border: 1px solid var(--gray-200);
+        border-radius: var(--radius-2xl);
+        box-shadow: var(--shadow-md);
+        max-width: 820px;
+        margin: var(--space-4) auto 0;
+    }
+    .fe-hotel-empty-icon {
+        width: 76px;
+        height: 76px;
+        margin: 0 auto var(--space-5);
+        border-radius: 50%;
+        background: var(--primary-50);
+        color: var(--primary);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.9rem;
+        box-shadow: 0 10px 24px rgba(15, 76, 129, 0.12);
+    }
+    .fe-hotel-empty-card h3 {
+        font-size: 1.4rem;
+        font-weight: 800;
+        color: var(--dark);
+        margin-bottom: var(--space-2);
+    }
+    .fe-hotel-empty-card p {
+        color: var(--gray-500);
+        font-size: 0.98rem;
+        max-width: 520px;
+        margin: 0 auto;
+    }
+
+    /* ═══ CENTERED 3-CARD FEATURES GRID ═══ */
+    #howItWorksSection .fe-features-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        max-width: 1080px;
+        margin: 0 auto;
+    }
+    @media (max-width: 900px) {
+        #howItWorksSection .fe-features-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+    @media (max-width: 600px) {
+        #howItWorksSection .fe-features-grid {
+            grid-template-columns: 1fr;
+        }
     }
     
     /* SIDEBAR */
@@ -649,16 +781,131 @@
     .fe-room-meta { margin-top: 4px; display: flex; gap: 15px; font-size: 0.8rem; color: var(--gray-500); }
     .fe-meta-item i { color: var(--primary); margin-inline-end: 4px; }
 
-    /* SKELETONS */
-    .fe-hotel-skeleton { background: white; border-radius: 20px; overflow: hidden; display: flex; margin-bottom: 24px; }
-    .fe-skel-img { width: 280px; height: 240px; background: var(--skeleton-bg); animation: pulse 1.5s infinite; }
-    @media (max-width: 768px) {
-        .fe-hotel-skeleton { flex-direction: column; }
-        .fe-skel-img { width: 100%; height: 180px; }
+    /* ═══ MODERN SHIMMER SKELETON PLACEHOLDERS (Light & Dark Mode) ═══ */
+    .fe-hotel-loading-wrap {
+        max-width: 980px;
+        margin: 0 auto;
     }
-    .fe-skel-body { flex: 1; padding: 24px; }
-    .fe-skel-line { height: 16px; background: var(--skeleton-bg); border-radius: 4px; margin-bottom: 12px; animation: pulse 1.5s infinite; }
-    @keyframes pulse { 0% { opacity: 0.6; } 50% { opacity: 1; } 100% { opacity: 0.6; } }
+    .fe-hotel-loading-bar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 16px 22px;
+        margin-bottom: 22px;
+        background: #ffffff;
+        border: 1px solid var(--gray-200);
+        border-radius: var(--radius-xl);
+        box-shadow: var(--shadow-sm);
+        color: var(--dark);
+        font-weight: 700;
+        font-size: 0.95rem;
+    }
+    .fe-hotel-loading-bar i {
+        color: var(--primary);
+        font-size: 1.15rem;
+    }
+    .fe-hotel-skeleton {
+        background: #ffffff;
+        border: 1px solid var(--gray-200);
+        border-radius: 20px;
+        overflow: hidden;
+        display: grid;
+        grid-template-columns: 270px 1fr 190px;
+        margin-bottom: 20px;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+    }
+    .fe-skel-shimmer {
+        background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+        background-size: 200% 100%;
+        animation: feHotelShimmer 1.4s ease-in-out infinite;
+    }
+    .fe-skel-img {
+        width: 100%;
+        min-height: 210px;
+    }
+    .fe-skel-body {
+        padding: 22px 24px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 12px;
+    }
+    .fe-skel-line {
+        height: 14px;
+        border-radius: 8px;
+    }
+    .fe-skel-pills {
+        display: flex;
+        gap: 8px;
+        margin-top: 4px;
+    }
+    .fe-skel-pill {
+        width: 72px;
+        height: 24px;
+        border-radius: 999px;
+    }
+    .fe-skel-price-col {
+        padding: 22px 20px;
+        border-inline-start: 1px dashed var(--gray-200);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 12px;
+    }
+    .fe-skel-btn {
+        width: 100%;
+        height: 42px;
+        border-radius: 12px;
+    }
+    @keyframes feHotelShimmer {
+        0% { background-position: 200% 0; }
+        100% { background-position: -200% 0; }
+    }
+    @media (max-width: 768px) {
+        .fe-hotel-skeleton {
+            grid-template-columns: 1fr;
+        }
+        .fe-skel-img { min-height: 170px; }
+        .fe-skel-price-col {
+            border-inline-start: none;
+            border-top: 1px dashed var(--gray-200);
+            flex-direction: row;
+            justify-content: space-between;
+        }
+        .fe-skel-btn { width: 130px; }
+    }
+
+    /* ═══ DARK MODE SUPPORT FOR EMPTY CARD & SKELETONS ═══ */
+    html[data-theme="dark"] .fe-hotel-empty-card,
+    html[data-theme="dark"] .fe-hotel-loading-bar,
+    html[data-theme="dark"] .fe-hotel-skeleton {
+        background: var(--dm-surface, #1e293b) !important;
+        border-color: var(--dm-border, #334155) !important;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+    html[data-theme="dark"] .fe-hotel-empty-icon {
+        background: rgba(56, 189, 248, 0.14);
+        color: var(--dm-primary, #38bdf8);
+    }
+    html[data-theme="dark"] .fe-hotel-empty-card h3,
+    html[data-theme="dark"] .fe-hotel-loading-bar {
+        color: var(--dm-text, #f8fafc) !important;
+    }
+    html[data-theme="dark"] .fe-hotel-empty-card p {
+        color: var(--dm-text-muted, #94a3b8) !important;
+    }
+    html[data-theme="dark"] .fe-hotel-loading-bar i {
+        color: var(--dm-primary, #38bdf8);
+    }
+    html[data-theme="dark"] .fe-skel-shimmer {
+        background: linear-gradient(90deg, #263449 25%, #334155 50%, #263449 75%);
+        background-size: 200% 100%;
+    }
+    html[data-theme="dark"] .fe-skel-price-col {
+        border-color: var(--dm-border, #334155);
+    }
 
     /* SELECT2 CUSTOM FOR HOTELS */
     .select2-container--default .select2-selection--single { height: 54px !important; background: var(--gray-50) !important; border: 2px solid var(--gray-100) !important; border-radius: var(--radius-lg) !important; }
@@ -749,7 +996,7 @@ $(document).ready(function() {
     setupCityAutocomplete();
 
     // 2. FLATPICKR DATES
-    flatpickr("#dateRange", {
+    const hotelDatePicker = flatpickr("#dateRange", {
         mode: "range",
         minDate: "today",
         dateFormat: "Y-m-d",
@@ -760,6 +1007,40 @@ $(document).ready(function() {
             }
         }
     });
+
+    // 2b. Prefill from Homepage Search Box URL query params
+    (function prefillHotelFromUrl() {
+        const qp = new URLSearchParams(window.location.search);
+        const cityVal = qp.get('cityName') || qp.get('city') || '';
+        const countryVal = qp.get('countryName') || '';
+        const cityLabel = qp.get('city_label') || (countryVal ? `${cityVal}, ${countryVal}` : cityVal);
+        const checkIn = qp.get('check_in') || qp.get('checkIn') || '';
+        const checkOut = qp.get('check_out') || qp.get('checkOut') || '';
+        const rooms = parseInt(qp.get('rooms') || '0', 10);
+        const adults = parseInt(qp.get('adults') || '0', 10);
+        const childs = parseInt(qp.get('childs') || '0', 10);
+
+        if (cityVal) {
+            $('#hotelCitySelect_text').val(cityLabel);
+            $('#hotelCitySelect').val(cityVal);
+            if (countryVal) $('#countryName').val(countryVal);
+        }
+        if (checkIn && checkOut) {
+            $('#checkInDate').val(checkIn);
+            $('#checkOutDate').val(checkOut);
+            if (hotelDatePicker) {
+                hotelDatePicker.setDate([checkIn, checkOut], false);
+            }
+        }
+        if (rooms >= 1 && rooms <= 5) $('#inputRooms').val(rooms);
+        if (adults >= 1 && adults <= 4) $('#inputAdults').val(adults);
+        if (childs >= 0 && childs <= 3) $('#inputChilds').val(childs);
+        if (rooms >= 1 || adults >= 1 || childs > 0) {
+            setTimeout(() => {
+                if (typeof updatePaxSummary === 'function') updatePaxSummary();
+            }, 0);
+        }
+    })();
 
     // 3. PAX POPOVER LOGIC
     $('#paxToggle').click(function(e) {
@@ -1037,14 +1318,42 @@ $(document).ready(function() {
         e.preventDefault();
         const resultsDiv = $('#hotelResults');
         const headerSection = $('#howItWorksSection');
-        
-        // Show Skeletons
-        resultsDiv.html(`
-            <div class="fe-container">
-                <div class="fe-results-header">
-                    <div class="fe-skel-line" style="width:200px"></div>
+        const layoutEl = $('#hotelsMainLayout');
+
+        // Hide sidebar during loading so centered skeleton spans full width cleanly
+        $('#hotelFilterSidebar').hide();
+        $('#hotelsMobileBar').hide();
+        layoutEl.removeClass('has-sidebar');
+
+        const skeletonCard = `
+            <div class="fe-hotel-skeleton">
+                <div class="fe-skel-img fe-skel-shimmer"></div>
+                <div class="fe-skel-body">
+                    <div class="fe-skel-line fe-skel-shimmer" style="width:68%;height:22px;"></div>
+                    <div class="fe-skel-line fe-skel-shimmer" style="width:36%;height:13px;"></div>
+                    <div class="fe-skel-line fe-skel-shimmer" style="width:88%;height:13px;"></div>
+                    <div class="fe-skel-pills">
+                        <div class="fe-skel-pill fe-skel-shimmer"></div>
+                        <div class="fe-skel-pill fe-skel-shimmer"></div>
+                        <div class="fe-skel-pill fe-skel-shimmer"></div>
+                    </div>
                 </div>
-                ${Array(3).fill('<div class="fe-hotel-skeleton"><div class="fe-skel-img"></div><div class="fe-skel-body"><div class="fe-skel-line" style="width:70%;height:24px"></div><div class="fe-skel-line" style="width:40%"></div><div class="fe-skel-line" style="width:90%"></div><div class="fe-skel-line" style="width:30%"></div></div></div>').join('')}
+                <div class="fe-skel-price-col">
+                    <div class="fe-skel-line fe-skel-shimmer" style="width:75%;height:26px;"></div>
+                    <div class="fe-skel-line fe-skel-shimmer" style="width:55%;height:12px;"></div>
+                    <div class="fe-skel-btn fe-skel-shimmer"></div>
+                </div>
+            </div>
+        `;
+
+        // Show Modern Shimmer Skeletons (Light & Dark Mode compatible)
+        resultsDiv.html(`
+            <div class="fe-hotel-loading-wrap">
+                <div class="fe-hotel-loading-bar">
+                    <i class="fas fa-circle-notch fa-spin"></i>
+                    <span>{{ __('Searching for available hotels...') }}</span>
+                </div>
+                ${Array(3).fill(skeletonCard).join('')}
             </div>
         `);
 
@@ -1058,25 +1367,31 @@ $(document).ready(function() {
             data: formData,
             success: function(html) {
                 $('#hotelResults').html(html);
-                // Show sidebar on desktop only (drawer on mobile)
-                if (window.innerWidth >= 1024) {
+                const hotelCount = $(html).find('.fe-hotel-card').length || $('.fe-hotel-card').length;
+                // Show sidebar on desktop only when hotels exist
+                if (hotelCount > 0 && window.innerWidth >= 1024) {
+                    layoutEl.addClass('has-sidebar');
                     $('#hotelFilterSidebar').show();
-                } else {
-                    // Show the mobile filter bar
+                } else if (hotelCount > 0) {
+                    layoutEl.removeClass('has-sidebar');
                     $('#hotelsMobileBar').show();
-                    // Update count
-                    const hotelCount = $(html).find('.fe-hotel-card').length;
-                    $('#mobileHotelCount').text(hotelCount || $('.fe-hotel-card').length);
+                    $('#mobileHotelCount').text(hotelCount);
+                } else {
+                    layoutEl.removeClass('has-sidebar');
+                    $('#hotelFilterSidebar').hide();
                 }
                 // Initialize Filtering System
                 initHotelFilters();
             },
             error: function() {
+                layoutEl.removeClass('has-sidebar');
                 $('#hotelFilterSidebar').hide();
                 $('#hotelsMobileBar').hide();
                 $('#hotelResults').html(`
-                    <div class="fe-no-results">
-                        <i class="fas fa-exclamation-circle fa-3x" style="color:var(--danger)"></i>
+                    <div class="fe-hotel-empty-card">
+                        <div class="fe-hotel-empty-icon" style="color:var(--danger);background:rgba(239,68,68,0.12);">
+                            <i class="fas fa-exclamation-circle"></i>
+                        </div>
                         <h3>{{ __('Search failed') }}</h3>
                         <p>{{ __('There was an error connecting to the hotel network. Please try again.') }}</p>
                     </div>

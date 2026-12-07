@@ -99,7 +99,7 @@ class User extends Authenticatable
     public function getProfilePhotoUrlAttribute()
     {
         if (!$this->profile_photo) {
-            return asset('images/profile/pic1.jpg');
+            return asset('images/default-avatar.png');
         }
 
         // Check if it's already a full URL (e.g. from social login or external storage)

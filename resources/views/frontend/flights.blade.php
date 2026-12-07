@@ -25,13 +25,16 @@
 
                 <div class="fe-hero-trust-row">
                     <span><i class="fas fa-globe"></i> +500 {{ __('Airlines') }}</span>
-                    <span><i class="fas fa-passport"></i> {{ __('Smart AI Passport Scan') }}</span>
+                    <span><i class="fas fa-shield-alt"></i> {{ __('Best Price Guarantee') }}</span>
                     <span><i class="fas fa-bolt"></i> {{ __('Instant Ticket Issuance') }}</span>
                 </div>
             </div>
+        </div>
+    </section>
 
-            {{-- New Search Card --}}
-            <div class="fe-search-card-premium scroll-animate">
+    {{-- Floating Search Card (Half inside hero, half outside — matching Hotels layout) --}}
+    <div class="fe-container fe-flights-search-overlap">
+        <div class="fe-search-card-premium scroll-animate">
                 <div class="fe-search-tabs">
                     <label class="fe-search-tab-item">
                         <input type="radio" name="journeyType" value="OneWay" checked>
@@ -187,9 +190,8 @@
                         </button>
                     @endforeach
                 </div>
-            </div>
         </div>
-    </section>
+    </div>
 
     <div class="fe-container">
         {{-- Results Area --}}
@@ -300,9 +302,9 @@
                 </div>
                 <div class="fe-step-card">
                     <div class="fe-step-num">03</div>
-                    <div class="fe-step-icon"><i class="fas fa-passport"></i></div>
-                    <h4 class="fe-feature-title">{{ __('Scan & Book') }}</h4>
-                    <p class="fe-feature-desc">{{ __('Auto-fill traveler details with AI passport scan and pay securely.') }}</p>
+                    <div class="fe-step-icon"><i class="fas fa-shield-alt"></i></div>
+                    <h4 class="fe-feature-title">{{ __('Book & Pay Securely') }}</h4>
+                    <p class="fe-feature-desc">{{ __('Enter traveler details easily and complete checkout using trusted payment gateways.') }}</p>
                 </div>
                 <div class="fe-step-card">
                     <div class="fe-step-num">04</div>
@@ -653,9 +655,12 @@
             const orig = qp.get('origin') || qp.get('from');
             const dest = qp.get('destination') || qp.get('to');
             const depDate = qp.get('departure_date') || qp.get('departDate');
+            const retDate = qp.get('return_date') || qp.get('returnDate');
             const jType = qp.get('journeyType');
             const cabin = qp.get('class');
             const adults = parseInt(qp.get('adults') || '0', 10);
+            const childs = parseInt(qp.get('childs') || '0', 10);
+            const infants = parseInt(qp.get('infants') || '0', 10);
 
             if (orig) {
                 const code = extractCode(orig);
@@ -677,6 +682,10 @@
                     rtRadio.checked = true;
                     rtRadio.dispatchEvent(new Event('change'));
                 }
+                if (retDate) {
+                    if (returnPicker) returnPicker.setDate(retDate, true);
+                    else document.getElementById('returnDate').value = retDate;
+                }
             }
             if (cabin) {
                 const cabinBtn = document.querySelector(`.class-opt[data-class="${cabin}"]`);
@@ -689,7 +698,13 @@
             if (adults >= 1 && adults <= 9) {
                 paxCounts.adult = adults;
             }
-            if (cabin || adults >= 1) {
+            if (childs >= 0 && childs <= 8) {
+                paxCounts.child = childs;
+            }
+            if (infants >= 0 && infants <= paxCounts.adult) {
+                paxCounts.infant = infants;
+            }
+            if (cabin || adults >= 1 || childs > 0 || infants > 0) {
                 updatePaxUI();
             }
         })();
@@ -855,13 +870,43 @@
         }
 
         function getResultsLayout(partialHtml) {
-            return `<div class="fr-layout">
-                <aside class="fr-sidebar">
+            return `<div class="fr-mobile-filter-bar">
+                <button type="button" class="fe-btn fe-btn-primary fe-btn-sm fr-mobile-open-btn" onclick="openFrFilterDrawer()">
+                    <i class="fas fa-sliders-h"></i>
+                    <span>{{ __('Filters') }}</span>
+                </button>
+            </div>
+            <div class="fr-drawer-overlay" id="frDrawerOverlay" onclick="closeFrFilterDrawer()"></div>
+            <div class="fr-layout">
+                <aside class="fr-sidebar" id="frSidebarDrawer">
                     ${getSidebarHTML()}
                 </aside>
                 <div class="fr-main">${partialHtml}</div>
             </div>`;
         }
+
+        window.openFrFilterDrawer = function() {
+            const drawer = document.getElementById('frSidebarDrawer');
+            const overlay = document.getElementById('frDrawerOverlay');
+            if (drawer) drawer.classList.add('is-drawer-open');
+            if (overlay) overlay.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        };
+
+        window.closeFrFilterDrawer = function() {
+            const drawer = document.getElementById('frSidebarDrawer');
+            const overlay = document.getElementById('frDrawerOverlay');
+            if (drawer) drawer.classList.remove('is-drawer-open');
+            if (overlay) overlay.classList.remove('active');
+            document.body.style.overflow = '';
+        };
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') window.closeFrFilterDrawer();
+        });
+        window.addEventListener('resize', function() {
+            if (window.innerWidth > 1024) window.closeFrFilterDrawer();
+        });
 
         function getSidebarHTML() {
             return `
@@ -869,9 +914,9 @@
                 <div class="fr-sidebar-head">
                     <h3><i class="fas fa-sliders-h"></i> {{ __('Filters') }}</h3>
                     <div class="fr-sidebar-head-actions">
-                        <button onclick="resetFrFilters()" class="fr-reset-btn">{{ __('Reset') }}</button>
-                        <button type="button" class="fr-filter-toggle-btn" onclick="const card = this.closest('.fr-sidebar-card'); const isOpen = card.classList.toggle('is-open'); this.setAttribute('aria-expanded', isOpen ? 'true' : 'false');" aria-expanded="false" aria-label="{{ __('Filters') }}">
-                            <i class="fas fa-chevron-down"></i>
+                        <button type="button" onclick="resetFrFilters()" class="fr-reset-btn">{{ __('Reset') }}</button>
+                        <button type="button" class="fr-drawer-close-btn" onclick="closeFrFilterDrawer()" aria-label="{{ __('Close') }}">
+                            <i class="fas fa-times"></i>
                         </button>
                     </div>
                 </div>
@@ -907,6 +952,9 @@
                         <label class="fr-filter-label-row"><span><i class="fas fa-building"></i> {{ __('Airlines') }}</span></label>
                         <div class="fr-check-list" id="frAirlinesContainer"></div>
                     </div>
+                    <button type="button" class="fe-btn fe-btn-primary fr-drawer-apply-btn" onclick="closeFrFilterDrawer()">
+                        <i class="fas fa-check"></i> {{ __('Apply Filters') }}
+                    </button>
                 </div>
             </div>`;
         }
@@ -1469,29 +1517,42 @@
     .custom-autocomplete-dropdown::-webkit-scrollbar-track { background: transparent; }
     .custom-autocomplete-dropdown::-webkit-scrollbar-thumb { background: var(--gray-300); border-radius: 3px; }
 
-    .fe-flights-hero {
+    .fe-flights-hero,
+    .fe-flights-hero.fe-flights-hero-pro {
         position: relative;
-        padding: 140px 0 100px;
-        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-        /* Required to keep dropdowns above subsequent sections */
-        z-index: 100; 
-        min-height: 500px;
+        padding: 110px 0 150px;
+        background: linear-gradient(135deg, #071324 0%, #0d2744 55%, #0f4c81 100%);
+        z-index: 10;
+        min-height: auto;
         display: flex;
         flex-direction: column;
         justify-content: center;
+        text-align: center;
+        overflow: hidden;
     }
     .fe-hero-overlay {
         position: absolute;
         inset: 0;
-        background: url('https://images.unsplash.com/photo-1436491865332-7a61a109cc05?q=80&w=2070&auto=format&fit=crop') center/cover;
-        opacity: 0.22;
+        background: url('https://images.unsplash.com/photo-1436491865332-7a61a109cc05?q=80&w=2070&auto=format&fit=crop') center/cover no-repeat;
+        opacity: 0.24;
         mix-blend-mode: overlay;
+        pointer-events: none;
     }
     .fe-hero-content-v2 {
         position: relative;
         z-index: 2;
         color: white;
-        margin-bottom: var(--space-12);
+        margin-bottom: 0;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+    .fe-flights-hero-pro .fe-hero-breadcrumb {
+        align-self: flex-start;
+    }
+    .fe-flights-hero-pro .fe-hero-trust-row {
+        justify-content: center;
     }
     .fe-badge {
         display: inline-flex;
@@ -1507,28 +1568,37 @@
         margin-bottom: var(--space-4);
     }
     .fe-hero-title-v2 {
-        font-size: clamp(2.5rem, 5vw, 4rem);
+        font-size: clamp(2.2rem, 4.5vw, 3.4rem);
         font-weight: 900;
-        line-height: 1.1;
+        line-height: 1.15;
         margin-bottom: var(--space-4);
+        color: #ffffff;
     }
     .fe-hero-title-v2 span { color: var(--accent); }
     .fe-hero-desc-v2 {
-        font-size: 1.2rem;
-        opacity: 0.8;
-        max-width: 600px;
+        font-size: 1.12rem;
+        opacity: 0.88;
+        max-width: 660px;
+        margin: 0 auto;
+    }
+
+    /* FLOATING SEARCH CARD WRAPPER (Half inside hero, half outside — matching Hotels) */
+    .fe-flights-search-overlap {
+        margin-top: -85px;
+        position: relative;
+        z-index: 1001;
     }
 
     /* PREMIUM SEARCH CARD */
     .fe-search-card-premium {
         position: relative;
         z-index: 1100;
-        background: rgba(255, 255, 255, 0.95);
-        backdrop-filter: blur(20px);
+        background: #ffffff;
         border-radius: var(--radius-2xl);
         padding: var(--space-8);
-        box-shadow: 0 30px 60px rgba(0,0,0,0.25);
-        margin-top: -60px;
+        box-shadow: 0 20px 45px rgba(15, 23, 42, 0.14);
+        border: 1px solid var(--gray-100);
+        margin-top: 0;
     }
     
     .fe-search-tabs {
@@ -2047,40 +2117,125 @@
         align-items: center;
         gap: 8px;
     }
-    .fr-filter-toggle-btn {
+    .fr-mobile-filter-bar,
+    .fr-drawer-close-btn,
+    .fr-drawer-apply-btn,
+    .fr-drawer-overlay {
         display: none;
-        background: var(--gray-100);
-        border: 1px solid var(--gray-200);
-        color: var(--dark);
-        width: 32px;
-        height: 32px;
-        border-radius: 8px;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        transition: transform 0.2s ease;
-    }
-    .fr-filter-toggle-btn i {
-        transition: transform 0.2s ease;
-    }
-    .fr-sidebar-card.is-open .fr-filter-toggle-btn i {
-        transform: rotate(180deg);
     }
 
+    /* Floating Side Filter Drawer on Tablet & Mobile (<= 1024px) — Never pushes results down */
     @media (max-width: 1024px) {
+        .fr-mobile-filter-bar {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            margin-bottom: 14px;
+        }
+        .fr-mobile-open-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 18px;
+            border-radius: 12px;
+            font-weight: 700;
+            box-shadow: 0 6px 16px rgba(15, 76, 129, 0.22);
+        }
+        .fr-drawer-overlay {
+            display: block;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(3px);
+            z-index: 4990;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.28s ease, visibility 0.28s ease;
+        }
+        .fr-drawer-overlay.active {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+        .fr-sidebar {
+            position: fixed !important;
+            top: 0;
+            bottom: 0;
+            inset-inline-start: 0;
+            width: min(340px, 88vw);
+            height: 100vh;
+            height: 100dvh;
+            z-index: 5000;
+            overflow-y: auto;
+            background: #ffffff;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+            transform: translateX(-110%);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            padding: 0;
+        }
+        [dir="rtl"] .fr-sidebar,
+        html[lang="ar"] .fr-sidebar {
+            transform: translateX(110%);
+        }
+        .fr-sidebar.is-drawer-open {
+            transform: translateX(0) !important;
+        }
         .fr-sidebar-card {
             position: static;
-            padding: 18px;
+            border-radius: 0;
+            box-shadow: none;
+            border: none;
+            min-height: 100%;
+            padding: 20px;
+        }
+        .fr-drawer-close-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            border: 1px solid var(--gray-200);
+            background: var(--gray-100);
+            color: var(--dark);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .fr-drawer-close-btn:hover {
+            background: var(--danger);
+            border-color: var(--danger);
+            color: #ffffff;
+        }
+        .fr-drawer-apply-btn {
+            display: flex;
+            width: 100%;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            margin-top: 18px;
+            padding: 12px;
+            border-radius: 12px;
+            font-weight: 800;
+        }
+        html[data-theme="dark"] .fr-sidebar {
+            background: var(--dm-surface, #1e293b);
+        }
+        html[data-theme="dark"] .fr-drawer-close-btn {
+            background: var(--dm-surface-2, #0f172a);
+            border-color: var(--dm-border, #334155);
+            color: var(--dm-text, #f8fafc);
         }
     }
 
     @media (max-width: 768px) {
-        .fe-flights-hero {
-            padding: 104px 0 56px;
+        .fe-flights-hero,
+        .fe-flights-hero.fe-flights-hero-pro {
+            padding: 90px 0 105px;
             min-height: auto;
         }
         .fe-hero-content-v2 {
-            margin-bottom: var(--space-6);
+            margin-bottom: 0;
         }
         .fe-hero-title-v2 {
             font-size: clamp(1.75rem, 7vw, 2.5rem);
@@ -2088,9 +2243,12 @@
         .fe-hero-desc-v2 {
             font-size: 0.98rem;
         }
+        .fe-flights-search-overlap {
+            margin-top: -56px;
+        }
         .fe-search-card-premium {
             padding: 18px 16px;
-            margin-top: -32px;
+            margin-top: 0;
             border-radius: var(--radius-xl);
         }
         .fe-search-tabs {
@@ -2110,19 +2268,6 @@
             width: 100%;
             max-width: 100%;
             padding: 16px;
-        }
-
-        /* Collapsible Sidebar Filters */
-        .fr-filter-toggle-btn {
-            display: inline-flex;
-        }
-        .fr-sidebar-card:not(.is-open) .fr-sidebar-head {
-            margin-bottom: 0;
-            padding-bottom: 0;
-            border-bottom: none;
-        }
-        .fr-sidebar-card:not(.is-open) .fr-sidebar-body {
-            display: none;
         }
 
         /* Results Header & Sort Bar */

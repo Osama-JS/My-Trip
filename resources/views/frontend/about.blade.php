@@ -26,8 +26,8 @@
         $mission_desc = $resolveSetting(
             'mission_desc_' . $locale,
             $locale == 'ar'
-                ? "في {$siteName} نؤمن أن كل رحلة هي ذكرى تُروى. نوفر لك منظومة متكاملة لحجز تذاكر الطيران العالمية وأفخم الفنادق والباقات السياحية المصممة بعناية، مدعومة بتقنيات ذكاء اصطناعي حديثة وفريق خدمة عملاء يعمل على مدار الساعة لراحتك."
-                : "At {$siteName}, we believe every journey is a story worth remembering. We deliver an all-in-one booking ecosystem for global flights, luxury hotels, and handcrafted tour packages — powered by smart AI technology and 24/7 traveler care."
+                ? "في {$siteName} نؤمن أن كل رحلة هي ذكرى تُروى. نوفر لك منظومة متكاملة لحجز تذاكر الطيران العالمية وأفخم الفنادق والباقات السياحية المصممة بعناية، مدعومة بتقنيات حجز حديثة وسريعة وفريق خدمة عملاء يعمل على مدار الساعة لراحتك."
+                : "At {$siteName}, we believe every journey is a story worth remembering. We deliver an all-in-one booking ecosystem for global flights, luxury hotels, and handcrafted tour packages — powered by modern booking technology and 24/7 traveler care."
         );
 
         $values = [
@@ -156,7 +156,7 @@
                         </div>
                         <div class="fe-about-check-item">
                             <i class="fas fa-check-circle"></i>
-                            <span>{{ __('Smart AI Passport Scan') }}</span>
+                            <span>{{ __('Best Price Guarantee') }}</span>
                         </div>
                         <div class="fe-about-check-item">
                             <i class="fas fa-check-circle"></i>
@@ -321,8 +321,8 @@
                             [
                                 'q' => $locale == 'ar' ? "ما الذي يميز منصة {$siteName} عن غيرها؟" : "What makes {$siteName} stand out from other travel platforms?",
                                 'a' => $locale == 'ar'
-                                    ? 'نجمع بين حجز الطيران العالمي والفنادق والباقات السياحية في منصة واحدة بتقنية مسح الجواز بالذكاء الاصطناعي وأسعار شفافة ودعم فني متواصل.'
-                                    : 'We unify global flights, hotels, and curated tour packages in one platform featuring AI passport scanning, transparent pricing, and 24/7 customer support.',
+                                    ? 'نجمع بين حجز الطيران العالمي والفنادق والباقات السياحية في منصة واحدة بحجز فوري وأسعار شفافة ودعم فني متواصل.'
+                                    : 'We unify global flights, hotels, and curated tour packages in one platform with instant booking, transparent pricing, and 24/7 customer support.',
                             ],
                             [
                                 'q' => $locale == 'ar' ? 'هل الأسعار المعروضة نهائية وتشمل الضرائب؟' : 'Are the displayed prices final and inclusive of taxes?',

@@ -872,7 +872,7 @@
             <div style="max-height: 50vh; display:flex; justify-content:center; background: #000; border-radius: 10px; overflow: hidden;">
                 <img id="modalImageToCrop" src="" alt="Picture" style="max-width: 100%;">
             </div>
-            <p class="text-muted text-center mt-3 mb-0" style="font-size: 0.85rem;"><i class="fas fa-crop-alt"></i> {{ __('Adjust the frame to focus tightly on the passport data page for optimal AI scanning.') }}</p>
+            <p class="text-muted text-center mt-3 mb-0" style="font-size: 0.85rem;"><i class="fas fa-crop-alt"></i> {{ __('Adjust the frame to focus clearly on the passport data page.') }}</p>
         </div>
 
       </div>
@@ -1749,10 +1749,10 @@ $(document).ready(function() {
                     </span>
                 </div>
                 
-                <div class="fe-es-tabs" style="border-bottom: 1px solid #e2e8f0; display: flex;">
-                    <button type="button" class="fe-es-tab active" onclick="window.switchPaxTab(${paxIdx}, 'baggage')"><i class="fas fa-suitcase-rolling"></i> {{ __("Baggage") }}</button>
-                    <button type="button" class="fe-es-tab" onclick="window.switchPaxTab(${paxIdx}, 'meal')"><i class="fas fa-utensils"></i> {{ __("Meals") }}</button>
-                    <button type="button" class="fe-es-tab" onclick="window.switchPaxTab(${paxIdx}, 'seat')"><i class="fas fa-chair"></i> {{ __("Seats") }} ${isInfant ? '<span class="badge bg-light text-muted ms-1" style="font-size:0.65rem;">{{ __("Lap") }}</span>' : ''}</button>
+                <div class="fe-es-tabs">
+                    <button type="button" class="fe-es-tab active" onclick="window.switchPaxTab(${paxIdx}, 'baggage')"><i class="fas fa-suitcase-rolling"></i> <span>{{ __("Baggage") }}</span></button>
+                    <button type="button" class="fe-es-tab" onclick="window.switchPaxTab(${paxIdx}, 'meal')"><i class="fas fa-utensils"></i> <span>{{ __("Meals") }}</span></button>
+                    <button type="button" class="fe-es-tab" onclick="window.switchPaxTab(${paxIdx}, 'seat')"><i class="fas fa-chair"></i> <span>{{ __("Seats") }}</span> ${isInfant ? '<span class="badge bg-light text-muted ms-1" style="font-size:0.65rem;">{{ __("Lap") }}</span>' : ''}</button>
                 </div>
                 
                 <div class="fe-es-tab-content-container" style="padding: 20px; background: #f8fafc;">
@@ -2041,8 +2041,11 @@ $(document).ready(function() {
                 container.find('.fe-es-tab').removeClass('active');
                 container.find('.fe-es-tab-content').removeClass('active');
                 
-                container.find('.fe-es-tab').eq(tabIndex).addClass('active');
+                const activeBtn = container.find('.fe-es-tab').eq(tabIndex).addClass('active');
                 container.find('#pax-' + paxIdx + '-' + tabName).addClass('active');
+                if (activeBtn.length && activeBtn[0].scrollIntoView) {
+                    activeBtn[0].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                }
             };
         }
 
@@ -2926,7 +2929,7 @@ $(document).ready(function() {
         $('#btnChangeImage').show();
         $('#btnConfirmUpload').prop('disabled', false);
 
-        $('#modalCropperArea').removeClass('d-none').html('<div style="max-height: 50vh; display:flex; justify-content:center; background: #000; border-radius: 10px; overflow: hidden;"><img id="modalImageToCrop" src="" style="max-width: 100%;"></div><p class="text-muted text-center mt-3 mb-0" style="font-size: 0.85rem;"><i class="fas fa-crop-alt"></i> {{ __("Adjust the frame to focus tightly on the passport data page for optimal AI scanning.") }}</p>');
+        $('#modalCropperArea').removeClass('d-none').html('<div style="max-height: 50vh; display:flex; justify-content:center; background: #000; border-radius: 10px; overflow: hidden;"><img id="modalImageToCrop" src="" style="max-width: 100%;"></div><p class="text-muted text-center mt-3 mb-0" style="font-size: 0.85rem;"><i class="fas fa-crop-alt"></i> {{ __("Adjust the frame to focus clearly on the passport data page.") }}</p>');
         
         const reader = new FileReader();
         reader.onload = function(event) {
@@ -3989,15 +3992,34 @@ $(document).ready(function() {
   animation: shake 0.4s;
 }
 
-/* Tabs CSS */
+/* Tabs CSS — Horizontally Scrollable so Seats tab is never clipped on small screens */
 .fe-es-tabs {
     display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: var(--gray-300) transparent;
+    max-width: 100%;
     border-bottom: 2px solid var(--gray-200);
     background: var(--gray-50);
 }
+.fe-es-tabs::-webkit-scrollbar {
+    height: 4px;
+}
+.fe-es-tabs::-webkit-scrollbar-track {
+    background: transparent;
+}
+.fe-es-tabs::-webkit-scrollbar-thumb {
+    background: var(--gray-300);
+    border-radius: 999px;
+}
 .fe-es-tab {
-    flex: 1;
-    padding: 15px 20px;
+    flex: 1 0 auto;
+    min-width: max-content;
+    white-space: nowrap;
+    padding: 14px 18px;
     background: transparent;
     border: none;
     border-bottom: 3px solid transparent;
@@ -4005,11 +4027,18 @@ $(document).ready(function() {
     color: var(--gray-500);
     cursor: pointer;
     transition: all 0.2s ease;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    font-size: 1rem;
+    font-size: 0.95rem;
+}
+@media (max-width: 640px) {
+    .fe-es-tab {
+        padding: 12px 14px;
+        font-size: 0.86rem;
+        gap: 6px;
+    }
 }
 .fe-es-tab:hover {
     color: var(--primary);

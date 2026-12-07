@@ -681,30 +681,45 @@ class PaymentWebController extends Controller
 
     /**
      * Automatically issue a flight ticket via Travelopro after payment.
+     * Calls Ticket Order API ONLY for applicable Non-LCC bookings (LCC/WebFare bookings
+     * are ticketed directly during booking creation and skip ticket_order per Travelopro spec).
      * Saves eTicket numbers and updates the booking + passenger records.
      */
     protected function autoIssueFlightTicket($booking): void
     {
-        Log::info("Auto-issuing ticket for Flight Booking #{$booking->id}, UniqueID: {$booking->booking_reference}");
-
+        $booking->loadMissing('flightBooking');
         $traveloproService = app(\App\Services\TraveloproService::class);
-        $result = $traveloproService->orderTicket($booking->booking_reference, $booking->id);
+        $isLccBooking = $traveloproService->isLccBooking($booking);
 
-        $ticketResult = $result['OrderTicketResponse']['OrderTicketResult']
-                     ?? $result['TicketOrderResponse']['TicketOrderResult']
-                     ?? $result['AirOrderTicketRS']['TicketOrderResult']
-                     ?? null;
+        $result = [];
+        $ticketResult = null;
+        $isAlreadyTicketedOrLcc = false;
+        $hasError = false;
 
-        // Check for specific error code EROTK007 which means already ordered/ticketed/confirmed (especially for LCCs)
-        $errorCode = $ticketResult['Errors']['Error']['ErrorCode'] 
-                  ?? ($result['Errors']['Error']['ErrorCode'] 
-                  ?? ($result['Errors']['ErrorCode'] ?? null));
+        if ($isLccBooking) {
+            Log::info("Skipping Ticket Order API for LCC/WebFare Flight Booking #{$booking->id}, UniqueID: {$booking->booking_reference}");
+            $isAlreadyTicketedOrLcc = true;
+        } else {
+            Log::info("Auto-issuing Non-LCC ticket via Ticket Order API for Flight Booking #{$booking->id}, UniqueID: {$booking->booking_reference}");
 
-        $isAlreadyTicketedOrLcc = ($errorCode === 'EROTK007');
+            $result = $traveloproService->orderTicket($booking->booking_reference, $booking->id);
 
-        $hasError = (isset($result['status']) && $result['status'] === 'error' && !$isAlreadyTicketedOrLcc)
-                 || (isset($result['Errors']) && !empty($result['Errors']) && !$isAlreadyTicketedOrLcc)
-                 || (isset($result['BookFlightResponse']['BookFlightResult']['Success']) && $result['BookFlightResponse']['BookFlightResult']['Success'] === 'false');
+            $ticketResult = $result['OrderTicketResponse']['OrderTicketResult']
+                         ?? $result['TicketOrderResponse']['TicketOrderResult']
+                         ?? $result['AirOrderTicketRS']['TicketOrderResult']
+                         ?? null;
+
+            // Check for specific error code EROTK007 which means already ordered/ticketed/confirmed
+            $errorCode = $ticketResult['Errors']['Error']['ErrorCode'] 
+                      ?? ($result['Errors']['Error']['ErrorCode'] 
+                      ?? ($result['Errors']['ErrorCode'] ?? null));
+
+            $isAlreadyTicketedOrLcc = ($errorCode === 'EROTK007');
+
+            $hasError = (isset($result['status']) && $result['status'] === 'error' && !$isAlreadyTicketedOrLcc)
+                     || (isset($result['Errors']) && !empty($result['Errors']) && !$isAlreadyTicketedOrLcc)
+                     || (isset($result['BookFlightResponse']['BookFlightResult']['Success']) && $result['BookFlightResponse']['BookFlightResult']['Success'] === 'false');
+        }
 
         // Check if TripDetails shows it's already ticketed or has active PNR
         $tripDetails = null;
