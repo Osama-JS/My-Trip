@@ -359,14 +359,106 @@
     </footer>
 
     @if(\App\Models\Setting::get('dev_mode_banner_status') == '1')
-        <div style="position: fixed; top: 0; left: 0; width: 100%; background: linear-gradient(90deg, #ff9800, #f57c00); color: #fff; text-align: center; padding: 10px; font-weight: 700; z-index: 99999; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-size: 14px; letter-spacing: 0.5px;">
-            <i class="fas fa-tools" style="margin-inline-end: 8px;"></i>
-            {{ \App\Models\Setting::get('dev_mode_banner_text_' . $locale, 'الموقع قيد التطوير والتجربة') }}
+        @php
+            $devBannerText = \App\Models\Setting::get('dev_mode_banner_text_' . $locale, 'الموقع قيد التطوير والتجربة');
+        @endphp
+        <div class="fe-dev-banner" role="status" aria-live="polite">
+            <div class="fe-dev-banner-track">
+                <span class="fe-dev-banner-item">
+                    <i class="fas fa-tools"></i>
+                    <span>{{ $devBannerText }}</span>
+                </span>
+                <span class="fe-dev-banner-item fe-dev-banner-dup" aria-hidden="true">
+                    <i class="fas fa-tools"></i>
+                    <span>{{ $devBannerText }}</span>
+                </span>
+            </div>
         </div>
         <style>
-            /* Push body and fixed header down to accommodate top banner */
-            body { padding-top: 40px !important; }
-            .fe-header { top: 41px !important; }
+            :root {
+                --fe-dev-banner-h: 40px;
+            }
+            body {
+                padding-top: var(--fe-dev-banner-h) !important;
+            }
+            .fe-header {
+                top: var(--fe-dev-banner-h) !important;
+            }
+            .fe-dev-banner {
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                width: 100%;
+                height: var(--fe-dev-banner-h);
+                background: linear-gradient(90deg, #ff9800, #f57c00);
+                color: #ffffff;
+                z-index: 4100;
+                box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+                font-size: 13.5px;
+                font-weight: 700;
+                letter-spacing: 0.3px;
+                overflow: hidden;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                white-space: nowrap;
+            }
+            .fe-dev-banner-track {
+                display: inline-flex;
+                align-items: center;
+                white-space: nowrap;
+            }
+            .fe-dev-banner-item {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                padding: 0 16px;
+                white-space: nowrap;
+                flex-shrink: 0;
+            }
+            .fe-dev-banner-dup {
+                display: none;
+            }
+
+            /* Small screens: single-line scrolling marquee above header (never wraps or overlaps header) */
+            @media (max-width: 768px) {
+                :root {
+                    --fe-dev-banner-h: 36px;
+                }
+                .fe-dev-banner {
+                    font-size: 12.5px;
+                    justify-content: flex-start;
+                }
+                .fe-dev-banner-track {
+                    width: max-content;
+                    will-change: transform;
+                    animation: feDevMarqueeLtr 16s linear infinite;
+                }
+                [dir="rtl"] .fe-dev-banner-track,
+                html[lang="ar"] .fe-dev-banner-track {
+                    animation-name: feDevMarqueeRtl;
+                }
+                .fe-dev-banner:hover .fe-dev-banner-track,
+                .fe-dev-banner:active .fe-dev-banner-track {
+                    animation-play-state: paused;
+                }
+                .fe-dev-banner-item {
+                    padding: 0 28px;
+                }
+                .fe-dev-banner-dup {
+                    display: inline-flex;
+                }
+            }
+
+            @keyframes feDevMarqueeLtr {
+                0%   { transform: translateX(0); }
+                100% { transform: translateX(-50%); }
+            }
+            @keyframes feDevMarqueeRtl {
+                0%   { transform: translateX(0); }
+                100% { transform: translateX(50%); }
+            }
         </style>
     @endif
 

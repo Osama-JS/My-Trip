@@ -148,7 +148,7 @@
             </div>
         </div>
 
-        <div class="fe-ota-flight-grid">
+        <div class="fe-ota-flight-grid" id="sbFlightGrid">
             <div class="fe-ota-route-group">
                 <div class="fe-ota-field fe-ota-has-dropdown" data-dropdown="sb_dropdown_flight_origin">
                     <div class="fe-ota-field-icon"><i class="fas fa-plane-departure"></i></div>
@@ -183,6 +183,17 @@
                     <label class="fe-form-label" for="sb_flight_date">{{ __('Departure Date') }}</label>
                     <div class="fe-ota-input-wrap">
                         <input type="text" name="departure_date" id="sb_flight_date" class="fe-ota-input fe-ota-datepicker" placeholder="{{ __('Select Date') }}" autocomplete="off" readonly>
+                        <i class="far fa-calendar fe-ota-caret"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="fe-ota-field fe-ota-date-field" id="sb_flight_return_wrap" style="display:none;">
+                <div class="fe-ota-field-icon"><i class="far fa-calendar-check"></i></div>
+                <div class="fe-ota-field-body">
+                    <label class="fe-form-label" for="sb_flight_return_date">{{ __('Return') }}</label>
+                    <div class="fe-ota-input-wrap">
+                        <input type="text" name="return_date" id="sb_flight_return_date" class="fe-ota-input fe-ota-datepicker" placeholder="{{ __('Add Return') }}" autocomplete="off" readonly>
                         <i class="far fa-calendar fe-ota-caret"></i>
                     </div>
                 </div>
@@ -369,6 +380,19 @@
     }
     .fe-ota-datepicker {
         cursor: pointer;
+    }
+    .fe-ota-flight-grid.has-return {
+        grid-template-columns: 2.1fr 1fr 1fr 1fr auto;
+    }
+    @media (max-width: 1024px) {
+        .fe-ota-flight-grid.has-return {
+            grid-template-columns: 1fr 1fr;
+        }
+    }
+    @media (max-width: 768px) {
+        .fe-ota-flight-grid.has-return {
+            grid-template-columns: 1fr;
+        }
     }
     /* Flatpickr Dark Mode Polish */
     html[data-theme="dark"] .flatpickr-calendar {
@@ -730,6 +754,11 @@
         });
 
         // 2. Flight Sub-pills (Journey type & Cabin class)
+        const sbFlightGrid = document.getElementById('sbFlightGrid');
+        const sbReturnWrap = document.getElementById('sb_flight_return_wrap');
+        const sbReturnInput = document.getElementById('sb_flight_return_date');
+        let flightReturnPicker = null;
+
         document.querySelectorAll('.fe-flight-pills').forEach(group => {
             const targetInput = document.getElementById(group.dataset.target);
             const pills = group.querySelectorAll('.fe-flight-pill');
@@ -738,6 +767,16 @@
                     pills.forEach(p => p.classList.remove('active'));
                     pill.classList.add('active');
                     if (targetInput) targetInput.value = pill.dataset.val;
+
+                    if (group.dataset.target === 'sb_flight_journey' && sbReturnWrap && sbFlightGrid) {
+                        const isReturn = pill.dataset.val === 'Return';
+                        sbReturnWrap.style.display = isReturn ? 'flex' : 'none';
+                        sbFlightGrid.classList.toggle('has-return', isReturn);
+                        if (!isReturn) {
+                            if (flightReturnPicker) flightReturnPicker.clear();
+                            else if (sbReturnInput) sbReturnInput.value = '';
+                        }
+                    }
                 });
             });
         });
@@ -1208,11 +1247,41 @@
         // 8. Custom Flatpickr Datepickers (Matching Flights & Hotels pages)
         if (typeof flatpickr !== 'undefined') {
             const flightDateEl = document.getElementById('sb_flight_date');
+            const flightReturnEl = document.getElementById('sb_flight_return_date');
+
+            if (flightReturnEl) {
+                flightReturnPicker = flatpickr(flightReturnEl, {
+                    minDate: 'today',
+                    dateFormat: 'Y-m-d',
+                    disableMobile: true,
+                    onChange: function(selectedDates, dateStr) {
+                        const depVal = flightDateEl ? flightDateEl.value : '';
+                        if (depVal && dateStr && dateStr < depVal) {
+                            flightReturnPicker.setDate(depVal, false);
+                        }
+                    }
+                });
+                flightReturnEl.closest('.fe-ota-date-field')?.addEventListener('click', (e) => {
+                    if (e.target === flightReturnEl) return;
+                    closeAllHomeDropdowns(null);
+                    flightReturnPicker.open();
+                });
+            }
+
             if (flightDateEl) {
                 const flightPicker = flatpickr(flightDateEl, {
                     minDate: 'today',
                     dateFormat: 'Y-m-d',
-                    disableMobile: true
+                    disableMobile: true,
+                    onChange: function(selectedDates, dateStr) {
+                        if (flightReturnPicker && dateStr) {
+                            flightReturnPicker.set('minDate', dateStr);
+                            const curRet = flightReturnEl ? flightReturnEl.value : '';
+                            if (curRet && curRet < dateStr) {
+                                flightReturnPicker.setDate(dateStr, false);
+                            }
+                        }
+                    }
                 });
                 flightDateEl.closest('.fe-ota-date-field')?.addEventListener('click', (e) => {
                     if (e.target === flightDateEl) return;

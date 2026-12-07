@@ -655,6 +655,7 @@
             const orig = qp.get('origin') || qp.get('from');
             const dest = qp.get('destination') || qp.get('to');
             const depDate = qp.get('departure_date') || qp.get('departDate');
+            const retDate = qp.get('return_date') || qp.get('returnDate');
             const jType = qp.get('journeyType');
             const cabin = qp.get('class');
             const adults = parseInt(qp.get('adults') || '0', 10);
@@ -680,6 +681,10 @@
                 if (rtRadio) {
                     rtRadio.checked = true;
                     rtRadio.dispatchEvent(new Event('change'));
+                }
+                if (retDate) {
+                    if (returnPicker) returnPicker.setDate(retDate, true);
+                    else document.getElementById('returnDate').value = retDate;
                 }
             }
             if (cabin) {
