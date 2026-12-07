@@ -870,13 +870,43 @@
         }
 
         function getResultsLayout(partialHtml) {
-            return `<div class="fr-layout">
-                <aside class="fr-sidebar">
+            return `<div class="fr-mobile-filter-bar">
+                <button type="button" class="fe-btn fe-btn-primary fe-btn-sm fr-mobile-open-btn" onclick="openFrFilterDrawer()">
+                    <i class="fas fa-sliders-h"></i>
+                    <span>{{ __('Filters') }}</span>
+                </button>
+            </div>
+            <div class="fr-drawer-overlay" id="frDrawerOverlay" onclick="closeFrFilterDrawer()"></div>
+            <div class="fr-layout">
+                <aside class="fr-sidebar" id="frSidebarDrawer">
                     ${getSidebarHTML()}
                 </aside>
                 <div class="fr-main">${partialHtml}</div>
             </div>`;
         }
+
+        window.openFrFilterDrawer = function() {
+            const drawer = document.getElementById('frSidebarDrawer');
+            const overlay = document.getElementById('frDrawerOverlay');
+            if (drawer) drawer.classList.add('is-drawer-open');
+            if (overlay) overlay.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        };
+
+        window.closeFrFilterDrawer = function() {
+            const drawer = document.getElementById('frSidebarDrawer');
+            const overlay = document.getElementById('frDrawerOverlay');
+            if (drawer) drawer.classList.remove('is-drawer-open');
+            if (overlay) overlay.classList.remove('active');
+            document.body.style.overflow = '';
+        };
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') window.closeFrFilterDrawer();
+        });
+        window.addEventListener('resize', function() {
+            if (window.innerWidth > 1024) window.closeFrFilterDrawer();
+        });
 
         function getSidebarHTML() {
             return `
@@ -884,9 +914,9 @@
                 <div class="fr-sidebar-head">
                     <h3><i class="fas fa-sliders-h"></i> {{ __('Filters') }}</h3>
                     <div class="fr-sidebar-head-actions">
-                        <button onclick="resetFrFilters()" class="fr-reset-btn">{{ __('Reset') }}</button>
-                        <button type="button" class="fr-filter-toggle-btn" onclick="const card = this.closest('.fr-sidebar-card'); const isOpen = card.classList.toggle('is-open'); this.setAttribute('aria-expanded', isOpen ? 'true' : 'false');" aria-expanded="false" aria-label="{{ __('Filters') }}">
-                            <i class="fas fa-chevron-down"></i>
+                        <button type="button" onclick="resetFrFilters()" class="fr-reset-btn">{{ __('Reset') }}</button>
+                        <button type="button" class="fr-drawer-close-btn" onclick="closeFrFilterDrawer()" aria-label="{{ __('Close') }}">
+                            <i class="fas fa-times"></i>
                         </button>
                     </div>
                 </div>
@@ -922,6 +952,9 @@
                         <label class="fr-filter-label-row"><span><i class="fas fa-building"></i> {{ __('Airlines') }}</span></label>
                         <div class="fr-check-list" id="frAirlinesContainer"></div>
                     </div>
+                    <button type="button" class="fe-btn fe-btn-primary fr-drawer-apply-btn" onclick="closeFrFilterDrawer()">
+                        <i class="fas fa-check"></i> {{ __('Apply Filters') }}
+                    </button>
                 </div>
             </div>`;
         }
@@ -2084,30 +2117,114 @@
         align-items: center;
         gap: 8px;
     }
-    .fr-filter-toggle-btn {
+    .fr-mobile-filter-bar,
+    .fr-drawer-close-btn,
+    .fr-drawer-apply-btn,
+    .fr-drawer-overlay {
         display: none;
-        background: var(--gray-100);
-        border: 1px solid var(--gray-200);
-        color: var(--dark);
-        width: 32px;
-        height: 32px;
-        border-radius: 8px;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        transition: transform 0.2s ease;
-    }
-    .fr-filter-toggle-btn i {
-        transition: transform 0.2s ease;
-    }
-    .fr-sidebar-card.is-open .fr-filter-toggle-btn i {
-        transform: rotate(180deg);
     }
 
+    /* Floating Side Filter Drawer on Tablet & Mobile (<= 1024px) — Never pushes results down */
     @media (max-width: 1024px) {
+        .fr-mobile-filter-bar {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            margin-bottom: 14px;
+        }
+        .fr-mobile-open-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 18px;
+            border-radius: 12px;
+            font-weight: 700;
+            box-shadow: 0 6px 16px rgba(15, 76, 129, 0.22);
+        }
+        .fr-drawer-overlay {
+            display: block;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(3px);
+            z-index: 4990;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.28s ease, visibility 0.28s ease;
+        }
+        .fr-drawer-overlay.active {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+        .fr-sidebar {
+            position: fixed !important;
+            top: 0;
+            bottom: 0;
+            inset-inline-start: 0;
+            width: min(340px, 88vw);
+            height: 100vh;
+            height: 100dvh;
+            z-index: 5000;
+            overflow-y: auto;
+            background: #ffffff;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+            transform: translateX(-110%);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            padding: 0;
+        }
+        [dir="rtl"] .fr-sidebar,
+        html[lang="ar"] .fr-sidebar {
+            transform: translateX(110%);
+        }
+        .fr-sidebar.is-drawer-open {
+            transform: translateX(0) !important;
+        }
         .fr-sidebar-card {
             position: static;
-            padding: 18px;
+            border-radius: 0;
+            box-shadow: none;
+            border: none;
+            min-height: 100%;
+            padding: 20px;
+        }
+        .fr-drawer-close-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            border: 1px solid var(--gray-200);
+            background: var(--gray-100);
+            color: var(--dark);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .fr-drawer-close-btn:hover {
+            background: var(--danger);
+            border-color: var(--danger);
+            color: #ffffff;
+        }
+        .fr-drawer-apply-btn {
+            display: flex;
+            width: 100%;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            margin-top: 18px;
+            padding: 12px;
+            border-radius: 12px;
+            font-weight: 800;
+        }
+        html[data-theme="dark"] .fr-sidebar {
+            background: var(--dm-surface, #1e293b);
+        }
+        html[data-theme="dark"] .fr-drawer-close-btn {
+            background: var(--dm-surface-2, #0f172a);
+            border-color: var(--dm-border, #334155);
+            color: var(--dm-text, #f8fafc);
         }
     }
 
@@ -2151,19 +2268,6 @@
             width: 100%;
             max-width: 100%;
             padding: 16px;
-        }
-
-        /* Collapsible Sidebar Filters */
-        .fr-filter-toggle-btn {
-            display: inline-flex;
-        }
-        .fr-sidebar-card:not(.is-open) .fr-sidebar-head {
-            margin-bottom: 0;
-            padding-bottom: 0;
-            border-bottom: none;
-        }
-        .fr-sidebar-card:not(.is-open) .fr-sidebar-body {
-            display: none;
         }
 
         /* Results Header & Sort Bar */

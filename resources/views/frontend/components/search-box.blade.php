@@ -683,6 +683,50 @@
     }
 
     @media (max-width: 768px) {
+        .fe-search-ota-head {
+            gap: 10px;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+        }
+        .fe-search-ota-head .fe-search-tabs {
+            display: flex;
+            flex-wrap: nowrap;
+            width: 100%;
+            gap: 8px;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            padding: 2px 0;
+        }
+        .fe-search-ota-head .fe-search-tabs::-webkit-scrollbar {
+            display: none;
+        }
+        .fe-search-box-pro .fe-search-tab {
+            border-radius: 12px !important;
+            padding: 9px 14px;
+            font-size: 0.84rem;
+            line-height: 1.25;
+            white-space: nowrap;
+            flex-shrink: 0;
+            gap: 6px;
+        }
+        .fe-search-box-pro .fe-tab-badge {
+            border-radius: 6px;
+            padding: 2px 6px;
+            font-size: 0.64rem;
+        }
+        .fe-search-ota-guarantee {
+            border-radius: 10px;
+            font-size: 0.76rem;
+            padding: 5px 12px;
+        }
+        .fe-flight-pills {
+            border-radius: 12px;
+        }
+        .fe-flight-pill {
+            border-radius: 9px;
+            white-space: nowrap;
+        }
         .fe-search-ota .custom-autocomplete-dropdown {
             min-width: 100%;
         }
