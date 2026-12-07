@@ -993,6 +993,15 @@
             .fe-gallery-thumbs-swiper { height: 56px; padding: 6px 8px; }
             .fe-thumb-slide { width: 70px !important; }
         }
+        @media (max-width: 480px) {
+            .fe-booking-box-body { padding: 16px; }
+            .fe-pkg-select-grid { grid-template-columns: 1fr; }
+            .fe-occ-pills-grid { grid-template-columns: repeat(2, 1fr); }
+            .fe-tier-price-row { grid-template-columns: 1fr; gap: 8px; }
+        }
+        @media (max-width: 360px) {
+            .fe-occ-pills-grid { grid-template-columns: 1fr; }
+        }
     </style>
 @endpush
 

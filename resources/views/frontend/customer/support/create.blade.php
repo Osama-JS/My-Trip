@@ -118,6 +118,51 @@
     body.dark-mode .input-custom { background: #0f172a; border-color: #334155; color: #f1f5f9; }
     body.dark-mode .file-drop-zone { background: #0f172a; border-color: #334155; }
     body.dark-mode .file-drop-zone h5 { color: #f1f5f9; }
+
+    @media (max-width: 768px) {
+        .support-wrapper {
+            padding-bottom: 30px;
+        }
+        .page-head {
+            margin-bottom: 20px;
+            gap: 12px;
+        }
+        .page-head h2 {
+            font-size: 1.35rem;
+        }
+        .back-btn {
+            width: 40px;
+            height: 40px;
+            flex-shrink: 0;
+        }
+        .glass-card {
+            padding: 20px 16px;
+            border-radius: 18px;
+        }
+        .select-grid {
+            grid-template-columns: 1fr;
+            gap: 0;
+        }
+        .input-group-custom {
+            margin-bottom: 18px;
+        }
+        .input-custom {
+            padding: 12px 14px;
+        }
+        .file-drop-zone {
+            padding: 24px 14px;
+            border-radius: 16px;
+        }
+        .submit-bar {
+            margin-top: 24px;
+            padding-top: 18px;
+        }
+        .btn-premium {
+            width: 100%;
+            justify-content: center;
+            padding: 14px 20px;
+        }
+    }
 </style>
 
 <div class="support-wrapper">

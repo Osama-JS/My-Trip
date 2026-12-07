@@ -42,7 +42,7 @@ i, .fas, .far, .fab, .fa {
 }
 @media (max-width: 991px) {
     .welcome-banner-wrapper {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
@@ -186,7 +186,7 @@ i, .fas, .far, .fab, .fa {
     opacity: 0;
 }
 @media (max-width: 1100px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 520px)  { .stats-grid { grid-template-columns: 1fr; } }
+@media (max-width: 520px)  { .stats-grid { grid-template-columns: minmax(0, 1fr); } }
 
 .stat-card {
     background: var(--bg-card);
@@ -268,7 +268,7 @@ i, .fas, .far, .fab, .fa {
     margin-bottom: 28px;
     opacity: 0;
 }
-@media (max-width: 991px) { .dash-two-cols { grid-template-columns: 1fr; } }
+@media (max-width: 991px) { .dash-two-cols { grid-template-columns: minmax(0, 1fr); } }
 
 .dash-section {
     background: var(--bg-card);
@@ -670,6 +670,84 @@ i, .fas, .far, .fab, .fa {
 .quick-card:hover .quick-card-arrow {
     opacity: 1;
     transform: translateX(0);
+}
+
+.dash-section,
+.welcome-banner-main,
+.welcome-wallet-card {
+    min-width: 0;
+}
+
+@media (max-width: 640px) {
+    .welcome-banner-main {
+        padding: 20px;
+    }
+    .welcome-banner-main h2 {
+        font-size: 1.35rem;
+    }
+    .welcome-banner-main p {
+        font-size: 0.9rem;
+    }
+    .welcome-wallet-card {
+        padding: 18px;
+    }
+    .wallet-card-balance .balance-value {
+        font-size: 1.65rem;
+    }
+    .stat-card {
+        padding: 16px;
+        gap: 12px;
+    }
+    .stat-icon-wrapper {
+        width: 46px;
+        height: 46px;
+        font-size: 1.2rem;
+    }
+    .stat-value {
+        font-size: 1.45rem;
+    }
+    .dash-section-header {
+        padding: 14px 16px;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .dash-section-body {
+        padding: 14px 16px;
+    }
+    .booking-row {
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 12px;
+    }
+    .booking-thumb,
+    .booking-thumb-placeholder {
+        width: 48px;
+        height: 48px;
+        font-size: 1.2rem;
+    }
+    .booking-price-wrapper {
+        width: 100%;
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+        padding-top: 8px;
+        border-top: 1px dashed var(--border-color);
+    }
+    .payment-row {
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 12px;
+    }
+    .pay-info {
+        min-width: 0;
+        flex: 1 1 180px;
+    }
+}
+
+@media (max-width: 480px) {
+    .quick-cards-grid {
+        grid-template-columns: 1fr;
+    }
 }
 </style>
 

@@ -98,7 +98,7 @@
                             </div>
                             <div id="childAges" style="margin-top: 15px; display: none; border-top: 1px dashed var(--gray-200); padding-top: 15px;">
                                 <label style="font-size: 0.8rem; font-weight: 800; display: block; margin-bottom: 10px;">{{ __('Child Ages') }}</label>
-                                <div id="childAgesList" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;"></div>
+                                <div id="childAgesList" class="fe-child-ages-grid"></div>
                             </div>
                             <div class="pax-capacity-hint" style="font-size: 0.78rem; color: #64748b; margin-top: 14px; text-align: center; background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 8px;">
                                 <i class="fas fa-info-circle text-primary me-1"></i> {{ __('Maximum 4 guests allowed per room.') }}
@@ -508,8 +508,10 @@
 
     /* ═══ HOTELS LAYOUT ═══ */
     .fe-hotels-layout { margin-top: 40px; margin-bottom: 60px; }
+    #hotelResults, .fe-hotels-list, .fe-hotel-card, .fe-search-col { min-width: 0; max-width: 100%; }
+    .fe-child-ages-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     @media (max-width: 1023px) {
-        .fe-hotels-layout { grid-template-columns: 1fr !important; margin-top: 0; }
+        .fe-hotels-layout { grid-template-columns: minmax(0, 1fr) !important; margin-top: 0; }
     }
     
     /* SIDEBAR */
@@ -599,11 +601,19 @@
         .fe-hotel-card { flex-direction: column; }
         .fe-hotel-image-wrapper { width: 100%; height: 200px; }
         .fe-hotel-content { flex-direction: column; gap: 0; padding: 16px; }
-        .fe-hotel-price-action { width: 100%; border-inline-start: none; border-top: 1px solid var(--gray-100); padding-inline-start: 0; padding-top: 16px; margin-top: 16px; flex-direction: row; justify-content: space-between; align-items: center; }
-        .fe-hotel-price { margin-bottom: 0; text-align: start; }
+        .fe-hotel-price-action { width: 100%; border-inline-start: none; border-top: 1px solid var(--gray-100); padding-inline-start: 0; padding-top: 16px; margin-top: 16px; flex-direction: row; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .fe-hotel-price { margin-bottom: 0; text-align: start; min-width: 0; }
+        .fe-price-value .amount { font-size: 1.4rem; }
+        .fe-hotel-price-action .fe-btn-block { width: auto; flex-shrink: 0; padding-inline: 18px; }
         .fe-hotel-amenities { display: none; }
-        .fe-hotel-name { font-size: 1.1rem; }
+        .fe-hotel-name { font-size: 1.1rem; overflow-wrap: anywhere; word-break: break-word; }
+        .fe-hotel-location { margin-bottom: 8px; overflow-wrap: anywhere; word-break: break-word; }
         .fe-hotel-card:hover { transform: none; }
+    }
+    @media (max-width: 600px) {
+        .fe-hotels-hero { padding: 76px 0 84px; }
+        .fe-hotels-hero h1 { font-size: 1.65rem; }
+        .fe-hotels-hero p { font-size: 0.95rem; }
     }
 
     /* ═══ GRID VIEW MODIFIER ═══ */
@@ -619,7 +629,13 @@
     .fe-grid-view .fe-hotel-name { font-size: 1.2rem; }
     .fe-grid-view .fe-hotel-amenities { display: none; }
     @media (max-width: 480px) {
-        .fe-hotels-list.fe-grid-view { grid-template-columns: 1fr; }
+        .fe-hotels-list.fe-grid-view { grid-template-columns: minmax(0, 1fr); }
+        .fe-child-ages-grid { grid-template-columns: 1fr; }
+        .pagi-btn { width: 38px; height: 38px; font-size: 0.85rem; }
+    }
+    @media (max-width: 400px) {
+        .fe-hotel-price-action { flex-direction: column; align-items: stretch; }
+        .fe-hotel-price-action .fe-btn-block { width: 100%; justify-content: center; text-align: center; }
     }
 
     /* ROOMS PARTIAL */

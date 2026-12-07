@@ -344,9 +344,18 @@
 @media (max-width: 576px) {
     .pay-page { padding: 50px 0 60px; }
     .pay-steps__line { max-width: 40px; }
+    .pay-card { padding: 22px 16px; border-radius: 20px; }
+    .pay-card__head { gap: 14px; margin-bottom: 24px; padding-bottom: 20px; }
     .pay-card__title { font-size: 1.3rem; }
+    .pay-method { padding: 14px; }
+    .pay-method__left { gap: 12px; }
+    .pay-method__img-wrap { width: 54px; height: 44px; }
+    .pay-summary > *:not(.pay-summary__image) { padding-left: 18px; padding-right: 18px; }
     .pay-trust { flex-wrap: wrap; gap: 12px; }
     .pay-summary__airport strong { font-size: 1.6rem; }
+}
+@media (max-width: 480px) {
+    .pay-mini-grid { grid-template-columns: 1fr; }
 }
 </style>
 

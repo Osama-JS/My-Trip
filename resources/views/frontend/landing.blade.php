@@ -3,6 +3,7 @@
 
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>منصة الرحلات</title>
 
 <script src="https://cdn.tailwindcss.com"></script>
@@ -15,13 +16,13 @@
 
 <nav class="bg-white shadow">
 
-<div class="container mx-auto px-6 py-4 flex justify-between">
+<div class="container mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
 
-<h1 class="text-2xl font-bold text-blue-600">
+<h1 class="text-xl sm:text-2xl font-bold text-blue-600">
 منصة الرحلات
 </h1>
 
-<div>
+<div class="flex flex-wrap items-center gap-2">
 
 @auth
 
@@ -49,19 +50,19 @@
 
 <!-- Hero Section -->
 
-<section class="bg-blue-600 text-white py-24">
+<section class="bg-blue-600 text-white py-14 md:py-24 px-4">
 
 <div class="container mx-auto text-center">
 
-<h2 class="text-5xl font-bold mb-6">
+<h2 class="text-3xl sm:text-4xl md:text-5xl font-bold mb-6 leading-tight">
 اكتشف أجمل الرحلات حول العالم
 </h2>
 
-<p class="text-xl mb-8">
+<p class="text-base sm:text-xl mb-8">
 احجز رحلتك بسهولة مع أفضل الشركات السياحية
 </p>
 
-<a href="/trips" class="bg-white text-blue-600 px-6 py-3 rounded text-lg font-bold">
+<a href="/trips" class="inline-block bg-white text-blue-600 px-6 py-3 rounded text-base sm:text-lg font-bold">
 استكشف الرحلات
 </a>
 
@@ -71,33 +72,33 @@
 
 <!-- Search -->
 
-<section class="py-16">
+<section class="py-10 md:py-16 px-4">
 
 <div class="container mx-auto">
 
-<div class="bg-white shadow-lg rounded-lg p-6">
+<div class="bg-white shadow-lg rounded-lg p-4 sm:p-6">
 
-<form class="grid grid-cols-4 gap-4">
+<form class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
 
 <input
 type="text"
 placeholder="الوجهة"
-class="border p-3 rounded"
+class="border p-3 rounded w-full"
 />
 
 <input
 type="date"
-class="border p-3 rounded"
+class="border p-3 rounded w-full"
 />
 
 <input
 type="number"
 placeholder="عدد الأشخاص"
-class="border p-3 rounded"
+class="border p-3 rounded w-full"
 />
 
 <button
-class="bg-blue-600 text-white rounded p-3">
+class="bg-blue-600 text-white rounded p-3 w-full">
 بحث
 </button>
 
@@ -111,23 +112,23 @@ class="bg-blue-600 text-white rounded p-3">
 
 <!-- Featured Trips -->
 
-<section class="py-20 bg-gray-100">
+<section class="py-14 md:py-20 bg-gray-100 px-4">
 
 <div class="container mx-auto">
 
-<h3 class="text-3xl font-bold text-center mb-12">
+<h3 class="text-2xl sm:text-3xl font-bold text-center mb-10 md:mb-12">
 الرحلات المميزة
 </h3>
 
-<div class="grid grid-cols-3 gap-8">
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
 
 @foreach($trips ?? [] as $trip)
 
-<div class="bg-white rounded shadow">
+<div class="bg-white rounded shadow overflow-hidden">
 
 <img
 src="{{ $trip->image ?? 'https://picsum.photos/400/200' }}"
-class="rounded-t"
+class="rounded-t w-full h-48 object-cover"
 />
 
 <div class="p-4">
@@ -166,15 +167,15 @@ class="block mt-4 bg-blue-600 text-white text-center py-2 rounded">
 
 <!-- Why us -->
 
-<section class="py-20">
+<section class="py-14 md:py-20 px-4">
 
 <div class="container mx-auto text-center">
 
-<h3 class="text-3xl font-bold mb-12">
+<h3 class="text-2xl sm:text-3xl font-bold mb-10 md:mb-12">
 لماذا تختارنا؟
 </h3>
 
-<div class="grid grid-cols-3 gap-10">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-10">
 
 <div>
 <h4 class="text-xl font-bold mb-2">

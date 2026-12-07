@@ -36,7 +36,7 @@
         <div class="fe-container">
             <div class="row justify-content-center">
                 <div class="col-lg-10">
-                    <div class="fe-page-content fe-animate bg-white p-4 p-md-5 rounded-4 shadow-sm" style="line-height: 2; color: var(--gray-700);">
+                    <div class="fe-page-content fe-animate p-4 p-md-5 rounded-4 shadow-sm" style="line-height: 2;">
                         {!! nl2br($content) !!}
                     </div>
                 </div>

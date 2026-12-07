@@ -62,7 +62,7 @@
 
         @if(\App\Models\Setting::get('allow_manual_passport_edit', '1') == '1')
         <div class="fe-form-row mt-3">
-            <div class="fe-form-group" style="max-width: 200px;">
+            <div class="fe-form-group fe-title-group">
                 <label class="fe-label">{{ __('Title') }}</label>
                 <select name="passengers[{{ $index }}][title]" class="fe-input" onchange="const hEl = document.getElementById('hidden_title_{{ $index }}'); if(hEl) hEl.value = this.value;">
                     @if($type == 'adult')
