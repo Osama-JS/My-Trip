@@ -136,7 +136,7 @@
                                 <div class="dropzone-content">
                                     <i class="fas fa-cloud-upload-alt fa-3x mb-3 text-primary"></i>
                                     <h5>{{ __('Click or Drag & Drop Passport') }}</h5>
-                                    <p class="text-muted mb-0">{{ __('Supports JPG, PNG for AI auto-fill') }}</p>
+                                    <p class="text-muted mb-0">{{ __('Supports JPG, PNG formats') }}</p>
 
                                     <div class="success-indicator mt-2" id="success_indicator_{{ $i }}" style="display:none;">
                                         <i class="fas fa-check-circle text-success fa-3x mb-2"></i>
@@ -150,7 +150,7 @@
                                 <div class="ai-loading-overlay" id="ai-loading-{{ $i }}" style="display:none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.95); z-index: 10; border-radius: 14px; align-items: center; justify-content: center;">
                                     <div class="text-center">
                                         <i class="fas fa-circle-notch fa-spin fa-3x mb-3" style="color: var(--primary);"></i>
-                                        <div style="font-weight: 800; color: var(--dark); font-size: 1.1rem;">{{ __('Scanning AI Data...') }}</div>
+                                        <div style="font-weight: 800; color: var(--dark); font-size: 1.1rem;">{{ __('Processing document...') }}</div>
                                         <p class="text-muted small mt-1">{{ __('Extracting your details automatically') }}</p>
                                     </div>
                                 </div>
@@ -1020,7 +1020,7 @@
         $('#btnChangeImage').show();
         $('#btnConfirmUpload').prop('disabled', false);
 
-        const cropperHtml = '<div style="max-height: 50vh; display:flex; justify-content:center; background: #000; border-radius: 10px; overflow: hidden;"><img id="modalImageToCrop" src="" style="max-width: 100%;"></div><p class="text-muted text-center mt-3 mb-0" style="font-size: 0.85rem;"><i class="fas fa-crop-alt"></i> {{ __("Adjust the frame to focus tightly on the passport data page for optimal AI scanning.") }}</p>';
+        const cropperHtml = '<div style="max-height: 50vh; display:flex; justify-content:center; background: #000; border-radius: 10px; overflow: hidden;"><img id="modalImageToCrop" src="" style="max-width: 100%;"></div><p class="text-muted text-center mt-3 mb-0" style="font-size: 0.85rem;"><i class="fas fa-crop-alt"></i> {{ __("Adjust the frame to focus clearly on the passport data page.") }}</p>';
         $('#modalCropperArea').html(cropperHtml).show();
 
         const reader = new FileReader();

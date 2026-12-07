@@ -872,7 +872,7 @@
             <div style="max-height: 50vh; display:flex; justify-content:center; background: #000; border-radius: 10px; overflow: hidden;">
                 <img id="modalImageToCrop" src="" alt="Picture" style="max-width: 100%;">
             </div>
-            <p class="text-muted text-center mt-3 mb-0" style="font-size: 0.85rem;"><i class="fas fa-crop-alt"></i> {{ __('Adjust the frame to focus tightly on the passport data page for optimal AI scanning.') }}</p>
+            <p class="text-muted text-center mt-3 mb-0" style="font-size: 0.85rem;"><i class="fas fa-crop-alt"></i> {{ __('Adjust the frame to focus clearly on the passport data page.') }}</p>
         </div>
 
       </div>
@@ -2926,7 +2926,7 @@ $(document).ready(function() {
         $('#btnChangeImage').show();
         $('#btnConfirmUpload').prop('disabled', false);
 
-        $('#modalCropperArea').removeClass('d-none').html('<div style="max-height: 50vh; display:flex; justify-content:center; background: #000; border-radius: 10px; overflow: hidden;"><img id="modalImageToCrop" src="" style="max-width: 100%;"></div><p class="text-muted text-center mt-3 mb-0" style="font-size: 0.85rem;"><i class="fas fa-crop-alt"></i> {{ __("Adjust the frame to focus tightly on the passport data page for optimal AI scanning.") }}</p>');
+        $('#modalCropperArea').removeClass('d-none').html('<div style="max-height: 50vh; display:flex; justify-content:center; background: #000; border-radius: 10px; overflow: hidden;"><img id="modalImageToCrop" src="" style="max-width: 100%;"></div><p class="text-muted text-center mt-3 mb-0" style="font-size: 0.85rem;"><i class="fas fa-crop-alt"></i> {{ __("Adjust the frame to focus clearly on the passport data page.") }}</p>');
         
         const reader = new FileReader();
         reader.onload = function(event) {

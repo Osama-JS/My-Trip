@@ -25,13 +25,16 @@
 
                 <div class="fe-hero-trust-row">
                     <span><i class="fas fa-globe"></i> +500 {{ __('Airlines') }}</span>
-                    <span><i class="fas fa-passport"></i> {{ __('Smart AI Passport Scan') }}</span>
+                    <span><i class="fas fa-shield-alt"></i> {{ __('Best Price Guarantee') }}</span>
                     <span><i class="fas fa-bolt"></i> {{ __('Instant Ticket Issuance') }}</span>
                 </div>
             </div>
+        </div>
+    </section>
 
-            {{-- New Search Card --}}
-            <div class="fe-search-card-premium scroll-animate">
+    {{-- Floating Search Card (Half inside hero, half outside — matching Hotels layout) --}}
+    <div class="fe-container fe-flights-search-overlap">
+        <div class="fe-search-card-premium scroll-animate">
                 <div class="fe-search-tabs">
                     <label class="fe-search-tab-item">
                         <input type="radio" name="journeyType" value="OneWay" checked>
@@ -187,9 +190,8 @@
                         </button>
                     @endforeach
                 </div>
-            </div>
         </div>
-    </section>
+    </div>
 
     <div class="fe-container">
         {{-- Results Area --}}
@@ -300,9 +302,9 @@
                 </div>
                 <div class="fe-step-card">
                     <div class="fe-step-num">03</div>
-                    <div class="fe-step-icon"><i class="fas fa-passport"></i></div>
-                    <h4 class="fe-feature-title">{{ __('Scan & Book') }}</h4>
-                    <p class="fe-feature-desc">{{ __('Auto-fill traveler details with AI passport scan and pay securely.') }}</p>
+                    <div class="fe-step-icon"><i class="fas fa-shield-alt"></i></div>
+                    <h4 class="fe-feature-title">{{ __('Book & Pay Securely') }}</h4>
+                    <p class="fe-feature-desc">{{ __('Enter traveler details easily and complete checkout using trusted payment gateways.') }}</p>
                 </div>
                 <div class="fe-step-card">
                     <div class="fe-step-num">04</div>
@@ -656,6 +658,8 @@
             const jType = qp.get('journeyType');
             const cabin = qp.get('class');
             const adults = parseInt(qp.get('adults') || '0', 10);
+            const childs = parseInt(qp.get('childs') || '0', 10);
+            const infants = parseInt(qp.get('infants') || '0', 10);
 
             if (orig) {
                 const code = extractCode(orig);
@@ -689,7 +693,13 @@
             if (adults >= 1 && adults <= 9) {
                 paxCounts.adult = adults;
             }
-            if (cabin || adults >= 1) {
+            if (childs >= 0 && childs <= 8) {
+                paxCounts.child = childs;
+            }
+            if (infants >= 0 && infants <= paxCounts.adult) {
+                paxCounts.infant = infants;
+            }
+            if (cabin || adults >= 1 || childs > 0 || infants > 0) {
                 updatePaxUI();
             }
         })();
@@ -1469,29 +1479,42 @@
     .custom-autocomplete-dropdown::-webkit-scrollbar-track { background: transparent; }
     .custom-autocomplete-dropdown::-webkit-scrollbar-thumb { background: var(--gray-300); border-radius: 3px; }
 
-    .fe-flights-hero {
+    .fe-flights-hero,
+    .fe-flights-hero.fe-flights-hero-pro {
         position: relative;
-        padding: 140px 0 100px;
-        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-        /* Required to keep dropdowns above subsequent sections */
-        z-index: 100; 
-        min-height: 500px;
+        padding: 110px 0 150px;
+        background: linear-gradient(135deg, #071324 0%, #0d2744 55%, #0f4c81 100%);
+        z-index: 10;
+        min-height: auto;
         display: flex;
         flex-direction: column;
         justify-content: center;
+        text-align: center;
+        overflow: hidden;
     }
     .fe-hero-overlay {
         position: absolute;
         inset: 0;
-        background: url('https://images.unsplash.com/photo-1436491865332-7a61a109cc05?q=80&w=2070&auto=format&fit=crop') center/cover;
-        opacity: 0.22;
+        background: url('https://images.unsplash.com/photo-1436491865332-7a61a109cc05?q=80&w=2070&auto=format&fit=crop') center/cover no-repeat;
+        opacity: 0.24;
         mix-blend-mode: overlay;
+        pointer-events: none;
     }
     .fe-hero-content-v2 {
         position: relative;
         z-index: 2;
         color: white;
-        margin-bottom: var(--space-12);
+        margin-bottom: 0;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+    .fe-flights-hero-pro .fe-hero-breadcrumb {
+        align-self: flex-start;
+    }
+    .fe-flights-hero-pro .fe-hero-trust-row {
+        justify-content: center;
     }
     .fe-badge {
         display: inline-flex;
@@ -1507,28 +1530,37 @@
         margin-bottom: var(--space-4);
     }
     .fe-hero-title-v2 {
-        font-size: clamp(2.5rem, 5vw, 4rem);
+        font-size: clamp(2.2rem, 4.5vw, 3.4rem);
         font-weight: 900;
-        line-height: 1.1;
+        line-height: 1.15;
         margin-bottom: var(--space-4);
+        color: #ffffff;
     }
     .fe-hero-title-v2 span { color: var(--accent); }
     .fe-hero-desc-v2 {
-        font-size: 1.2rem;
-        opacity: 0.8;
-        max-width: 600px;
+        font-size: 1.12rem;
+        opacity: 0.88;
+        max-width: 660px;
+        margin: 0 auto;
+    }
+
+    /* FLOATING SEARCH CARD WRAPPER (Half inside hero, half outside — matching Hotels) */
+    .fe-flights-search-overlap {
+        margin-top: -85px;
+        position: relative;
+        z-index: 1001;
     }
 
     /* PREMIUM SEARCH CARD */
     .fe-search-card-premium {
         position: relative;
         z-index: 1100;
-        background: rgba(255, 255, 255, 0.95);
-        backdrop-filter: blur(20px);
+        background: #ffffff;
         border-radius: var(--radius-2xl);
         padding: var(--space-8);
-        box-shadow: 0 30px 60px rgba(0,0,0,0.25);
-        margin-top: -60px;
+        box-shadow: 0 20px 45px rgba(15, 23, 42, 0.14);
+        border: 1px solid var(--gray-100);
+        margin-top: 0;
     }
     
     .fe-search-tabs {
@@ -2075,12 +2107,13 @@
     }
 
     @media (max-width: 768px) {
-        .fe-flights-hero {
-            padding: 104px 0 56px;
+        .fe-flights-hero,
+        .fe-flights-hero.fe-flights-hero-pro {
+            padding: 90px 0 105px;
             min-height: auto;
         }
         .fe-hero-content-v2 {
-            margin-bottom: var(--space-6);
+            margin-bottom: 0;
         }
         .fe-hero-title-v2 {
             font-size: clamp(1.75rem, 7vw, 2.5rem);
@@ -2088,9 +2121,12 @@
         .fe-hero-desc-v2 {
             font-size: 0.98rem;
         }
+        .fe-flights-search-overlap {
+            margin-top: -56px;
+        }
         .fe-search-card-premium {
             padding: 18px 16px;
-            margin-top: -32px;
+            margin-top: 0;
             border-radius: var(--radius-xl);
         }
         .fe-search-tabs {

@@ -100,10 +100,10 @@
                     </div>
 
                     <div class="fe-hero-float-card card-3">
-                        <div class="icon-circle icon-circle-emerald"><i class="fas fa-passport"></i></div>
+                        <div class="icon-circle icon-circle-emerald"><i class="fas fa-shield-alt"></i></div>
                         <div>
-                            <strong>{{ __('AI Passport Scan') }}</strong>
-                            <div class="fe-float-sub">{{ __('Smart Auto-Fill') }}</div>
+                            <strong>{{ __('Instant Confirmation') }}</strong>
+                            <div class="fe-float-sub">{{ __('Best Price Guarantee') }}</div>
                         </div>
                     </div>
                 </div>
@@ -178,7 +178,7 @@
                         <h3>{{ __('Global Flight Booking') }}</h3>
                         <p>{{ __('Compare hundreds of airlines worldwide and reserve your seat with instant e-ticketing.') }}</p>
                         <ul class="fe-service-perks">
-                            <li><i class="fas fa-check-circle"></i> {{ __('Smart AI Passport Scan') }}</li>
+                            <li><i class="fas fa-check-circle"></i> {{ __('Best Price Guarantee') }}</li>
                             <li><i class="fas fa-check-circle"></i> {{ __('Instant Ticket Issuance') }}</li>
                         </ul>
                         <div class="fe-service-footer-cta">
@@ -258,9 +258,9 @@
 
                 <div class="fe-step-card fe-animate">
                     <div class="fe-step-num">02</div>
-                    <div class="fe-step-icon"><i class="fas fa-magic"></i></div>
-                    <h3>{{ __('Scan Your Passport with AI') }}</h3>
-                    <p>{{ __('Upload your passport photo for instant auto-fill of passenger details with built-in validity checks.') }}</p>
+                    <div class="fe-step-icon"><i class="fas fa-user-check"></i></div>
+                    <h3>{{ __('Enter Traveler Details') }}</h3>
+                    <p>{{ __('Fill in passenger information easily and review your trip details with full price transparency.') }}</p>
                 </div>
 
                 <div class="fe-step-card fe-animate">
