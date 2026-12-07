@@ -847,6 +847,11 @@ class FlightController extends Controller
 
                 Log::info('Local Booking Record Created', ['booking_id' => $booking->id]);
 
+                // Link createBooking API Log to local Booking ID
+                if (isset($result['_api_log_id'])) {
+                    \App\Models\FlightApiLog::where('id', $result['_api_log_id'])->update(['booking_id' => $booking->id]);
+                }
+
                 // ── Save FlightBooking details (route, class, pax counts) ──────
                 try {
                     $originDest = $request->OriginDestinationInfo[0] ?? [];
@@ -922,6 +927,11 @@ class FlightController extends Controller
                         }
                     }
 
+                    $bookedFareType = $request->input('fareType', $request->input('fare_type', 'Private'));
+                    $isLccBooked = \App\Services\TraveloproService::isLccFareType(is_string($bookedFareType) ? $bookedFareType : null)
+                        || (isset($bookingResult['IsLCC']) && filter_var($bookingResult['IsLCC'], FILTER_VALIDATE_BOOLEAN))
+                        || (strtoupper((string) ($bookingResult['TicketStatus'] ?? ($bookingResult['Status'] ?? ''))) === 'TICKETED');
+
                     \App\Models\FlightBooking::create([
                         'user_id'        => Auth::id(),
                         'booking_id'     => $booking->id,
@@ -936,7 +946,11 @@ class FlightController extends Controller
                         'flight_number'  => $flightNo,
                         'airline_code'   => $airCode,
                         'airline_name'   => $request->airline_name ?? $airCode,
-                        'itinerary_data' => ['segments' => $requestSegments],
+                        'itinerary_data' => [
+                            'segments'  => $requestSegments,
+                            'fare_type' => $bookedFareType,
+                            'is_lcc'    => $isLccBooked,
+                        ],
                         'total_amount'   => $totalAmount,
                         'currency'       => 'SAR',
                         'extra_services' => $request->passengers ?? [],
@@ -1083,12 +1097,22 @@ class FlightController extends Controller
             return $this->apiResponse(true, __('Payment required before ticket issuance.'), null, null, 402);
         }
 
-        Log::info('Initiating Travelopro Order Ticket Request', ['uniqueId' => $request->uniqueId, 'booking_id' => $booking->id]);
-        $result = $this->traveloproService->orderTicket($request->uniqueId, $booking->id);
+        $booking->loadMissing('flightBooking');
+        if ($this->traveloproService->isLccBooking($booking)) {
+            Log::info('Skipping Travelopro Ticket Order API for LCC/WebFare Booking', ['uniqueId' => $request->uniqueId, 'booking_id' => $booking->id]);
+            $result = [
+                'ticket_order_skipped' => true,
+                'reason' => 'LCC/WebFare booking is auto-ticketed during booking creation.',
+                'trip_details' => $this->traveloproService->getTripDetails($request->uniqueId, $booking->id),
+            ];
+        } else {
+            Log::info('Initiating Travelopro Order Ticket Request (Non-LCC)', ['uniqueId' => $request->uniqueId, 'booking_id' => $booking->id]);
+            $result = $this->traveloproService->orderTicket($request->uniqueId, $booking->id);
 
-        if (isset($result['status']) && $result['status'] === 'error') {
-            Log::error('Travelopro Order Ticket Service Error', ['error' => $result, 'booking_id' => $booking->id]);
-            return $this->apiResponse(true, $result['message'], $result['details'] ?? $result['error'], null, 500);
+            if (isset($result['status']) && $result['status'] === 'error') {
+                Log::error('Travelopro Order Ticket Service Error', ['error' => $result, 'booking_id' => $booking->id]);
+                return $this->apiResponse(true, $result['message'], $result['details'] ?? $result['error'], null, 500);
+            }
         }
 
         try {
