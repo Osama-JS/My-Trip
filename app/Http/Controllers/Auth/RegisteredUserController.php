@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Rules\AllowedEmailDomain;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -41,7 +42,7 @@ class RegisteredUserController extends Controller
         $validator = Validator::make($request->all(), [
             'first_name'   => ['required', 'string', 'max:100'],
             'last_name'    => ['required', 'string', 'max:100'],
-            'email'        => ['required', 'string', 'lowercase', 'email', 'max:255'],
+            'email'        => ['required', 'string', 'lowercase', 'email', 'max:255', new AllowedEmailDomain()],
             'phone'        => ['required', 'string', 'max:20'],
             'country_code' => ['required', 'string', 'max:10'],
             'password'     => ['required', 'confirmed', Rules\Password::defaults()],

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Services\EmailWhitelistService;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
@@ -46,6 +47,15 @@ class LoginRequest extends FormRequest
 
             throw ValidationException::withMessages([
                 'email' => trans('auth.failed'),
+            ]);
+        }
+
+        $user = Auth::user();
+        $whitelist = app(EmailWhitelistService::class);
+        if ($user && !$whitelist->isUserAllowedToLogin($user)) {
+            Auth::logout();
+            throw ValidationException::withMessages([
+                'email' => $whitelist->getErrorMessage(),
             ]);
         }
 

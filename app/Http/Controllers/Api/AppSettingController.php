@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Services\EmailWhitelistService;
 use Illuminate\Http\Request;
 use OpenApi\Attributes as OA;
 
@@ -47,6 +48,8 @@ class AppSettingController extends Controller
     )]
     public function index()
     {
+        $whitelist = app(EmailWhitelistService::class);
+
         $settings = [
             'maintenance_mode' => (bool) Setting::get('maintenance_mode', '0'),
             'app_min_version' => Setting::get('app_min_version', '1.0.0'),
@@ -58,6 +61,9 @@ class AppSettingController extends Controller
             'dev_mode_banner_status' => (bool) Setting::get('dev_mode_banner_status', '0'),
             'dev_mode_banner_text' => app()->getLocale() == 'ar' ? Setting::get('dev_mode_banner_text_ar', 'الموقع قيد التطوير والتجربة') : Setting::get('dev_mode_banner_text_en', 'The site is under development and testing'),
             'insurance_enabled' => Setting::get('insurance_enabled', '1') === '1',
+            'email_whitelist_enabled' => $whitelist->isEnabled(),
+            'email_whitelist_enforce_on_login' => $whitelist->isLoginEnforced(),
+            'allowed_email_domains' => $whitelist->getAllowedDomains(),
         ];
 
         return $this->apiResponse(false, __('App settings retrieved successfully.'), $settings);

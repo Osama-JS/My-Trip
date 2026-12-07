@@ -23,6 +23,16 @@
     </div>
 
     <!-- Main Settings Form & Card -->
+    @if ($errors->any())
+        <div class="alert alert-danger mb-4" role="alert">
+            <ul class="mb-0 ps-3">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <form id="settings-form" action="{{ route('admin.settings.update') }}" method="POST" enctype="multipart/form-data">
         @csrf
         
@@ -63,6 +73,11 @@
                     <li class="nav-item">
                         <button class="nav-link px-3 py-2 font-bold text-sm" data-bs-toggle="tab" data-bs-target="#payments" type="button" role="tab">
                             <i class="fa-solid fa-credit-card me-1"></i> {{ app()->getLocale() == 'ar' ? 'بوابات الدفع' : 'Payment Gateways' }}
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link px-3 py-2 font-bold text-sm" data-bs-toggle="tab" data-bs-target="#email-whitelist" type="button" role="tab">
+                            <i class="fa-solid fa-shield-halved me-1"></i> {{ __('Email Whitelist') }}
                         </button>
                     </li>
                 </ul>
@@ -278,6 +293,81 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- 8. Email Whitelist -->
+                    @php
+                        $whitelistEnabledVal = old('email_whitelist_enabled', \App\Models\Setting::get('email_whitelist_enabled', '0'));
+                        $whitelistLoginVal = old('email_whitelist_enforce_on_login', \App\Models\Setting::get('email_whitelist_enforce_on_login', '0'));
+                        $whitelistDomainsVal = old('email_whitelist_domains', \App\Models\Setting::get('email_whitelist_domains', '[]'));
+                    @endphp
+                    <div class="tab-pane fade" id="email-whitelist" role="tabpanel">
+                        <h6 class="font-bold text-xs text-uppercase text-primary mb-3">
+                            <i class="fa-solid fa-shield-halved me-1"></i> {{ __('Email Domain Whitelist') }}
+                        </h6>
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <div class="p-3 rounded-lg border d-flex align-items-center justify-content-between gap-3 h-100" style="background: var(--bg-input); border-color: var(--border-light) !important;">
+                                    <div>
+                                        <div class="font-bold text-sm" style="color: var(--text-main);">{{ __('Enable Email Domain Whitelist') }}</div>
+                                        <small class="text-muted">{{ __('Only allow registration with email domains listed below.') }}</small>
+                                    </div>
+                                    <div class="form-check form-switch mb-0">
+                                        <input type="hidden" name="email_whitelist_enabled" value="0">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="email_whitelist_enabled" name="email_whitelist_enabled" value="1" {{ $whitelistEnabledVal == '1' ? 'checked' : '' }} style="width: 3em; height: 1.5em; cursor: pointer;">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="p-3 rounded-lg border d-flex align-items-center justify-content-between gap-3 h-100" style="background: var(--bg-input); border-color: var(--border-light) !important;">
+                                    <div>
+                                        <div class="font-bold text-sm" style="color: var(--text-main);">{{ __('Also Enforce on Customer Login') }}</div>
+                                        <small class="text-muted">{{ __('Admins and agents are always exempt from this restriction to prevent accidental lockout.') }}</small>
+                                    </div>
+                                    <div class="form-check form-switch mb-0">
+                                        <input type="hidden" name="email_whitelist_enforce_on_login" value="0">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="email_whitelist_enforce_on_login" name="email_whitelist_enforce_on_login" value="1" {{ $whitelistLoginVal == '1' ? 'checked' : '' }} style="width: 3em; height: 1.5em; cursor: pointer;">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-4 rounded-xl border" style="background: var(--bg-input); border-color: var(--border-light) !important;">
+                            <label class="form-label font-bold text-xs mb-2" for="email_whitelist_domain_entry">
+                                {{ __('Allowed Email Domains') }}
+                            </label>
+
+                            <div class="input-group mb-2" dir="ltr">
+                                <span class="input-group-text">@</span>
+                                <input type="text" id="email_whitelist_domain_entry" class="form-control" placeholder="gmail.com" autocomplete="off">
+                                <button type="button" id="btn_add_whitelist_domain" class="btn btn-primary">
+                                    <i class="fa-solid fa-plus me-1"></i> {{ __('Add Domain') }}
+                                </button>
+                            </div>
+                            <small class="text-muted d-block mb-3">{{ __('Type a domain like gmail.com or @gmail.com and press Add or Enter.') }}</small>
+
+                            <div id="email_whitelist_client_error" class="text-danger text-xs font-bold mb-2" style="display: none;"></div>
+
+                            <div class="mb-3">
+                                <small class="text-muted font-bold d-block mb-2">{{ __('Quick Add Common Domains') }}</small>
+                                <div class="d-flex flex-wrap gap-2" dir="ltr">
+                                    @foreach(['gmail.com', 'outlook.com', 'hotmail.com', 'yahoo.com', 'icloud.com', 'live.com'] as $presetDomain)
+                                        <button type="button" class="btn btn-sm btn-outline-secondary js-whitelist-preset" data-domain="{{ $presetDomain }}">
+                                            + &#64;{{ $presetDomain }}
+                                        </button>
+                                    @endforeach
+                                </div>
+                            </div>
+
+                            <input type="hidden" name="email_whitelist_domains" id="email_whitelist_domains_input" value="{{ $whitelistDomainsVal }}">
+
+                            <div class="p-3 rounded-lg border" style="background: var(--bg-card); border-color: var(--border-light) !important; min-height: 60px;">
+                                <span id="email_whitelist_empty_hint" class="text-muted text-xs" style="display: none;">{{ __('No domains added yet.') }}</span>
+                                <div id="email_whitelist_chips" class="d-flex flex-wrap gap-2"></div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -304,4 +394,5 @@
         }
     }
 </script>
+@include('admin.settings.partials.email_whitelist_scripts')
 @endpush

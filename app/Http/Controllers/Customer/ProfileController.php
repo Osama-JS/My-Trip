@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
+use App\Rules\AllowedEmailDomain;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -42,7 +43,7 @@ class ProfileController extends Controller
         $request->validate([
             'first_name' => 'required|string|max:100',
             'last_name'  => 'required|string|max:100',
-            'email'      => 'required|string|email|max:255|unique:users,email,' . $user->id,
+            'email'      => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $user->id, new AllowedEmailDomain()],
             'gender'     => 'nullable|in:male,female',
             'date_of_birth' => 'nullable|date',
         ]);

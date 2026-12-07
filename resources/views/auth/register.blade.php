@@ -7,6 +7,10 @@
     $secretKey = \App\Models\Setting::get('auth_maintenance_secret');
     $isBypassed = !empty($secretKey) && request()->query('secret') === $secretKey;
     $returnUrl = request('return_url') ?? session('url.intended') ?? '';
+    $whitelistService = app(\App\Services\EmailWhitelistService::class);
+    $whitelistEnabled = $whitelistService->isEnabled();
+    $allowedDomains = $whitelistService->getAllowedDomains();
+    $formattedAllowedDomains = $whitelistService->getFormattedAllowedDomains();
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', $locale) }}" dir="{{ $dir }}" data-theme="light">
@@ -168,6 +172,11 @@
                                         <i class="fas fa-envelope auth-input-icon"></i>
                                         <input type="email" id="guest_email_input" class="auth-input" placeholder="name@example.com" autocomplete="email" required>
                                     </div>
+                                    @if($whitelistEnabled && !empty($allowedDomains))
+                                        <small class="auth-hint" style="display:block;margin-top:6px;font-size:12px;color:var(--auth-muted);">
+                                            <i class="fas fa-info-circle"></i> {{ __('Allowed email domains:') }} <span dir="ltr">{{ $formattedAllowedDomains }}</span>
+                                        </small>
+                                    @endif
                                     <div class="auth-field-error" id="guest_phone_error"></div>
                                 </div>
 
@@ -279,6 +288,11 @@
                                     <i class="fas fa-envelope auth-input-icon"></i>
                                     <input type="email" id="full_email" class="auth-input" value="{{ old('email') }}" placeholder="name@example.com" autocomplete="email" required>
                                 </div>
+                                @if($whitelistEnabled && !empty($allowedDomains))
+                                    <small class="auth-hint" style="display:block;margin-top:6px;font-size:12px;color:var(--auth-muted);">
+                                        <i class="fas fa-info-circle"></i> {{ __('Allowed email domains:') }} <span dir="ltr">{{ $formattedAllowedDomains }}</span>
+                                    </small>
+                                @endif
                             </div>
 
                             <div class="auth-form-group">
@@ -460,6 +474,19 @@ $(function () {
     const otpMethod = @json($otpMethod);
     const returnUrl = @json($returnUrl);
     const csrfToken = @json(csrf_token());
+    const whitelistEnabled = @json($whitelistEnabled);
+    const allowedDomains = @json($allowedDomains);
+    const whitelistErrorMsg = @json($whitelistEnabled && !empty($allowedDomains) ? $whitelistService->getErrorMessage() : '');
+
+    function isEmailDomainAllowed(email) {
+        if (!whitelistEnabled || !Array.isArray(allowedDomains) || allowedDomains.length === 0) {
+            return true;
+        }
+        const atIndex = email.lastIndexOf('@');
+        if (atIndex === -1) return false;
+        const domain = email.slice(atIndex + 1).trim().toLowerCase();
+        return allowedDomains.includes(domain);
+    }
 
     const guestTimer = AuthUI.createResendTimer({
         btnId: 'btn-guest-resend-otp',
@@ -495,6 +522,10 @@ $(function () {
             const email = ($('#guest_email_input').val() || '').trim();
             if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
                 showError('#guest_phone_error', @json(__('Please enter a valid email address')));
+                return;
+            }
+            if (!isEmailDomainAllowed(email)) {
+                showError('#guest_phone_error', whitelistErrorMsg);
                 return;
             }
             payload = { email: email, _token: csrfToken };
@@ -626,6 +657,14 @@ $(function () {
 
         if (!fname || !lname || !email || !pass || !passConf || !phone) {
             showError('#full_error_msg', @json(__('Please fill all required fields')));
+            return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            showError('#full_error_msg', @json(__('Please enter a valid email address')));
+            return;
+        }
+        if (!isEmailDomainAllowed(email)) {
+            showError('#full_error_msg', whitelistErrorMsg);
             return;
         }
         if (pass.length < 8) {

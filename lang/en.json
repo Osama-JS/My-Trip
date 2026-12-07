@@ -3628,5 +3628,20 @@
     "Overwing Area": "Overwing Area",
     "Emergency Exit Door": "Emergency Exit Door",
     "Lavatory": "Lavatory",
-    "Galley": "Galley"
+    "Galley": "Galley",
+    "Email Whitelist": "Email Whitelist",
+    "Email Domain Whitelist": "Email Domain Whitelist",
+    "Enable Email Domain Whitelist": "Enable Email Domain Whitelist",
+    "Only allow registration with email domains listed below.": "Only allow registration with email domains listed below.",
+    "Also Enforce on Customer Login": "Also Enforce on Customer Login",
+    "Admins and agents are always exempt from this restriction to prevent accidental lockout.": "Admins and agents are always exempt from this restriction to prevent accidental lockout.",
+    "Allowed Email Domains": "Allowed Email Domains",
+    "Allowed email domains:": "Allowed email domains:",
+    "Add Domain": "Add Domain",
+    "Type a domain like gmail.com or @gmail.com and press Add or Enter.": "Type a domain like gmail.com or @gmail.com and press Add or Enter.",
+    "Quick Add Common Domains": "Quick Add Common Domains",
+    "No domains added yet.": "No domains added yet.",
+    "Email domain is not allowed. Allowed domains: :domains": "Email domain is not allowed. Allowed domains: :domains",
+    "Invalid email domain format: :domains": "Invalid email domain format: :domains",
+    "Please add at least one allowed email domain before enabling the whitelist.": "Please add at least one allowed email domain before enabling the whitelist."
 }

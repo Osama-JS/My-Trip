@@ -8,6 +8,10 @@
     $isBypassed = !empty($secretKey) && request()->query('secret') === $secretKey;
     $openEmailTab = $errors->has('email') || $errors->has('password') || old('email') !== null;
     $returnUrl = request('return_url') ?? session('url.intended') ?? '';
+    $whitelistService = app(\App\Services\EmailWhitelistService::class);
+    $whitelistEnabled = $whitelistService->isEnabled();
+    $allowedDomains = $whitelistService->getAllowedDomains();
+    $formattedAllowedDomains = $whitelistService->getFormattedAllowedDomains();
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', $locale) }}" dir="{{ $dir }}" data-theme="light">
@@ -181,6 +185,11 @@
                                         <i class="fas fa-envelope auth-input-icon"></i>
                                         <input type="email" id="email_input" class="auth-input" placeholder="name@example.com" autocomplete="email" required>
                                     </div>
+                                    @if($whitelistEnabled && !empty($allowedDomains))
+                                        <small class="auth-hint" style="display:block;margin-top:6px;font-size:12px;color:var(--auth-muted);">
+                                            <i class="fas fa-info-circle"></i> {{ __('Allowed email domains:') }} <span dir="ltr">{{ $formattedAllowedDomains }}</span>
+                                        </small>
+                                    @endif
                                     <div class="auth-field-error" id="phone_error"></div>
                                 </div>
 

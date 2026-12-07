@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 use App\Models\User;
+use App\Services\EmailWhitelistService;
 use App\Services\WhatsAppService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Hash;
@@ -74,8 +75,16 @@ class AuthenticatedSessionController extends Controller
                 return response()->json(['success' => false, 'message' => __('Validation failed: ') . $validator->errors()->first()], 422);
             }
 
-            $email = $request->email;
+            $email = strtolower(trim($request->email));
             $user = User::where('email', $email)->first();
+
+            $whitelist = app(EmailWhitelistService::class);
+            if (!$user && !$whitelist->isEmailAllowed($email)) {
+                return response()->json(['success' => false, 'message' => $whitelist->getErrorMessage()], 422);
+            }
+            if ($user && !$whitelist->isUserAllowedToLogin($user)) {
+                return response()->json(['success' => false, 'message' => $whitelist->getErrorMessage()], 422);
+            }
             
             $verificationId = (string) rand(100000, 999999);
             try {

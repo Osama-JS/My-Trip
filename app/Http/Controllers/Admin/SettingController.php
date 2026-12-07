@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Setting;
+use App\Services\EmailWhitelistService;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Validation\ValidationException;
 
 class SettingController extends Controller implements HasMiddleware
 {
@@ -56,9 +58,42 @@ class SettingController extends Controller implements HasMiddleware
                 'payment_tamara_enabled'      => 'nullable|in:0,1',
                 'payment_tap_enabled'         => 'nullable|in:0,1',
                 'payment_bank_transfer_enabled' => 'nullable|in:0,1',
+                'email_whitelist_enabled'          => 'nullable|in:0,1',
+                'email_whitelist_enforce_on_login' => 'nullable|in:0,1',
+                'email_whitelist_domains'          => 'nullable|string|max:5000',
             ]);
 
             $data = $request->except(['_token', 'site_logo', 'site_favicon', 'about_story_image']);
+
+            if (
+                $request->has('email_whitelist_enabled')
+                || $request->has('email_whitelist_enforce_on_login')
+                || $request->has('email_whitelist_domains')
+            ) {
+                $whitelistService = app(EmailWhitelistService::class);
+                $parsed = $whitelistService->parseAndValidateDomains($request->input('email_whitelist_domains'));
+
+                if (!empty($parsed['invalid'])) {
+                    throw ValidationException::withMessages([
+                        'email_whitelist_domains' => __('Invalid email domain format: :domains', [
+                            'domains' => implode(', ', $parsed['invalid']),
+                        ]),
+                    ]);
+                }
+
+                $enabled = $request->input('email_whitelist_enabled') === '1' ? '1' : '0';
+                $enforceOnLogin = $request->input('email_whitelist_enforce_on_login') === '1' ? '1' : '0';
+
+                if ($enabled === '1' && empty($parsed['domains'])) {
+                    throw ValidationException::withMessages([
+                        'email_whitelist_domains' => __('Please add at least one allowed email domain before enabling the whitelist.'),
+                    ]);
+                }
+
+                $data['email_whitelist_enabled'] = $enabled;
+                $data['email_whitelist_enforce_on_login'] = $enforceOnLogin;
+                $data['email_whitelist_domains'] = json_encode($parsed['domains']);
+            }
 
             // Update text settings
             foreach ($data as $key => $value) {
@@ -81,6 +116,8 @@ class SettingController extends Controller implements HasMiddleware
             }
 
             return redirect()->back()->with('success', __('Settings updated successfully!'));
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Exception $e) {
             if ($request->ajax()) {
                 return response()->json([

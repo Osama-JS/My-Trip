@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Rules\AllowedEmailDomain;
+use App\Services\EmailWhitelistService;
 use App\Services\MailService;
 use App\Services\WhatsAppService;
 use Illuminate\Http\Request;
@@ -87,7 +89,7 @@ class AuthController extends Controller
         $validator = Validator::make($request->all(), [
             'first_name' => 'required|string|max:100',
             'last_name' => 'required|string|max:100',
-            'email' => 'required|string|email|max:255|unique:users',
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users', new AllowedEmailDomain()],
             'phone' => 'required|string|max:20|unique:users',
             'country_code' => 'nullable|string|max:10',
             'city' => 'nullable|string|max:100',
@@ -287,6 +289,14 @@ class AuthController extends Controller
                 return $this->apiResponse(true, __('Your account has been deactivated. Please contact support.'), null, null, 403);
             }
 
+            $whitelist = app(EmailWhitelistService::class);
+            if (!$user && !$whitelist->isEmailAllowed($email)) {
+                return $this->apiResponse(true, $whitelist->getErrorMessage(), ['email' => [$whitelist->getErrorMessage()]], null, 422);
+            }
+            if ($user && !$whitelist->isUserAllowedToLogin($user)) {
+                return $this->apiResponse(true, $whitelist->getErrorMessage(), ['email' => [$whitelist->getErrorMessage()]], null, 403);
+            }
+
             $verificationId = (string) rand(100000, 999999);
 
             try {
@@ -345,6 +355,14 @@ class AuthController extends Controller
 
             if ($user && ($user->status === 'inactive' || $user->status === 'banned')) {
                 return $this->apiResponse(true, __('Your account has been deactivated. Please contact support.'), null, null, 403);
+            }
+
+            $whitelist = app(EmailWhitelistService::class);
+            if (!$user && !$whitelist->isEmailAllowed($email)) {
+                return $this->apiResponse(true, $whitelist->getErrorMessage(), ['email' => [$whitelist->getErrorMessage()]], null, 422);
+            }
+            if ($user && !$whitelist->isUserAllowedToLogin($user)) {
+                return $this->apiResponse(true, $whitelist->getErrorMessage(), ['email' => [$whitelist->getErrorMessage()]], null, 403);
             }
             
             // Send WhatsApp OTP via Automize
@@ -531,7 +549,7 @@ class AuthController extends Controller
         $validator = Validator::make($request->all(), [
             'first_name' => 'required|string|max:100',
             'last_name' => 'required|string|max:100',
-            'email' => 'required|string|email|max:255|unique:users,email,' . $user->id,
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $user->id, new AllowedEmailDomain()],
             'gender' => 'nullable|string|in:male,female,other',
             'date_of_birth' => 'nullable|date',
         ]);
@@ -731,6 +749,11 @@ class AuthController extends Controller
 
         if (!$user->email_verified_at && !$user->phone_verified_at) {
             return $this->apiResponse(true, __('Please verify your account first.'), ['verified' => false], null, 403);
+        }
+
+        $whitelist = app(EmailWhitelistService::class);
+        if (!$whitelist->isUserAllowedToLogin($user)) {
+            return $this->apiResponse(true, $whitelist->getErrorMessage(), null, null, 403);
         }
 
         $user->update([
