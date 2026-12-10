@@ -64,16 +64,15 @@ class RegisteredUserController extends Controller
             return response()->json(['success' => false, 'message' => __('Email is already registered.')], 422);
         }
 
+        if ($user && !$user->is_guest && $user->status === 'active') {
+            return response()->json(['success' => false, 'message' => __('Phone number is already registered.')], 422);
+        }
+
         $otpMethod = \App\Models\Setting::get('otp_method', 'whatsapp');
+        $expiresAt = Carbon::now()->addMinutes(10);
 
         if ($otpMethod === 'email') {
             $verificationId = (string) rand(100000, 999999);
-            try {
-                \Illuminate\Support\Facades\Mail::to($request->email)->send(new \App\Mail\OtpMail($verificationId));
-            } catch (\Exception $e) {
-                \Illuminate\Support\Facades\Log::error("Email OTP Failed: " . $e->getMessage());
-                return response()->json(['success' => false, 'message' => __('Failed to send OTP email. Please try again later.')], 500);
-            }
         } else {
             $whatsAppService = new WhatsAppService();
             $verificationId = $whatsAppService->startVerification($fullPhone);
@@ -83,13 +82,11 @@ class RegisteredUserController extends Controller
             }
         }
 
-        $expiresAt = Carbon::now()->addMinutes(10);
-
         if (!$user) {
             $user = User::create([
                 'first_name'     => $request->first_name,
                 'last_name'      => $request->last_name,
-                'email'          => $request->email,
+                'email'          => strtolower(trim($request->email)),
                 'phone'          => $phone,
                 'country_code'   => $countryCode,
                 'password'       => Hash::make($request->password),
@@ -100,22 +97,30 @@ class RegisteredUserController extends Controller
                 'otp_expires_at' => $expiresAt,
             ]);
         } else {
-            // User exists, if they were a guest, upgrade them. Otherwise just update OTP.
-            // If they are active and not a guest, this means they already have a full account.
-            if (!$user->is_guest && $user->status === 'active') {
-                return response()->json(['success' => false, 'message' => __('Phone number is already registered.')], 422);
-            }
-
             // Upgrade guest or update pending user
             $user->first_name     = $request->first_name;
             $user->last_name      = $request->last_name;
-            $user->email          = $request->email;
+            $user->email          = strtolower(trim($request->email));
             $user->password       = Hash::make($request->password);
             $user->is_guest       = false;
             $user->status         = 'pending';
             $user->otp_code       = $verificationId; // Store plain verification_id
             $user->otp_expires_at = $expiresAt;
             $user->save();
+        }
+
+        if ($otpMethod === 'email') {
+            try {
+                \Illuminate\Support\Facades\Mail::to($user->email)->queue(new \App\Mail\OtpMail($verificationId));
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error("Register Email OTP Failed: " . $e->getMessage(), [
+                    'exception' => get_class($e),
+                    'email' => $user->email,
+                    'mailer' => config('mail.default'),
+                    'queue_connection' => config('queue.default'),
+                ]);
+                return response()->json(['success' => false, 'message' => __('Failed to send OTP email. Please try again later.')], 500);
+            }
         }
 
         return response()->json(['success' => true]);

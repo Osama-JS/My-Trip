@@ -6,7 +6,7 @@
     $maintenanceMode = \App\Models\Setting::get('auth_maintenance_mode') == '1';
     $secretKey = \App\Models\Setting::get('auth_maintenance_secret');
     $isBypassed = !empty($secretKey) && request()->query('secret') === $secretKey;
-    $openEmailTab = $errors->has('email') || $errors->has('password') || old('email') !== null;
+    $openEmailTab = (isset($errors) && ($errors->has('email') || $errors->has('password'))) || old('email') !== null;
     $returnUrl = request('return_url') ?? session('url.intended') ?? '';
     $whitelistService = app(\App\Services\EmailWhitelistService::class);
     $whitelistEnabled = $whitelistService->isEnabled();

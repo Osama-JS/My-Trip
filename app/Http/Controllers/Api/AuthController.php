@@ -299,13 +299,6 @@ class AuthController extends Controller
 
             $verificationId = (string) rand(100000, 999999);
 
-            try {
-                \Illuminate\Support\Facades\Mail::to($email)->send(new \App\Mail\OtpMail($verificationId));
-            } catch (\Exception $e) {
-                \Illuminate\Support\Facades\Log::error("Email OTP Failed: " . $e->getMessage());
-                return $this->apiResponse(true, __('Failed to send OTP email. Please try again later.'), null, null, 500);
-            }
-
             if (!$user) {
                 // Create Guest User
                 $user = User::create([
@@ -325,6 +318,18 @@ class AuthController extends Controller
                 $user->otp_code = $verificationId;
                 $user->otp_expires_at = Carbon::now()->addMinutes(10);
                 $user->save();
+            }
+
+            try {
+                \Illuminate\Support\Facades\Mail::to($email)->queue(new \App\Mail\OtpMail($verificationId));
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error("Email OTP Failed: " . $e->getMessage(), [
+                    'exception' => get_class($e),
+                    'email' => $email,
+                    'mailer' => config('mail.default'),
+                    'queue_connection' => config('queue.default'),
+                ]);
+                return $this->apiResponse(true, __('Failed to send OTP email. Please try again later.'), null, null, 500);
             }
 
             return $this->apiResponse(false, __('OTP sent successfully to your email.'), null, null, 200);
@@ -357,14 +362,6 @@ class AuthController extends Controller
                 return $this->apiResponse(true, __('Your account has been deactivated. Please contact support.'), null, null, 403);
             }
 
-            $whitelist = app(EmailWhitelistService::class);
-            if (!$user && !$whitelist->isEmailAllowed($email)) {
-                return $this->apiResponse(true, $whitelist->getErrorMessage(), ['email' => [$whitelist->getErrorMessage()]], null, 422);
-            }
-            if ($user && !$whitelist->isUserAllowedToLogin($user)) {
-                return $this->apiResponse(true, $whitelist->getErrorMessage(), ['email' => [$whitelist->getErrorMessage()]], null, 403);
-            }
-            
             // Send WhatsApp OTP via Automize
             $whatsAppService = new WhatsAppService();
             $verificationId = $whatsAppService->startVerification($fullPhone);
@@ -501,7 +498,11 @@ class AuthController extends Controller
         }
 
         // Success
-        $user->phone_verified_at = Carbon::now();
+        if ($otpMethod === 'email') {
+            $user->email_verified_at = $user->email_verified_at ?? Carbon::now();
+        } else {
+            $user->phone_verified_at = $user->phone_verified_at ?? Carbon::now();
+        }
         $user->otp_code = null;
         $user->otp_expires_at = null;
         if ($request->fcm_token) $user->fcm_token = $request->fcm_token;

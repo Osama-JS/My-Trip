@@ -167,7 +167,7 @@ class EmailWhitelistTest extends TestCase
         ])->assertStatus(422);
 
         $this->assertDatabaseMissing('users', ['email' => 'ali@yahoo.com']);
-        Mail::assertNothingSent();
+        Mail::assertNothingQueued();
 
         // Whitelisted domain succeeds
         $this->postJson(route('web.register.request.otp'), [
@@ -181,7 +181,7 @@ class EmailWhitelistTest extends TestCase
         ])->assertOk()->assertJson(['success' => true]);
 
         $this->assertDatabaseHas('users', ['email' => 'ali@gmail.com']);
-        Mail::assertSent(OtpMail::class);
+        Mail::assertQueued(OtpMail::class);
     }
 
     public function test_web_guest_otp_enforces_email_whitelist(): void
@@ -195,14 +195,14 @@ class EmailWhitelistTest extends TestCase
         ])->assertStatus(422);
 
         $this->assertDatabaseMissing('users', ['email' => 'guest@hotmail.com']);
-        Mail::assertNothingSent();
+        Mail::assertNothingQueued();
 
         $this->postJson(route('web.request.otp'), [
             'email' => 'guest@gmail.com',
         ])->assertOk()->assertJson(['success' => true]);
 
         $this->assertDatabaseHas('users', ['email' => 'guest@gmail.com']);
-        Mail::assertSent(OtpMail::class);
+        Mail::assertQueued(OtpMail::class);
     }
 
     public function test_web_login_enforcement_respects_toggle_and_exempts_admin_and_agent(): void
@@ -415,7 +415,7 @@ class EmailWhitelistTest extends TestCase
         $registerHtml = view('auth.register')->render();
         $this->assertStringContainsString('@gmail.com, @outlook.com', $registerHtml);
 
-        $loginHtml = view('auth.login')->render();
+        $loginHtml = view('auth.login', ['errors' => new \Illuminate\Support\ViewErrorBag()])->render();
         $this->assertStringContainsString('email_input', $loginHtml);
 
         $admin = $this->createUser([

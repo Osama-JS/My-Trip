@@ -7,20 +7,29 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Mail\Mailables\Headers;
 use Illuminate\Queue\SerializesModels;
 
-class OtpMail extends Mailable
+class OtpMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
 
-    public $otpCode;
+    public int $tries = 3;
+
+    public array $backoff = [2, 5];
+
+    public string $otpCode;
+
+    public string $otp;
 
     /**
      * Create a new message instance.
      */
     public function __construct($otpCode)
     {
-        $this->otpCode = $otpCode;
+        $code = (string) $otpCode;
+        $this->otpCode = $code;
+        $this->otp = $code;
     }
 
     /**
@@ -29,7 +38,21 @@ class OtpMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Your Flyvio OTP Verification Code',
+            subject: 'Your FlyVio OTP Verification Code',
+        );
+    }
+
+    /**
+     * Get the message headers.
+     */
+    public function headers(): Headers
+    {
+        return new Headers(
+            text: [
+                'X-Auto-Response-Suppress' => 'All',
+                'Auto-Submitted' => 'auto-generated',
+                'X-Mailer' => 'FlyVio System',
+            ],
         );
     }
 
@@ -39,7 +62,12 @@ class OtpMail extends Mailable
     public function content(): Content
     {
         return new Content(
-            markdown: 'emails.auth.otp',
+            view: 'emails.otp',
+            text: 'emails.otp_text',
+            with: [
+                'otp' => $this->otp,
+                'otpCode' => $this->otpCode,
+            ],
         );
     }
 

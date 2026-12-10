@@ -85,40 +85,10 @@ class AuthenticatedSessionController extends Controller
             if ($user && !$whitelist->isUserAllowedToLogin($user)) {
                 return response()->json(['success' => false, 'message' => $whitelist->getErrorMessage()], 422);
             }
-            
+
             $verificationId = (string) rand(100000, 999999);
-            try {
-                \Illuminate\Support\Facades\Mail::to($email)->send(new \App\Mail\OtpMail($verificationId));
-            } catch (\Exception $e) {
-                \Illuminate\Support\Facades\Log::error("Email OTP Failed: " . $e->getMessage());
-                return response()->json(['success' => false, 'message' => __('Failed to send OTP email. Please try again later.')], 500);
-            }
-        } else {
-            $validator = Validator::make($request->all(), [
-                'phone' => 'required|string|max:20',
-                'country_code' => 'required|string|max:10',
-            ]);
 
-            if ($validator->fails()) {
-                return response()->json(['success' => false, 'message' => __('Validation failed.')], 422);
-            }
-
-            $phone = ltrim($request->phone, '0');
-            $countryCode = '+' . ltrim($request->country_code, '+');
-            $fullPhone = ltrim($countryCode, '+') . $phone;
-            
-            $user = User::where('phone', $phone)->where('country_code', $countryCode)->first();
-
-            $whatsAppService = new WhatsAppService();
-            $verificationId = $whatsAppService->startVerification($fullPhone);
-
-            if (!$verificationId) {
-                return response()->json(['success' => false, 'message' => __('Failed to send OTP. Please try again later.')], 500);
-            }
-        }
-
-        if (!$user) {
-            if ($otpMethod === 'email') {
+            if (!$user) {
                 $user = User::create([
                     'email' => $email,
                     'phone' => null,
@@ -133,20 +103,62 @@ class AuthenticatedSessionController extends Controller
                     'status' => 'active'
                 ]);
             } else {
-                $user = User::create([
-                    'phone' => $phone,
-                    'country_code' => $countryCode,
-                    'email' => $phone . '@guest.flyvio.com',
-                    'first_name' => 'Guest',
-                    'last_name' => 'User',
-                    'password' => Hash::make(\Illuminate\Support\Str::random(16)),
-                    'user_type' => User::TYPE_CUSTOMER,
-                    'is_guest' => true,
-                    'otp_code' => $verificationId, // Store plain verification_id
-                    'otp_expires_at' => Carbon::now()->addMinutes(10),
-                    'status' => 'active'
-                ]);
+                $user->otp_code = $verificationId;
+                $user->otp_expires_at = Carbon::now()->addMinutes(10);
+                $user->save();
             }
+
+            try {
+                \Illuminate\Support\Facades\Mail::to($email)->queue(new \App\Mail\OtpMail($verificationId));
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error("Web Email OTP Failed: " . $e->getMessage(), [
+                    'exception' => get_class($e),
+                    'email' => $email,
+                    'mailer' => config('mail.default'),
+                    'queue_connection' => config('queue.default'),
+                ]);
+                return response()->json(['success' => false, 'message' => __('Failed to send OTP email. Please try again later.')], 500);
+            }
+
+            return response()->json(['success' => true]);
+        } else {
+            $validator = Validator::make($request->all(), [
+                'phone' => 'required|string|max:20',
+                'country_code' => 'required|string|max:10',
+            ]);
+
+            if ($validator->fails()) {
+                return response()->json(['success' => false, 'message' => __('Validation failed.')], 422);
+            }
+
+            $phone = ltrim($request->phone, '0');
+            $countryCode = '+' . ltrim($request->country_code, '+');
+            $fullPhone = ltrim($countryCode, '+') . $phone;
+
+            $user = User::where('phone', $phone)->where('country_code', $countryCode)->first();
+
+            $whatsAppService = new WhatsAppService();
+            $verificationId = $whatsAppService->startVerification($fullPhone);
+
+            if (!$verificationId) {
+                return response()->json(['success' => false, 'message' => __('Failed to send OTP. Please try again later.')], 500);
+            }
+        }
+
+        if (!$user) {
+            $user = User::create([
+                'phone' => $phone,
+                'country_code' => $countryCode,
+                'email' => $phone . '@guest.flyvio.com',
+                'first_name' => 'Guest',
+                'last_name' => 'User',
+                'password' => Hash::make(\Illuminate\Support\Str::random(16)),
+                'user_type' => User::TYPE_CUSTOMER,
+                'is_guest' => true,
+                'otp_code' => $verificationId, // Store plain verification_id
+                'otp_expires_at' => Carbon::now()->addMinutes(10),
+                'status' => 'active'
+            ]);
         } else {
             $user->otp_code = $verificationId; // Store plain verification_id
             $user->otp_expires_at = Carbon::now()->addMinutes(10);
@@ -174,7 +186,7 @@ class AuthenticatedSessionController extends Controller
             }
 
             $user = User::where('email', $request->email)->first();
-            
+
             if (!$user) {
                 return response()->json(['success' => false, 'message' => __('User not found.')], 404);
             }

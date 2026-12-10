@@ -26,7 +26,7 @@ class ExportTraveloproCertificationLogs extends Command
     {
         $timestamp = now()->format('Ymd_His');
         $baseDir = $this->option('output')
-            ?: storage_path("app/certification_logs/flyvio_trawex_certification_{$timestamp}");
+            ?: storage_path("app/certification_logs/flyvio_certification_{$timestamp}");
 
         File::ensureDirectoryExists($baseDir . DIRECTORY_SEPARATOR . 'Flights');
         File::ensureDirectoryExists($baseDir . DIRECTORY_SEPARATOR . 'Hotels');
@@ -48,13 +48,6 @@ class ExportTraveloproCertificationLogs extends Command
 
         $this->info('Exporting Hotel API Certification Logs...');
         $manifest['hotels'] = $this->exportHotelLogs($baseDir . DIRECTORY_SEPARATOR . 'Hotels');
-
-        // Copy API Integration Flowchart HTML if present in docs/
-        $flowchartPath = base_path('docs/trawex_api_integration_flowchart.html');
-        if (File::exists($flowchartPath)) {
-            File::copy($flowchartPath, $baseDir . DIRECTORY_SEPARATOR . 'FlyVio_API_Integration_Flowchart.html');
-            $this->info('Included FlyVio_API_Integration_Flowchart.html in export package.');
-        }
 
         File::put(
             $baseDir . DIRECTORY_SEPARATOR . 'MANIFEST.json',
@@ -182,12 +175,20 @@ class ExportTraveloproCertificationLogs extends Command
 
             $step = 1;
             $exportedActions = [];
+            $seenActions = [];
             foreach ($logs as $log) {
                 // CRITICAL Trawex Certification Rule: NEVER include Ticket Order API logs for LCC bookings
                 if ($isLcc && in_array($log->action, ['orderTicket', 'ticket_order'], true)) {
                     $this->warn("  [{$folderName}] Skipped legacy Ticket Order log #{$log->id} (LCC booking).");
                     continue;
                 }
+
+                // Deduplicate repeated identical actions (e.g. multiple getTripDetails page refreshes)
+                $actionKey = strtolower((string) $log->action);
+                if (isset($seenActions[$actionKey])) {
+                    continue;
+                }
+                $seenActions[$actionKey] = true;
 
                 $this->writeLogPair($targetDir, $step++, $log);
                 $exportedActions[] = [
@@ -322,7 +323,14 @@ class ExportTraveloproCertificationLogs extends Command
 
         $step = 1;
         $exportedActions = [];
+        $seenActions = [];
         foreach ($logs as $log) {
+            $actionKey = strtolower((string) $log->action);
+            if (isset($seenActions[$actionKey])) {
+                continue;
+            }
+            $seenActions[$actionKey] = true;
+
             $this->writeLogPair($targetDir, $step++, $log);
             $exportedActions[] = [
                 'action'      => $log->action,

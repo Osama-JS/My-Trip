@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
-use App\Mail\otpMail;
+use App\Mail\OtpMail;
 use App\Mail\WelcomeMail;
 use App\Mail\PasswordResetMail;
 use App\Mail\AnnouncementMail;
@@ -16,24 +16,28 @@ class MailService
     /**
      * Send Verification OTP to user.
      */
-    public function sendVerificationOtp(User $user, int $otp): void
+    public function sendVerificationOtp(User $user, int|string $otp): void
     {
         try {
-            Mail::to($user->email)->send(new otpMail($otp));
-        } catch (\Exception $e) {
-            Log::error("Failed to send verification OTP to {$user->email}: " . $e->getMessage());
+            Mail::to($user->email)->queue(new OtpMail((string) $otp));
+        } catch (\Throwable $e) {
+            Log::error("Failed to send verification OTP to {$user->email}: " . $e->getMessage(), [
+                'exception' => get_class($e),
+            ]);
         }
     }
 
     /**
      * Send Password Reset OTP to user.
      */
-    public function sendPasswordResetOtp(User $user, int $otp): void
+    public function sendPasswordResetOtp(User $user, int|string $otp): void
     {
         try {
-            Mail::to($user->email)->send(new PasswordResetMail($otp));
-        } catch (\Exception $e) {
-            Log::error("Failed to send password reset OTP to {$user->email}: " . $e->getMessage());
+            Mail::to($user->email)->queue(new PasswordResetMail($otp));
+        } catch (\Throwable $e) {
+            Log::error("Failed to send password reset OTP to {$user->email}: " . $e->getMessage(), [
+                'exception' => get_class($e),
+            ]);
         }
     }
 
@@ -43,9 +47,11 @@ class MailService
     public function sendWelcomeEmail(User $user): void
     {
         try {
-            Mail::to($user->email)->send(new WelcomeMail($user->name));
-        } catch (\Exception $e) {
-            Log::error("Failed to send welcome email to {$user->email}: " . $e->getMessage());
+            Mail::to($user->email)->queue(new WelcomeMail($user->name));
+        } catch (\Throwable $e) {
+            Log::error("Failed to send welcome email to {$user->email}: " . $e->getMessage(), [
+                'exception' => get_class($e),
+            ]);
         }
     }
 
@@ -55,9 +61,11 @@ class MailService
     public function sendAnnouncement(User $user, string $title, string $content, string $buttonUrl = null, string $buttonText = null): void
     {
         try {
-            Mail::to($user->email)->send(new AnnouncementMail($title, $content, $buttonUrl, $buttonText));
-        } catch (\Exception $e) {
-            Log::error("Failed to send announcement to {$user->email}: " . $e->getMessage());
+            Mail::to($user->email)->queue(new AnnouncementMail($title, $content, $buttonUrl, $buttonText));
+        } catch (\Throwable $e) {
+            Log::error("Failed to send announcement to {$user->email}: " . $e->getMessage(), [
+                'exception' => get_class($e),
+            ]);
         }
     }
 
