@@ -233,25 +233,26 @@
         <line x1="460" y1="74" x2="460" y2="104" stroke="#041741" stroke-width="2" marker-end="url(#arrow)"/>
 
         <!-- Step 2: Revalidate -->
-        <rect x="270" y="106" width="380" height="62" rx="10" fill="#ffffff" stroke="#041741" stroke-width="2"/>
-        <text x="460" y="129" text-anchor="middle" fill="#041741" font-size="13" font-weight="700">2. Fare Revalidation (Mandatory)</text>
-        <text x="460" y="147" text-anchor="middle" fill="#334155" font-size="11.5">POST /revalidate  (session_id, fare_source_code)</text>
-        <text x="460" y="161" text-anchor="middle" fill="#64748b" font-size="10.5">Verifies live fare, FareType (Public/Private vs WebFare), passport rules</text>
+        <rect x="255" y="106" width="410" height="66" rx="10" fill="#fdf6e3" stroke="#d9a01c" stroke-width="2.2"/>
+        <text x="460" y="128" text-anchor="middle" fill="#041741" font-size="13" font-weight="700">2. Fare Revalidation (Mandatory)</text>
+        <text x="460" y="146" text-anchor="middle" fill="#334155" font-size="11.5">POST /revalidate  (session_id, search fareSourceCode)</text>
+        <text x="460" y="162" text-anchor="middle" fill="#92400e" font-size="10.5" font-weight="700">&rarr; Returns UPDATED Revalidated fareSourceCode &amp; FareType</text>
 
-        <!-- Optional side calls: Fare Rules & Extra Services -->
-        <line x1="650" y1="137" x2="705" y2="137" stroke="#64748b" stroke-width="1.6" stroke-dasharray="5,3" marker-end="url(#arrow-gray)"/>
-        <rect x="708" y="98" width="196" height="78" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4,3"/>
-        <text x="806" y="119" text-anchor="middle" fill="#334155" font-size="11.5" font-weight="700">Optional Pre-Book APIs</text>
-        <text x="806" y="138" text-anchor="middle" fill="#475569" font-size="10.5">&bull; POST /fare_rules</text>
-        <text x="806" y="155" text-anchor="middle" fill="#475569" font-size="10.5">&bull; POST /extra_services</text>
-        <text x="806" y="169" text-anchor="middle" fill="#64748b" font-size="9.5">(Baggage, Meals, Seats)</text>
+        <!-- Pre-Book calls using Revalidated fareSourceCode -->
+        <line x1="665" y1="139" x2="706" y2="139" stroke="#041741" stroke-width="1.8" marker-end="url(#arrow)"/>
+        <rect x="708" y="96" width="200" height="86" rx="8" fill="#ffffff" stroke="#041741" stroke-width="1.8"/>
+        <text x="808" y="116" text-anchor="middle" fill="#041741" font-size="11" font-weight="700">Pre-Book APIs (Revalidated Code)</text>
+        <text x="808" y="134" text-anchor="middle" fill="#334155" font-size="10.5">&bull; POST /fare_rules</text>
+        <text x="808" y="150" text-anchor="middle" fill="#334155" font-size="10.5">&bull; POST /extra_services</text>
+        <text x="808" y="166" text-anchor="middle" fill="#0b6e4f" font-size="9.5" font-weight="700">Uses Revalidated fareSourceCode</text>
+        <text x="808" y="177" text-anchor="middle" fill="#64748b" font-size="9">(Tariff Rules, Baggage, Meals, Seats)</text>
 
-        <line x1="460" y1="168" x2="460" y2="198" stroke="#041741" stroke-width="2" marker-end="url(#arrow)"/>
+        <line x1="460" y1="172" x2="460" y2="198" stroke="#041741" stroke-width="2" marker-end="url(#arrow)"/>
 
         <!-- Step 3: Create Booking -->
-        <rect x="270" y="200" width="380" height="64" rx="10" fill="#ffffff" stroke="#041741" stroke-width="2"/>
-        <text x="460" y="223" text-anchor="middle" fill="#041741" font-size="13" font-weight="700">3. Create Flight Booking (PNR / Reservation)</text>
-        <text x="460" y="241" text-anchor="middle" fill="#334155" font-size="11.5">POST /booking  (Passenger details, ancillaries, fareType)</text>
+        <rect x="255" y="200" width="410" height="64" rx="10" fill="#ffffff" stroke="#041741" stroke-width="2"/>
+        <text x="460" y="222" text-anchor="middle" fill="#041741" font-size="13" font-weight="700">3. Create Flight Booking (PNR / Reservation)</text>
+        <text x="460" y="240" text-anchor="middle" fill="#334155" font-size="11.5">POST /booking  (Revalidated fareSourceCode, Pax, Ancillaries)</text>
         <text x="460" y="255" text-anchor="middle" fill="#64748b" font-size="10.5">Persists UniqueID, TicketingTimeLimit, fare_type &amp; is_lcc flag</text>
         <line x1="460" y1="264" x2="460" y2="294" stroke="#041741" stroke-width="2" marker-end="url(#arrow)"/>
 
@@ -306,10 +307,11 @@
     </div>
 
     <div class="callout">
-      <strong>Certification Compliance Note (Non-LCC Ticket Order Policy):</strong>
-      FlyVio inspects <code>FareType</code> (<code>WebFare</code> vs. <code>Public</code>/<code>Private</code>), <code>IsLCC</code>, and booking confirmation status inside <code>TraveloproService::isLccBooking()</code> prior to ticketing.
+      <strong>Certification Compliance Notes (Revalidated fareSourceCode &amp; Non-LCC Ticket Order Policy):</strong><br>
+      1. <strong>Revalidated <code>fareSourceCode</code> Propagation:</strong> FlyVio extracts the updated <code>fareSourceCode</code> returned by <code>POST /revalidate</code> and enforces passing that exact revalidated code to all subsequent <code>POST /fare_rules</code>, <code>POST /extra_services</code>, and <code>POST /booking</code> requests.<br>
+      2. <strong>Non-LCC Ticket Order Rule:</strong> FlyVio inspects <code>FareType</code> (<code>WebFare</code> vs. <code>Public</code>/<code>Private</code>), <code>IsLCC</code>, and booking status via <code>TraveloproService::isLccBooking()</code>.
       <span class="pill-nonlcc">Non-LCC</span> bookings invoke <code>POST /ticket_order</code> after payment confirmation, whereas
-      <span class="pill-lcc">LCC / WebFare</span> bookings bypass <code>POST /ticket_order</code> completely and proceed directly to <code>POST /trip_details</code>.
+      <span class="pill-lcc">LCC / WebFare</span> bookings skip <code>POST /ticket_order</code> completely and proceed directly to <code>POST /trip_details</code>.
     </div>
   </div>
 </section>
@@ -360,7 +362,7 @@
         <text x="810" y="52" text-anchor="middle" fill="#475569" font-size="10">&bull; GET /moreResultsPagination</text>
         <text x="810" y="66" text-anchor="middle" fill="#475569" font-size="10">&bull; POST /filterResults</text>
 
-        <line x1="460" y1="76" x2="460" y2="108" stroke="#041741" stroke-width="2" marker-end="url(#arrow2)"/>
+        <line x1="460" y1="76" x2="460" y2="92" stroke="#041741" stroke-width="2"/>
 
         <!-- Step 2: Hotel Content & Room Rates -->
         <rect x="130" y="110" width="305" height="62" rx="10" fill="#ffffff" stroke="#041741" stroke-width="2"/>
@@ -381,12 +383,12 @@
         <polyline points="282,172 282,194 460,194 460,212" fill="none" stroke="#041741" stroke-width="2" marker-end="url(#arrow2)"/>
         <polyline points="637,172 637,194 460,194" fill="none" stroke="#041741" stroke-width="2"/>
 
-        <!-- Step 3: Check Room Rates -->
-        <rect x="260" y="214" width="400" height="60" rx="10" fill="#ffffff" stroke="#041741" stroke-width="2"/>
-        <text x="460" y="237" text-anchor="middle" fill="#041741" font-size="13" font-weight="700">3. Check Room Rates &amp; Rate Rules (Revalidate)</text>
-        <text x="460" y="255" text-anchor="middle" fill="#334155" font-size="11.5">POST /get_rate_rules  (sessionId, productId, tokenId, rateBasisId)</text>
-        <text x="460" y="268" text-anchor="middle" fill="#64748b" font-size="10">Confirms live room availability, final rate &amp; cancellation policy</text>
-        <line x1="460" y1="274" x2="460" y2="304" stroke="#041741" stroke-width="2" marker-end="url(#arrow2)"/>
+        <!-- Step 3: Room Rate Rules (Mandatory) -->
+        <rect x="235" y="214" width="450" height="64" rx="10" fill="#fdf6e3" stroke="#d9a01c" stroke-width="2.2"/>
+        <text x="460" y="236" text-anchor="middle" fill="#041741" font-size="13" font-weight="700">3. Room Rate Rules API (Mandatory Before Booking)</text>
+        <text x="460" y="254" text-anchor="middle" fill="#334155" font-size="11.5">POST /hotel-api-v6/get_rate_rules  (sessionId, productId, tokenId, rateBasisId)</text>
+        <text x="460" y="269" text-anchor="middle" fill="#92400e" font-size="10" font-weight="700">Retrieves latest live fare, cancellation/booking rules &amp; availability before hotel_book</text>
+        <line x1="460" y1="278" x2="460" y2="304" stroke="#041741" stroke-width="2" marker-end="url(#arrow2)"/>
 
         <!-- Step 4: Guest Validation + Payment -->
         <rect x="260" y="306" width="400" height="58" rx="10" fill="#eef2ff" stroke="#1e3a8a" stroke-width="1.8"/>
@@ -414,6 +416,12 @@
           Check Charge: POST /hotel_cancel_charge  &rarr;  Execute Cancel: POST /cancel  &rarr;  Wallet Refund &amp; Email
         </text>
       </svg>
+    </div>
+
+    <div class="callout">
+      <strong>Certification Compliance Note (Mandatory Hotel Room Rate Rules):</strong>
+      After retrieving room rates via <code>POST /get_room_rates</code>, FlyVio always invokes
+      <code>POST https://travelnext.works/api/hotel-api-v6/get_rate_rules</code> (logged as <code>Check Room Rates</code> in <code>hotel_api_logs</code>) to verify latest live pricing, cancellation rules, and availability prior to executing <code>POST /hotel_book</code>.
     </div>
 
     <table>

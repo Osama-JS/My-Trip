@@ -356,6 +356,12 @@ class FlightController extends Controller
             $result['AirRevalidateResponse']['AirRevalidateResult']['IsPassportMandatory'] = $isPassport ?? false;
         }
 
+        // Inject the updated revalidated FareSourceCode at root so mobile/API clients pass it to extra_services, fare_rules & booking
+        $revalidatedFareSourceCode = $this->traveloproService->extractRevalidatedFareSourceCode($result);
+        if (!empty($revalidatedFareSourceCode)) {
+            $result['fare_source_code'] = $revalidatedFareSourceCode;
+        }
+
         // Inject Inbound Fare Source Code if present (for Domestic Round-Trip)
         $resultInbound = $result['AirRevalidateResponse']['AirRevalidateResultInbound'] ?? null;
         if ($resultInbound) {
@@ -1530,11 +1536,12 @@ class FlightController extends Controller
                 }
             }
 
-            $newFareSourceCode = null;
+            $newFareSourceCode = $result['_resolved_fare_source_code'] ?? null;
+            unset($result['_resolved_fare_source_code']);
 
-            // If no detailed textual rules were returned (common on unvalidated search fares like Gulf Air GF),
-            // auto-revalidate the fare with validateFare to obtain the official GDS pricing and full tariff rule categories!
-            if (!$hasValidText) {
+            // If no detailed textual rules were returned and we haven't already resolved a new revalidated code,
+            // fallback to revalidating once more to obtain official GDS tariff rules.
+            if (!$hasValidText && empty($newFareSourceCode)) {
                 try {
                     $revalidate = $this->traveloproService->validateFare([
                         'session_id' => $sessionId,

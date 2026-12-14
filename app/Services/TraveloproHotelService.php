@@ -550,7 +550,7 @@ class TraveloproHotelService
     }
 
     /**
-     * Check Room Rates (Revalidate).
+     * Check Room Rates / Room Rate Rules (Revalidate via get_rate_rules).
      */
     public function checkRoomRates(array $data)
     {
@@ -559,13 +559,62 @@ class TraveloproHotelService
 
         // Requires rateBasisId, sessionId, productId, tokenId
         $response = $this->sendRequest('get_rate_rules', $data, 'Check Room Rates');
-        
-        // Apply Margin to revalidated price
+
+        // Apply Margin to revalidated price across all known Travelopro response shapes
         if (isset($response['rateBasis']['TotalFare']['Amount'])) {
             $response['rateBasis']['TotalFare']['Amount'] = $this->applyHotelMargin($response['rateBasis']['TotalFare']['Amount']);
         }
-        
+        if (!empty($response['roomRates']['perBookingRates']) && is_array($response['roomRates']['perBookingRates'])) {
+            foreach ($response['roomRates']['perBookingRates'] as &$room) {
+                if (isset($room['netPrice'])) {
+                    $room['netPrice'] = $this->applyHotelMargin($room['netPrice']);
+                }
+            }
+            unset($room);
+        } elseif (isset($response['roomRates']['netPrice'])) {
+            $response['roomRates']['netPrice'] = $this->applyHotelMargin($response['roomRates']['netPrice']);
+        }
+
         return $response;
+    }
+
+    /**
+     * Check whether a get_rate_rules response indicates an error or unavailable rate.
+     */
+    public function hasRateRulesError($response): bool
+    {
+        if (!is_array($response) || empty($response)) {
+            return true;
+        }
+        if (isset($response['status']) && $response['status'] === 'error') {
+            return true;
+        }
+        if (!empty($response['status']['errors']) || !empty($response['errors']) || !empty($response['error'])) {
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Extract the latest revalidated price (margin already applied) from get_rate_rules response.
+     */
+    public function extractRevalidatedPrice($response): ?float
+    {
+        if (!is_array($response)) {
+            return null;
+        }
+        $candidates = [
+            $response['rateBasis']['TotalFare']['Amount'] ?? null,
+            $response['roomRates']['perBookingRates'][0]['netPrice'] ?? null,
+            $response['roomRates']['netPrice'] ?? null,
+            $response['netPrice'] ?? null,
+        ];
+        foreach ($candidates as $val) {
+            if ($val !== null && is_numeric($val) && floatval($val) > 0) {
+                return floatval($val);
+            }
+        }
+        return null;
     }
 
     /**

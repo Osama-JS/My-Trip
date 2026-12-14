@@ -20,7 +20,7 @@ class ExportTraveloproCertificationLogs extends Command
                             {--output= : Custom output directory path}
                             {--zip : Also create a ready-to-send ZIP archive}';
 
-    protected $description = 'Export complete Travelopro/Trawex Flight (Non-LCC & LCC) and Hotel API request/response logs for certification.';
+    protected $description = 'Export complete Travelopro Flight (Non-LCC & LCC) and Hotel API request/response logs for certification.';
 
     public function handle(): int
     {
@@ -35,8 +35,9 @@ class ExportTraveloproCertificationLogs extends Command
             'platform'     => 'FlyVio (https://flyvio.net)',
             'generated_at' => now()->toIso8601String(),
             'notes'        => [
-                'Ticket Order API (ticket_order) is included ONLY for applicable Non-LCC flight bookings.',
-                'LCC / WebFare flight bookings are ticketed at booking creation and skip Ticket Order API.',
+                'Flights: fareSourceCode obtained from the Revalidate API response is passed to fare_rules, extra_services, and booking.',
+                'Flights: Ticket Order API (ticket_order) is included ONLY for applicable Non-LCC flight bookings; LCC / WebFare bookings skip ticket_order.',
+                'Hotels: Room Rate Rules API (get_rate_rules) is called after get_room_rates and prior to hotel_book.',
                 'Sensitive user_password fields are masked as ***.',
             ],
             'flights'      => [],
@@ -155,6 +156,9 @@ class ExportTraveloproCertificationLogs extends Command
             if ($bookLog) {
                 $req = $this->decodePayload($bookLog->request_payload);
                 $sessionId = $req['flightBookingInfo']['flight_session_id'] ?? $sessionId;
+                $bookedFareSourceCode = $req['flightBookingInfo']['fare_source_code'] ?? ($req['fare_source_code'] ?? null);
+            } else {
+                $bookedFareSourceCode = null;
             }
 
             // Collect all logs belonging to this session and/or booking
@@ -173,23 +177,12 @@ class ExportTraveloproCertificationLogs extends Command
                 ->orderBy('id', 'asc')
                 ->get();
 
+            // Select the exact matching API chain for this booking (matching the booked revalidated fareSourceCode!)
+            $selectedLogs = $this->selectMatchedFlightChain($logs, $bookLog, $bookedFareSourceCode, $isLcc, $folderName);
+
             $step = 1;
             $exportedActions = [];
-            $seenActions = [];
-            foreach ($logs as $log) {
-                // CRITICAL Trawex Certification Rule: NEVER include Ticket Order API logs for LCC bookings
-                if ($isLcc && in_array($log->action, ['orderTicket', 'ticket_order'], true)) {
-                    $this->warn("  [{$folderName}] Skipped legacy Ticket Order log #{$log->id} (LCC booking).");
-                    continue;
-                }
-
-                // Deduplicate repeated identical actions (e.g. multiple getTripDetails page refreshes)
-                $actionKey = strtolower((string) $log->action);
-                if (isset($seenActions[$actionKey])) {
-                    continue;
-                }
-                $seenActions[$actionKey] = true;
-
+            foreach ($selectedLogs as $log) {
                 $this->writeLogPair($targetDir, $step++, $log);
                 $exportedActions[] = [
                     'action'      => $log->action,
@@ -321,16 +314,11 @@ class ExportTraveloproCertificationLogs extends Command
             ->orderBy('id', 'asc')
             ->get();
 
+        $selectedLogs = $this->selectMatchedHotelChain($logs, $folderName);
+
         $step = 1;
         $exportedActions = [];
-        $seenActions = [];
-        foreach ($logs as $log) {
-            $actionKey = strtolower((string) $log->action);
-            if (isset($seenActions[$actionKey])) {
-                continue;
-            }
-            $seenActions[$actionKey] = true;
-
+        foreach ($selectedLogs as $log) {
             $this->writeLogPair($targetDir, $step++, $log);
             $exportedActions[] = [
                 'action'      => $log->action,
@@ -348,6 +336,174 @@ class ExportTraveloproCertificationLogs extends Command
             'session_id'    => $sessionId,
             'steps'         => $exportedActions,
         ];
+    }
+
+    /**
+     * Select the exact ordered Flight API chain whose validateFare response FareSourceCode
+     * matches fareRules, extraServices, and createBooking.
+     */
+    protected function selectMatchedFlightChain($logs, $bookLog, ?string $bookedFareSourceCode, bool $isLcc, string $folderName): array
+    {
+        $byAction = [];
+        foreach ($logs as $log) {
+            if ($isLcc && in_array($log->action, ['orderTicket', 'ticket_order'], true)) {
+                $this->warn("  [{$folderName}] Skipped legacy Ticket Order log #{$log->id} (LCC booking).");
+                continue;
+            }
+            $key = strtolower((string) $log->action);
+            $byAction[$key][] = $log;
+        }
+
+        $selected = [];
+
+        // 1. search (first search in session)
+        if (!empty($byAction['search'])) {
+            $selected[] = $byAction['search'][0];
+        }
+
+        // 2. validateFare (exact match where response returned $bookedFareSourceCode)
+        $matchedValidate = null;
+        if (!empty($byAction['validatefare'])) {
+            if (!empty($bookedFareSourceCode)) {
+                foreach (array_reverse($byAction['validatefare']) as $vLog) {
+                    $res = $this->decodePayload($vLog->response_payload);
+                    $revalItin = $res['AirRevalidateResponse']['AirRevalidateResult']['FareItineraries']['FareItinerary']
+                        ?? ($res['AirRevalidateResponse']['AirRevalidateResult']['FareItineraries'][0]['FareItinerary']
+                        ?? ($res['AirRevalidateResponse']['AirRevalidateResult']['FareItineraries'][0] ?? null));
+                    $outCode = $revalItin['AirItineraryFareInfo']['FareSourceCode'] ?? null;
+                    if ($outCode === $bookedFareSourceCode) {
+                        $matchedValidate = $vLog;
+                        break;
+                    }
+                }
+            }
+            if (!$matchedValidate) {
+                $matchedValidate = end($byAction['validatefare']);
+            }
+            if ($matchedValidate) {
+                $selected[] = $matchedValidate;
+            }
+        }
+
+        // 3. fareRules (exact match where request used $bookedFareSourceCode)
+        if (!empty($byAction['farerules'])) {
+            $matchedRules = null;
+            if (!empty($bookedFareSourceCode)) {
+                foreach (array_reverse($byAction['farerules']) as $rLog) {
+                    $req = $this->decodePayload($rLog->request_payload);
+                    if (($req['fare_source_code'] ?? null) === $bookedFareSourceCode) {
+                        $matchedRules = $rLog;
+                        break;
+                    }
+                }
+            }
+            $selected[] = $matchedRules ?: end($byAction['farerules']);
+        }
+
+        // 4. extraServices (exact match where request used $bookedFareSourceCode)
+        if (!empty($byAction['extraservices'])) {
+            $matchedExtra = null;
+            if (!empty($bookedFareSourceCode)) {
+                foreach (array_reverse($byAction['extraservices']) as $eLog) {
+                    $req = $this->decodePayload($eLog->request_payload);
+                    if (($req['fare_source_code'] ?? null) === $bookedFareSourceCode) {
+                        $matchedExtra = $eLog;
+                        break;
+                    }
+                }
+            }
+            $selected[] = $matchedExtra ?: end($byAction['extraservices']);
+        }
+
+        // 5. createBooking
+        if ($bookLog) {
+            $selected[] = $bookLog;
+        } elseif (!empty($byAction['createbooking'])) {
+            $selected[] = end($byAction['createbooking']);
+        }
+
+        // 6. orderTicket (ONLY for Non-LCC)
+        if (!$isLcc) {
+            $ticketLogs = $byAction['orderticket'] ?? ($byAction['ticket_order'] ?? []);
+            if (!empty($ticketLogs)) {
+                $selected[] = end($ticketLogs);
+            }
+        }
+
+        // 7. getTripDetails
+        if (!empty($byAction['gettripdetails'])) {
+            $selected[] = end($byAction['gettripdetails']);
+        }
+
+        return $selected;
+    }
+
+    /**
+     * Select the exact ordered Hotel API chain including mandatory Check Room Rates (get_rate_rules).
+     */
+    protected function selectMatchedHotelChain($logs, string $folderName): array
+    {
+        $byAction = [];
+        foreach ($logs as $log) {
+            $key = strtolower((string) $log->action);
+            $byAction[$key][] = $log;
+        }
+
+        $bookLog = !empty($byAction['hotel booking']) ? end($byAction['hotel booking']) : null;
+        $bookedRateBasisId = null;
+        if ($bookLog) {
+            $req = $this->decodePayload($bookLog->request_payload);
+            $bookedRateBasisId = $req['rateBasisId'] ?? null;
+        }
+
+        $selected = [];
+
+        // 1. Hotel Search
+        if (!empty($byAction['hotel search'])) {
+            $selected[] = $byAction['hotel search'][0];
+        }
+
+        // 2. Get Hotel Content
+        if (!empty($byAction['get hotel content'])) {
+            $selected[] = end($byAction['get hotel content']);
+        }
+
+        // 3. Get Room Rates
+        if (!empty($byAction['get room rates'])) {
+            $selected[] = end($byAction['get room rates']);
+        }
+
+        // 4. Check Room Rates (get_rate_rules — MANDATORY before hotel_book!)
+        if (!empty($byAction['check room rates'])) {
+            $matchedRule = null;
+            if (!empty($bookedRateBasisId)) {
+                foreach (array_reverse($byAction['check room rates']) as $cLog) {
+                    $req = $this->decodePayload($cLog->request_payload);
+                    if (($req['rateBasisId'] ?? null) === $bookedRateBasisId) {
+                        $matchedRule = $cLog;
+                        break;
+                    }
+                }
+            }
+            $selected[] = $matchedRule ?: end($byAction['check room rates']);
+        } else {
+            $this->warn("  [{$folderName}] WARNING: No 'Check Room Rates' (get_rate_rules) log found before Hotel Booking!");
+        }
+
+        // 5. Hotel Booking
+        if ($bookLog) {
+            $selected[] = $bookLog;
+        }
+
+        // 6. Get Booking Details (if logged)
+        foreach (['get booking details', 'booking details'] as $k) {
+            if (!empty($byAction[$k])) {
+                $selected[] = end($byAction[$k]);
+                break;
+            }
+        }
+
+        return $selected;
     }
 
     protected function writeLogPair(string $dir, int $step, $log): void

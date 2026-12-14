@@ -3776,6 +3776,7 @@ $(document).ready(function() {
                     if (res.new_fare_source_code) {
                         btn.data('fare-source', res.new_fare_source_code);
                         btn.attr('data-fare-source', res.new_fare_source_code);
+                        $('input[name="fare_source_code"]').val(res.new_fare_source_code);
                     }
                     renderFareRulesContent(res, cardData);
                 } else {

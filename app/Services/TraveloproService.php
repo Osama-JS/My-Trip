@@ -595,7 +595,28 @@ class TraveloproService
 
             if ($response->successful()) {
                 $result = $rawJson;
-                
+
+                // Record search -> revalidated FareSourceCode mapping so extra_services, fare_rules, and booking ALWAYS use the revalidated code
+                $revalResult = $result['AirRevalidateResponse']['AirRevalidateResult'] ?? [];
+                $isValidReval = $revalResult['IsValid'] ?? false;
+                if ($isValidReval === true || $isValidReval === 'true' || $isValidReval === 'True') {
+                    $newFareSourceCode = $this->extractRevalidatedFareSourceCode($result);
+                    $newInboundCode = $this->extractRevalidatedInboundFareSourceCode($result)
+                        ?? ($data['fare_source_code_inbound'] ?? null);
+                    $effectiveSession = $result['SessionId']
+                        ?? ($result['AirRevalidateResponse']['SessionId'] ?? $data['session_id']);
+
+                    if (!empty($newFareSourceCode)) {
+                        $this->rememberRevalidatedFareSourceCode(
+                            (string) $data['session_id'],
+                            (string) $data['fare_source_code'],
+                            (string) $effectiveSession,
+                            $newFareSourceCode,
+                            is_string($newInboundCode) && $newInboundCode !== '' ? $newInboundCode : null
+                        );
+                    }
+                }
+
                 // Apply Profit Margin
                 $margin     = floatval(\App\Models\Setting::get('flight_margin', 0));
                 $marginType = \App\Models\Setting::get('flight_margin_type', 'percentage');
@@ -680,17 +701,26 @@ class TraveloproService
             $cleanPhone = substr($cleanPhone, strlen($cleanCountryCode));
         }
 
+        // Enforce Travelopro Certification Rule: ALWAYS pass the fareSourceCode obtained from Revalidate API
+        $resolvedFare = $this->resolveRevalidatedFareSourceCode(
+            (string) ($data['flight_session_id'] ?? ''),
+            (string) ($data['fare_source_code'] ?? ''),
+            !empty($data['fare_source_code_inbound']) ? (string) $data['fare_source_code_inbound'] : null,
+            true
+        );
+
         $bookingInfo = [
-            'flight_session_id'        => $data['flight_session_id'],
-            'fare_source_code'         => $data['fare_source_code'],
+            'flight_session_id'        => $resolvedFare['session_id'] ?: $data['flight_session_id'],
+            'fare_source_code'         => $resolvedFare['fare_source_code'] ?: $data['fare_source_code'],
             'IsPassportMandatory'      => $isPassportMandatory,
             'areaCode'                 => preg_replace('/[^\d]/', '', $data['areaCode'] ?? '080') ?: '080',
             'countryCode'              => $cleanCountryCode,
             'fareType'                 => $data['fareType'] ?? ($data['fare_type'] ?? 'Private'),
         ];
 
-        if (!empty($data['fare_source_code_inbound'])) {
-            $bookingInfo['fare_source_code_inbound'] = $data['fare_source_code_inbound'];
+        $effectiveInbound = $resolvedFare['fare_source_code_inbound'] ?? ($data['fare_source_code_inbound'] ?? null);
+        if (!empty($effectiveInbound)) {
+            $bookingInfo['fare_source_code_inbound'] = $effectiveInbound;
         }
 
         // NOTE: paxDetails must be a direct array (not double-wrapped) per Travelopro spec.
@@ -1046,13 +1076,164 @@ class TraveloproService
      * @param  array  $data  Must contain 'session_id' and 'fare_source_code'
      * @return array
      */
+    /**
+     * Extract the updated outbound FareSourceCode from a /revalidate API response.
+     */
+    public function extractRevalidatedFareSourceCode(?array $revalidateResponse): ?string
+    {
+        if (empty($revalidateResponse) || !is_array($revalidateResponse)) {
+            return null;
+        }
+        $revalResult = $revalidateResponse['AirRevalidateResponse']['AirRevalidateResult'] ?? [];
+        $itineraries = $revalResult['FareItineraries'] ?? [];
+        $itin = $itineraries['FareItinerary'] ?? ($itineraries[0]['FareItinerary'] ?? ($itineraries[0] ?? null));
+        $code = $itin['AirItineraryFareInfo']['FareSourceCode'] ?? null;
+
+        return is_string($code) && $code !== '' ? $code : null;
+    }
+
+    /**
+     * Extract the updated inbound FareSourceCode from a /revalidate API response (domestic round-trip).
+     */
+    public function extractRevalidatedInboundFareSourceCode(?array $revalidateResponse): ?string
+    {
+        if (empty($revalidateResponse) || !is_array($revalidateResponse)) {
+            return null;
+        }
+        $revalInbound = $revalidateResponse['AirRevalidateResponse']['AirRevalidateResultInbound'] ?? [];
+        $itineraries = $revalInbound['FareItineraries'] ?? [];
+        $itin = $itineraries['FareItinerary'] ?? ($itineraries[0]['FareItinerary'] ?? ($itineraries[0] ?? null));
+        $code = $itin['AirItineraryFareInfo']['FareSourceCode'] ?? null;
+
+        return is_string($code) && $code !== '' ? $code : null;
+    }
+
+    /**
+     * Cache mapping from original search FareSourceCode to the Revalidate API's updated FareSourceCode.
+     */
+    protected function rememberRevalidatedFareSourceCode(
+        string $originalSessionId,
+        string $originalFareSourceCode,
+        string $effectiveSessionId,
+        string $revalidatedFareSourceCode,
+        ?string $revalidatedInboundCode = null
+    ): void {
+        try {
+            $ttl = now()->addMinutes(30);
+            $mapKey = 'travelopro_reval_map_' . md5($originalSessionId . '|' . $originalFareSourceCode);
+            $validKey = 'travelopro_reval_valid_' . md5($effectiveSessionId . '|' . $revalidatedFareSourceCode);
+
+            cache()->put($mapKey, [
+                'session_id' => $effectiveSessionId,
+                'fare_source_code' => $revalidatedFareSourceCode,
+                'fare_source_code_inbound' => $revalidatedInboundCode,
+            ], $ttl);
+
+            cache()->put($validKey, [
+                'session_id' => $effectiveSessionId,
+                'fare_source_code' => $revalidatedFareSourceCode,
+                'fare_source_code_inbound' => $revalidatedInboundCode,
+            ], $ttl);
+        } catch (\Throwable $e) {
+            Log::warning('Failed to cache revalidated FareSourceCode mapping: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Ensure that extra_services, fare_rules, and booking ALWAYS use the FareSourceCode
+     * obtained from the Revalidate API response.
+     *
+     * @return array{session_id: string, fare_source_code: string, fare_source_code_inbound: ?string, revalidated: bool}
+     */
+    public function resolveRevalidatedFareSourceCode(
+        string $sessionId,
+        string $fareSourceCode,
+        ?string $inboundCode = null,
+        bool $autoRevalidateIfMissing = false
+    ): array {
+        if ($sessionId === '' || $fareSourceCode === '') {
+            return [
+                'session_id' => $sessionId,
+                'fare_source_code' => $fareSourceCode,
+                'fare_source_code_inbound' => $inboundCode,
+                'revalidated' => false,
+            ];
+        }
+
+        try {
+            $validKey = 'travelopro_reval_valid_' . md5($sessionId . '|' . $fareSourceCode);
+            $alreadyValid = cache()->get($validKey);
+            if (is_array($alreadyValid) && !empty($alreadyValid['fare_source_code'])) {
+                return [
+                    'session_id' => (string) ($alreadyValid['session_id'] ?? $sessionId),
+                    'fare_source_code' => (string) $alreadyValid['fare_source_code'],
+                    'fare_source_code_inbound' => $inboundCode ?: ($alreadyValid['fare_source_code_inbound'] ?? null),
+                    'revalidated' => true,
+                ];
+            }
+
+            $mapKey = 'travelopro_reval_map_' . md5($sessionId . '|' . $fareSourceCode);
+            $mapped = cache()->get($mapKey);
+            if (is_array($mapped) && !empty($mapped['fare_source_code'])) {
+                return [
+                    'session_id' => (string) ($mapped['session_id'] ?? $sessionId),
+                    'fare_source_code' => (string) $mapped['fare_source_code'],
+                    'fare_source_code_inbound' => $mapped['fare_source_code_inbound'] ?? $inboundCode,
+                    'revalidated' => true,
+                ];
+            }
+        } catch (\Throwable $e) {
+            // Fall through gracefully if cache backend is unavailable
+        }
+
+        if ($autoRevalidateIfMissing) {
+            $revalidatePayload = [
+                'session_id' => $sessionId,
+                'fare_source_code' => $fareSourceCode,
+            ];
+            if (!empty($inboundCode)) {
+                $revalidatePayload['fare_source_code_inbound'] = $inboundCode;
+            }
+
+            $revalidate = $this->validateFare($revalidatePayload);
+            $newCode = $this->extractRevalidatedFareSourceCode(is_array($revalidate) ? $revalidate : null);
+            if (!empty($newCode)) {
+                $newInbound = $this->extractRevalidatedInboundFareSourceCode(is_array($revalidate) ? $revalidate : null) ?? $inboundCode;
+                $newSession = $revalidate['SessionId']
+                    ?? ($revalidate['AirRevalidateResponse']['SessionId'] ?? $sessionId);
+
+                return [
+                    'session_id' => (string) $newSession,
+                    'fare_source_code' => $newCode,
+                    'fare_source_code_inbound' => $newInbound,
+                    'revalidated' => true,
+                ];
+            }
+        }
+
+        return [
+            'session_id' => $sessionId,
+            'fare_source_code' => $fareSourceCode,
+            'fare_source_code_inbound' => $inboundCode,
+            'revalidated' => false,
+        ];
+    }
+
     public function getExtraServices(array $data): array
     {
         Log::info('Travelopro Extra Services Request', ['data' => $data]);
 
+        // Enforce Travelopro Certification Rule: pass the fareSourceCode obtained from Revalidate API
+        $resolved = $this->resolveRevalidatedFareSourceCode(
+            (string) ($data['session_id'] ?? ''),
+            (string) ($data['fare_source_code'] ?? ''),
+            null,
+            true
+        );
+
         $payload = array_merge($this->authPayload(), [
-            'session_id'      => $data['session_id'],
-            'fare_source_code' => $data['fare_source_code'],
+            'session_id'      => $resolved['session_id'],
+            'fare_source_code' => $resolved['fare_source_code'],
         ]);
 
         $url = $this->endpoint('extra_services');
@@ -1090,14 +1271,22 @@ class TraveloproService
 
     /**
      * Fetch fare rules for the selected itinerary.
+     * Enforces Travelopro rule: ensures fareSourceCode comes from Revalidate API first.
      */
     public function getFareRules(array $data): array
     {
         Log::info('Travelopro Fare Rules Request', ['data' => $data]);
 
+        $resolved = $this->resolveRevalidatedFareSourceCode(
+            (string) ($data['session_id'] ?? ''),
+            (string) ($data['fare_source_code'] ?? ''),
+            !empty($data['fare_source_code_inbound']) ? (string) $data['fare_source_code_inbound'] : null,
+            true
+        );
+
         $payload = array_merge($this->authPayload(), [
-            'session_id'      => $data['session_id'],
-            'fare_source_code' => $data['fare_source_code'],
+            'session_id'      => $resolved['session_id'],
+            'fare_source_code' => $resolved['fare_source_code'],
         ]);
 
         $url = $this->endpoint('fare_rules');
@@ -1110,6 +1299,9 @@ class TraveloproService
             $this->logApiTransaction('fareRules', $url, 'POST', $payload, $raw ?? ['raw_body' => $response->body()], $response->status(), $executionTime);
 
             if ($response->successful()) {
+                if (is_array($raw) && $resolved['fare_source_code'] !== ($data['fare_source_code'] ?? '')) {
+                    $raw['_resolved_fare_source_code'] = $resolved['fare_source_code'];
+                }
                 return $raw;
             }
 

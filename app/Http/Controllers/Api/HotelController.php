@@ -459,22 +459,22 @@ class HotelController extends Controller
             }
         }
 
-        // Pre-payment availability verification for Mobile App
+        // Pre-payment availability verification (Mandatory Travelopro Room Rate Rules API: get_rate_rules)
         if ($request->filled('rateBasisId') && $request->filled('sessionId') && $request->filled('productId') && $request->filled('tokenId')) {
             try {
-                $checkRate = $this->traveloproHotelService->checkRoomRates([
+                $checkRate = $this->hotelService->checkRoomRates([
                     'sessionId'   => $request->sessionId,
                     'productId'   => $request->productId,
                     'tokenId'     => $request->tokenId,
                     'rateBasisId' => $request->rateBasisId,
                 ]);
 
-                if (isset($checkRate['status']) && $checkRate['status'] === 'error') {
+                if ($this->hotelService->hasRateRulesError($checkRate)) {
                     return $this->apiResponse(true, app()->getLocale() == 'ar'
                         ? 'عذراً، لم تعد هذه الغرفة أو هذا السعر متاحاً لدى الفندق نظراً لانتهاء صلاحية جلسة البحث. يرجى إعادة البحث واختيار غرفة متاحة.'
                         : 'Sorry, this room or rate is no longer available from the hotel due to session expiration. Please search again.', null, null, 400);
                 }
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 Log::warning('Hotel room check exception in API: ' . $e->getMessage());
             }
         }

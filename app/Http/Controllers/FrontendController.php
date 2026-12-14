@@ -491,6 +491,48 @@ class FrontendController extends Controller
             }
         }
 
+        // Mandatory Travelopro Hotel Flow: Call Room Rate Rules API (get_rate_rules) after get_room_rates and before booking
+        if (!empty($details['sessionId']) && !empty($details['productId']) && !empty($details['tokenId']) && !empty($details['rateBasisId'])) {
+            $rateRules = $this->hotelService->checkRoomRates([
+                'sessionId'   => $details['sessionId'],
+                'productId'   => $details['productId'],
+                'tokenId'     => $details['tokenId'],
+                'rateBasisId' => $details['rateBasisId'],
+            ]);
+
+            if ($this->hotelService->hasRateRulesError($rateRules)) {
+                Log::warning('Hotel get_rate_rules failed on booking form load', [
+                    'hotelId' => $hotelId,
+                    'rateBasisId' => $details['rateBasisId'],
+                    'response' => $rateRules,
+                ]);
+                $errMsg = app()->getLocale() == 'ar'
+                    ? 'عذراً، لم تعد هذه الغرفة أو هذا السعر متاحاً لدى الفندق. يرجى إعادة البحث واختيار غرفة متاحة.'
+                    : 'Sorry, this room or rate is no longer available from the hotel. Please search again and select an available room.';
+                return redirect()->route('hotels')->with('error', $errMsg);
+            }
+
+            // Refresh latest revalidated fare & booking rules from get_rate_rules response
+            $latestRate = $this->hotelService->extractRevalidatedPrice($rateRules);
+            if ($latestRate !== null && $latestRate > 0) {
+                $details['total_amount'] = number_format($latestRate, 2, '.', '');
+            }
+            if (!empty($rateRules['roomRates']['perBookingRates'][0]['cancellationPolicy'])) {
+                $details['cancellationPolicy'] = $rateRules['roomRates']['perBookingRates'][0]['cancellationPolicy'];
+            } elseif (!empty($rateRules['cancellationPolicy'])) {
+                $details['cancellationPolicy'] = is_string($rateRules['cancellationPolicy'])
+                    ? $rateRules['cancellationPolicy']
+                    : json_encode($rateRules['cancellationPolicy']);
+            }
+            if (!empty($rateRules['roomRates']['perBookingRates'][0]['rateBasisId'])) {
+                $details['rateBasisId'] = $rateRules['roomRates']['perBookingRates'][0]['rateBasisId'];
+            }
+
+            // Mark this session+rateBasisId as validated so processHotelBooking knows get_rate_rules was executed
+            $validatedKey = 'hotel_rate_rules_validated_' . md5($details['sessionId'] . '|' . $details['rateBasisId']);
+            session([$validatedKey => now()->timestamp]);
+        }
+
         return view('frontend.hotels.booking', [
             'details' => $details,
             'countries' => $countries,
@@ -698,26 +740,38 @@ class FrontendController extends Controller
             'paxDetails'   => $paxDetails,
         ];
 
-        // ── PRE-PAYMENT AVAILABILITY CHECK ──
-        // Verify that the selected room and rate are still available before redirecting to payment
+        // ── PRE-PAYMENT AVAILABILITY CHECK (Mandatory get_rate_rules) ──
+        // Verify via Travelopro Room Rate Rules API (get_rate_rules) if not already validated within the last 5 minutes
         if ($request->filled('rateBasisId') && $request->filled('sessionId') && $request->filled('productId') && $request->filled('tokenId')) {
-            try {
-                $checkRate = $this->traveloproHotelService->checkRoomRates([
-                    'sessionId'   => $request->get('sessionId'),
-                    'productId'   => $request->get('productId'),
-                    'tokenId'     => $request->get('tokenId'),
-                    'rateBasisId' => $request->get('rateBasisId'),
-                ]);
+            $validatedKey = 'hotel_rate_rules_validated_' . md5($request->get('sessionId') . '|' . $request->get('rateBasisId'));
+            $validatedAt = (int) session($validatedKey, 0);
+            $needsRevalidation = ($validatedAt <= 0 || (now()->timestamp - $validatedAt) > 300);
 
-                if (isset($checkRate['status']) && $checkRate['status'] === 'error') {
-                    Log::warning('Hotel room check before payment returned error: ' . json_encode($checkRate));
-                    $errMsg = app()->getLocale() == 'ar'
-                        ? 'عذراً، لم تعد هذه الغرفة أو هذا السعر متاحاً لدى الفندق نظراً لانتهاء صلاحية جلسة البحث. يرجى إعادة البحث واختيار غرفة متاحة.'
-                        : 'Sorry, this room or rate is no longer available from the hotel due to session expiration. Please search again.';
-                    return back()->with('error', $errMsg)->withInput();
+            if ($needsRevalidation) {
+                try {
+                    $checkRate = $this->hotelService->checkRoomRates([
+                        'sessionId'   => $request->get('sessionId'),
+                        'productId'   => $request->get('productId'),
+                        'tokenId'     => $request->get('tokenId'),
+                        'rateBasisId' => $request->get('rateBasisId'),
+                    ]);
+
+                    if ($this->hotelService->hasRateRulesError($checkRate)) {
+                        Log::warning('Hotel room check before payment returned error: ' . json_encode($checkRate));
+                        $errMsg = app()->getLocale() == 'ar'
+                            ? 'عذراً، لم تعد هذه الغرفة أو هذا السعر متاحاً لدى الفندق نظراً لانتهاء صلاحية جلسة البحث. يرجى إعادة البحث واختيار غرفة متاحة.'
+                            : 'Sorry, this room or rate is no longer available from the hotel due to session expiration. Please search again.';
+                        return back()->with('error', $errMsg)->withInput();
+                    }
+
+                    $latestRate = $this->hotelService->extractRevalidatedPrice($checkRate);
+                    if ($latestRate !== null && $latestRate > 0) {
+                        $request->merge(['total_amount' => number_format($latestRate, 2, '.', '')]);
+                    }
+                    session([$validatedKey => now()->timestamp]);
+                } catch (\Throwable $e) {
+                    Log::warning('Hotel room check exception: ' . $e->getMessage());
                 }
-            } catch (\Exception $e) {
-                Log::warning('Hotel room check exception: ' . $e->getMessage());
             }
         }
 
@@ -1048,11 +1102,12 @@ class FrontendController extends Controller
                 }
             }
 
-            $newFareSourceCode = null;
+            $newFareSourceCode = $result['_resolved_fare_source_code'] ?? null;
+            unset($result['_resolved_fare_source_code']);
 
-            // If no detailed textual rules were returned (common on unvalidated search fares like Gulf Air GF),
-            // auto-revalidate the fare with validateFare to obtain the official GDS pricing and full tariff rule categories!
-            if (!$hasValidText) {
+            // If no detailed textual rules were returned and we haven't already resolved a new revalidated code,
+            // fallback to revalidating once more to obtain official GDS tariff rules.
+            if (!$hasValidText && empty($newFareSourceCode)) {
                 try {
                     $revalidate = $this->traveloproService->validateFare([
                         'session_id' => $sessionId,
@@ -1255,6 +1310,19 @@ class FrontendController extends Controller
             $details['session_id'] = $revalidate['SessionId'];
         } elseif (isset($revalidate['AirRevalidateResponse']['SessionId'])) {
             $details['session_id'] = $revalidate['AirRevalidateResponse']['SessionId'];
+        }
+
+        // Pre-fetch Fare Rules using the NEW revalidated fareSourceCode (matches Travelopro required flow: revalidate -> fare_rules -> extra_services -> booking)
+        if (!empty($details['session_id']) && !empty($details['fare_source_code'])) {
+            try {
+                $this->traveloproService->getFareRules([
+                    'session_id' => $details['session_id'],
+                    'fare_source_code' => $details['fare_source_code'],
+                    'fare_source_code_inbound' => $details['fare_source_code_inbound'] ?? null,
+                ]);
+            } catch (\Throwable $e) {
+                Log::warning('Pre-booking fare_rules fetch skipped: ' . $e->getMessage());
+            }
         }
 
         // Enrich itinerary / segments / return date if available in validate response
