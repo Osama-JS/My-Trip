@@ -53,7 +53,8 @@ class AgentTripController extends Controller
 
         $trips = $query->with(['fromCountry', 'toCountry', 'company'])
             ->latest()
-            ->paginate(10);
+            ->paginate(10)
+            ->withQueryString();
 
         $countries = Country::active()->get();
         $cities = City::active()->get();

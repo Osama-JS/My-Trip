@@ -53,7 +53,7 @@
                     <div class="trips-sidebar-header">
                         <h4>{{ __('Filters') }}</h4>
                         <div style="display:flex; align-items:center; gap:10px;">
-                            @if(request()->anyFilled(['q', 'category', 'destination', 'min_price', 'max_price', 'sort']))
+                            @if(request()->anyFilled(['q', 'category', 'destination', 'duration', 'min_price', 'max_price', 'sort']))
                                 <a href="{{ route('trips.index') }}" class="fe-filter-reset-btn">{{ __('Reset all') }}</a>
                             @endif
                             <button id="closeSidebar" class="filters-close-btn" aria-label="Close">
@@ -102,6 +102,21 @@
                                                 {{ $country->nicename ?? $country->name }}
                                             </option>
                                         @endforeach
+                                    </select>
+                                </div>
+                            </div>
+
+                            {{-- Duration --}}
+                            <div class="fe-filter-group">
+                                <label class="fe-filter-section-label">{{ __('Duration') }}</label>
+                                <div class="filter-input-wrap">
+                                    <i class="far fa-clock filter-icon"></i>
+                                    <select name="duration" class="filter-input filter-select">
+                                        <option value="">{{ __('Any Duration') }}</option>
+                                        <option value="3" {{ request('duration') == '3' ? 'selected' : '' }}>{{ __('Up to 3 Days') }}</option>
+                                        <option value="7" {{ request('duration') == '7' ? 'selected' : '' }}>{{ __('Up to 7 Days') }}</option>
+                                        <option value="14" {{ request('duration') == '14' ? 'selected' : '' }}>{{ __('Up to 14 Days') }}</option>
+                                        <option value="30" {{ request('duration') == '30' ? 'selected' : '' }}>{{ __('15+ Days') }}</option>
                                     </select>
                                 </div>
                             </div>

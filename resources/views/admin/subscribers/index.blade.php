@@ -645,7 +645,13 @@ $(document).ready(function() {
     subscribersTable = $('#subscribers-table').DataTable({
         processing: true,
         serverSide: false,
-        ajax: "{{ parse_url(route('admin.subscribers.data'), PHP_URL_PATH) }}",
+        ajax: {
+            url: "{{ route('admin.subscribers.data') }}",
+            data: function (d) {
+                d.status = $('#filter-status').val();
+                d.verification = $('#filter-verification').val();
+            }
+        },
         columns: [
             { data: 'photo' },
             { data: 'info' },
@@ -664,21 +670,12 @@ $(document).ready(function() {
 
     $('#filter-status, #filter-verification').select2({ minimumResultsForSearch: -1, width: '100%' });
 
-    function performFilterSearch() {
-        let statusVal = $('#filter-status').val();
-        let statusSearch = statusVal ? (statusVal === 'active' ? '{{ __("Active") }}' : '{{ __("Inactive") }}') : '';
-        subscribersTable.column(3).search(statusSearch);
-
-        let verVal = $('#filter-verification').val();
-        let verSearch = verVal ? (verVal === 'verified' ? '{{ __("Verified") }}' : '{{ __("Unverified") }}') : '';
-        subscribersTable.column(4).search(verSearch);
-
-        subscribersTable.search($('#custom-search').val());
-        subscribersTable.draw();
-    }
-
-    $('#filter-status, #filter-verification').on('change', performFilterSearch);
-    $('#custom-search').on('keyup', performFilterSearch);
+    $('#filter-status, #filter-verification').on('change', function () {
+        subscribersTable.ajax.reload();
+    });
+    $('#custom-search').on('keyup', function () {
+        subscribersTable.search($(this).val()).draw();
+    });
 
     // Add Subscriber
     $('#addSubscriberForm').on('submit', function(e) {

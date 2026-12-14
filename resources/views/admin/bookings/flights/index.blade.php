@@ -259,7 +259,12 @@ $(document).ready(function() {
     const flightsTable = $('#flights-table').DataTable({
         processing: true,
         serverSide: false,
-        ajax: "{{ route('admin.bookings.flights.data') }}",
+        ajax: {
+            url: "{{ route('admin.bookings.flights.data') }}",
+            data: function (d) {
+                d.status = $('#filter-status').val();
+            }
+        },
         columns: [
             { data: 'id' },
             { data: 'reference' },
@@ -292,17 +297,12 @@ $(document).ready(function() {
     // Initialize select2
     $('#filter-status').select2({ minimumResultsForSearch: -1, width: '160px' });
 
-    // Filter logic
-    function applyFilters() {
-        const statusVal = $('#filter-status').val();
-        const searchVal = $('#custom-search').val();
-        flightsTable.column(7).search(statusVal ? (statusVal === 'confirmed' ? '{{ __("Confirmed") }}' : statusVal === 'pending' ? '{{ __("Pending") }}' : '{{ __("Cancelled") }}') : '');
-        flightsTable.search(searchVal);
-        flightsTable.draw();
-    }
-
-    $('#filter-status').on('change', applyFilters);
-    $('#custom-search').on('keyup', applyFilters);
+    $('#filter-status').on('change', function () {
+        flightsTable.ajax.reload();
+    });
+    $('#custom-search').on('keyup', function () {
+        flightsTable.search($(this).val()).draw();
+    });
 });
 </script>
 @endpush

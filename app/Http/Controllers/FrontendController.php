@@ -129,9 +129,14 @@ class FrontendController extends Controller
             $query->where('price', '<=', $request->max_price);
         }
 
-        // Filter by duration
-        if ($request->filled('duration')) {
-            $query->where('duration', '<=', $request->duration);
+        // Filter by duration (numeric days extracted from text column e.g. "5 Days / 4 Nights")
+        if ($request->filled('duration') && is_numeric($request->duration)) {
+            $maxDays = (int) $request->duration;
+            if ($maxDays >= 30) {
+                $query->whereRaw('CAST(duration AS SIGNED) >= ?', [15]);
+            } elseif ($maxDays > 0) {
+                $query->whereRaw('CAST(duration AS SIGNED) > 0 AND CAST(duration AS SIGNED) <= ?', [$maxDays]);
+            }
         }
 
         // Search by keyword
@@ -160,7 +165,7 @@ class FrontendController extends Controller
                 $query->latest();
         }
 
-        $trips = $query->paginate(12);
+        $trips = $query->paginate(12)->withQueryString();
         $categories = TripCategory::withCount(['trips' => fn($q) => $q->active()])->get();
         $countries = Country::active()->get();
 
@@ -1932,7 +1937,8 @@ class FrontendController extends Controller
                   ->orWhere('description_ar', 'like', "%{$query}%")
                   ->orWhere('description_en', 'like', "%{$query}%");
             })
-            ->paginate(12);
+            ->paginate(12)
+            ->withQueryString();
 
         return view('frontend.search', compact('trips', 'query'));
     }

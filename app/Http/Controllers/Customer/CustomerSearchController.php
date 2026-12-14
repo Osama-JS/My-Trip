@@ -119,7 +119,7 @@ class CustomerSearchController extends Controller
             ->where(function($query) use ($q) {
                 $query->where('id', 'like', "%{$q}%")
                       ->orWhere('transaction_id', 'like', "%{$q}%")
-                      ->orWhere('gateway', 'like', "%{$q}%")
+                      ->orWhere('payment_gateway', 'like', "%{$q}%")
                       ->orWhere('payment_method', 'like', "%{$q}%")
                       ->orWhere('status', 'like', "%{$q}%");
             })
@@ -127,7 +127,7 @@ class CustomerSearchController extends Controller
             ->get()
             ->map(function($payment) {
                 return [
-                    'title'    => __('Payment via') . ' ' . ucfirst($payment->gateway ?: $payment->payment_method ?: __('Unknown')),
+                    'title'    => __('Payment via') . ' ' . ucfirst($payment->payment_gateway ?: $payment->payment_method ?: __('Unknown')),
                     'subtitle' => ($payment->transaction_id ? ('TXN: ' . $payment->transaction_id . ' | ') : '') . number_format($payment->amount, 2) . ' ' . ($payment->currency ?: 'SAR'),
                     'link'     => route('customer.payments.index'),
                     'status'   => $payment->status,

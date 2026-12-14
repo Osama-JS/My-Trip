@@ -77,7 +77,7 @@ class CustomerPaymentController extends Controller
             $query->whereDate('created_at', '<=', $dateTo);
         }
 
-        $payments = $query->latest()->paginate(10);
+        $payments = $query->latest()->paginate(10)->withQueryString();
 
         // Fetch counts for stats boxes
         $stats = [

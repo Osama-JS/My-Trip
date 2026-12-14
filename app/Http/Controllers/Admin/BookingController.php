@@ -65,9 +65,67 @@ class BookingController extends Controller implements HasMiddleware
         return view('admin.bookings.flights.index', compact('stats'));
     }
 
-    public function getFlightData()
+    /**
+     * Parse a Flatpickr or manual date range string into [from, to].
+     */
+    protected function parseDateRange(?string $dateRange): array
     {
-        $bookings = FlightBooking::with(['user', 'booking'])->latest()->get();
+        if (!$dateRange) {
+            return [null, null];
+        }
+
+        preg_match_all('/\d{4}-\d{2}-\d{2}/', $dateRange, $matches);
+        $dates = $matches[0] ?? [];
+        if (empty($dates)) {
+            return [null, null];
+        }
+
+        $from = $dates[0];
+        $to = $dates[1] ?? $dates[0];
+        if ($from > $to) {
+            [$from, $to] = [$to, $from];
+        }
+
+        return [$from, $to];
+    }
+
+    public function getFlightData(Request $request)
+    {
+        $query = FlightBooking::with(['user', 'booking']);
+
+        if ($request->filled('status')) {
+            $status = $request->status;
+            $query->whereHas('booking', function ($q) use ($status) {
+                if ($status === 'ticketed') {
+                    $q->where(function ($sub) {
+                        $sub->where('ticket_status', 'ticketed')
+                            ->orWhere('status', 'ticketed');
+                    });
+                } else {
+                    $q->where('status', $status);
+                }
+            });
+        }
+
+        if ($request->filled('airline')) {
+            $airline = trim($request->airline);
+            $query->where(function ($q) use ($airline) {
+                $q->where('airline_code', $airline)
+                  ->orWhere('airline_name', 'like', "%{$airline}%");
+            });
+        }
+
+        [$fromDate, $toDate] = $this->parseDateRange($request->input('date_range'));
+        $fromDate = $fromDate ?: $request->input('date_from');
+        $toDate = $toDate ?: $request->input('date_to');
+        if ($fromDate) {
+            $query->whereDate('created_at', '>=', $fromDate);
+        }
+        if ($toDate) {
+            $query->whereDate('created_at', '<=', $toDate);
+        }
+
+        $bookings = $query->latest()->get();
         $airportCodes = $bookings->pluck('origin')->merge($bookings->pluck('destination'))->filter(function($code) {
             return !empty($code) && $code !== 'N/A';
         })->unique();
@@ -422,9 +480,58 @@ class BookingController extends Controller implements HasMiddleware
         return response()->json(['data' => $data]);
     }
 
-    public function getHotelData()
+    public function getHotelData(Request $request)
     {
-        $bookings = HotelBooking::with('user')->latest()->get();
+        $query = HotelBooking::with('user');
+
+        if ($request->filled('status')) {
+            $status = $request->status;
+            if ($status === 'voucher_issued') {
+                $query->where(function ($q) {
+                    $q->where('status', 'voucher_issued')
+                      ->orWhere(function ($sub) {
+                          $sub->where('status', 'confirmed')
+                              ->whereNotNull('supplier_confirmation_num')
+                              ->where('supplier_confirmation_num', '!=', '');
+                      });
+                });
+            } else {
+                $query->where('status', $status);
+            }
+        }
+
+        [$fromDate, $toDate] = $this->parseDateRange($request->input('date_range'));
+        $fromDate = $fromDate ?: $request->input('date_from');
+        $toDate = $toDate ?: $request->input('date_to');
+        if ($fromDate) {
+            $query->whereDate('created_at', '>=', $fromDate);
+        }
+        if ($toDate) {
+            $query->whereDate('created_at', '<=', $toDate);
+        }
+
+        if ($request->filled('keyword')) {
+            $kw = trim($request->keyword);
+            $query->where(function ($q) use ($kw) {
+                if (is_numeric($kw)) {
+                    $q->where('id', $kw);
+                }
+                $q->orWhere('hotel_name', 'like', "%{$kw}%")
+                  ->orWhere('city_name', 'like', "%{$kw}%")
+                  ->orWhere('country_name', 'like', "%{$kw}%")
+                  ->orWhere('reference_num', 'like', "%{$kw}%")
+                  ->orWhere('supplier_confirmation_num', 'like', "%{$kw}%")
+                  ->orWhere('contact_email', 'like', "%{$kw}%")
+                  ->orWhereHas('user', function ($u) use ($kw) {
+                      $u->where('first_name', 'like', "%{$kw}%")
+                        ->orWhere('last_name', 'like', "%{$kw}%")
+                        ->orWhere('email', 'like', "%{$kw}%")
+                        ->orWhere('phone', 'like', "%{$kw}%");
+                  });
+            });
+        }
+
+        $bookings = $query->latest()->get();
         $data = $bookings->map(function($hb) {
             $requiresAction = ($hb->status === 'paid' && empty($hb->supplier_confirmation_num));
             return [

@@ -47,12 +47,36 @@ class UserController extends Controller implements HasMiddleware
         return view('admin.users.index', compact('stats', 'roles', 'countries'));
     }
 
+    /**
+     * Apply status and verification filters for users/subscribers tables.
+     */
+    protected function applyUserTableFilters($query, Request $request): void
+    {
+        if ($request->filled('status') && in_array($request->status, ['active', 'inactive'], true)) {
+            $query->where('status', $request->status);
+        }
+
+        if ($request->filled('verification')) {
+            if ($request->verification === 'verified') {
+                $query->where(function ($q) {
+                    $q->whereNotNull('email_verified_at')
+                      ->orWhereNotNull('phone_verified_at');
+                });
+            } elseif ($request->verification === 'unverified') {
+                $query->whereNull('email_verified_at')
+                      ->whereNull('phone_verified_at');
+            }
+        }
+    }
+
  /**
      * Get users for DataTables.
      */
     public function getData(Request $request)
     {
-        $users = User::where('user_type', User::TYPE_ADMIN)->get();
+        $query = User::where('user_type', User::TYPE_ADMIN)->with('roles');
+        $this->applyUserTableFilters($query, $request);
+        $users = $query->latest()->get();
 
         return response()->json([
             'data' => $users->map(function($user) {
@@ -524,9 +548,11 @@ class UserController extends Controller implements HasMiddleware
     /**
      * Get subscribers data for DataTables
      */
-    public function subscribersData()
+    public function subscribersData(Request $request)
     {
-        $users = User::where('user_type', User::TYPE_CUSTOMER)->get();
+        $query = User::where('user_type', User::TYPE_CUSTOMER);
+        $this->applyUserTableFilters($query, $request);
+        $users = $query->latest()->get();
 
         return response()->json([
             'data' => $users->map(function($user) {

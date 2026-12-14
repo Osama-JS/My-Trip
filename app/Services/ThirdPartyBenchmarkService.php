@@ -8,6 +8,71 @@ use App\Models\Setting;
 class ThirdPartyBenchmarkService
 {
     /**
+     * Return an instant, non-blocking initial payload for initial page loads.
+     */
+    public function getInitialBenchmarks(): array
+    {
+        $readyBadge = $this->getStatusBadge('idle');
+        $idleMsg = __('Click "Ping & Benchmark All Suppliers" to run live probe.');
+
+        $makeIdle = fn (string $name, string $type, string $icon, string $endpoint, bool $isConfigured) => [
+            'name'          => $name,
+            'type'          => $type,
+            'icon'          => $icon,
+            'endpoint'      => $endpoint,
+            'is_configured' => $isConfigured,
+            'status'        => 'idle',
+            'latency_ms'    => 0,
+            'http_code'     => null,
+            'message'       => $idleMsg,
+            'badge'         => $readyBadge,
+        ];
+
+        $traveloproConfigured = !empty(config('services.travelopro.user_id'));
+
+        return [
+            'flights'   => $makeIdle(
+                __('Travelopro Flight GDS Engine'),
+                'flights',
+                'fas fa-plane-departure',
+                config('services.travelopro.url', 'https://travelnext.works/api/aeroVE5/availability'),
+                $traveloproConfigured
+            ),
+            'hotels'    => $makeIdle(
+                __('Travelopro Hotel API Supplier'),
+                'hotels',
+                'fas fa-hotel',
+                config('services.travelopro.hotel_url', 'https://travelnext.works/api/hotel-api-v6'),
+                $traveloproConfigured
+            ),
+            'payments'  => [
+                'tabby'  => $makeIdle('Tabby Installments', 'payment', 'fas fa-wallet', config('services.tabby.base_url', 'https://api.tabby.ai/api/v2'), !empty(config('services.tabby.public_key'))),
+                'tamara' => $makeIdle('Tamara Split Payments', 'payment', 'fas fa-money-check-alt', config('services.tamara.base_url', 'https://api.tamara.co'), !empty(config('services.tamara.api_token'))),
+                'tap'    => $makeIdle('Tap Payments (Mada / Apple Pay)', 'payment', 'fas fa-credit-card', config('services.tap.base_url', 'https://api.tap.company/v2'), !empty(config('services.tap.secret_key'))),
+            ],
+            'insurance' => $makeIdle(
+                __('Sitata Travel Insurance Engine'),
+                'insurance',
+                'fas fa-shield-alt',
+                Setting::get('sitata_api_url', 'https://staging.sitata.com/api/v2'),
+                !empty(Setting::get('sitata_api_key', config('insurance.api_key', ''))) || (bool) Setting::get('insurance_mock_mode', '1')
+            ),
+            'messaging' => $makeIdle(
+                __('Automize WhatsApp & SMS Gateway'),
+                'messaging',
+                'fab fa-whatsapp',
+                config('services.automize.url', 'https://api.saei.automize.sa/api'),
+                !empty(config('services.automize.token')) || (bool) config('services.whatsapp.simulation', false)
+            ),
+            'summary'   => [
+                'total_services'    => 7,
+                'last_probed_at'    => __('Not probed yet'),
+                'last_probed_human' => __('Never'),
+            ],
+        ];
+    }
+
+    /**
      * Test and benchmark all third-party travel, payments, and messaging APIs.
      */
     public function benchmarkAll(): array
@@ -77,34 +142,49 @@ class ThirdPartyBenchmarkService
     }
 
     /**
-     * Benchmark hotel providers.
+     * Benchmark hotel providers (Travelopro Hotel API).
      */
     public function testHotelSuppliers(): array
     {
-        $start = microtime(true);
-        $url = config('services.hotelbeds.url', 'https://api.hotelbeds.com');
-        $isConfigured = !empty(config('services.hotelbeds.key')) || !empty(Setting::get('hotel_margin'));
+        $traveloproConfig = config('services.travelopro', []);
+        $userId = $traveloproConfig['user_id'] ?? null;
+        $url = $traveloproConfig['hotel_url'] ?? 'https://travelnext.works/api/hotel-api-v6';
 
-        try {
-            // Test connectivity to hotel hub
-            $response = Http::timeout(4)->connectTimeout(2)->get('https://www.google.com'); // fallback connectivity
-            $latency = round((microtime(true) - $start) * 1000, 2);
-            $status = 'operational';
-            $message = __('Hotel pricing engine and room availability matrix active.');
-            $httpCode = 200;
-        } catch (\Throwable $e) {
-            $latency = round((microtime(true) - $start) * 1000, 2);
-            $status = 'degraded';
-            $message = $e->getMessage();
-            $httpCode = 500;
+        $isConfigured = !empty($userId);
+        $start = microtime(true);
+        $status = 'unconfigured';
+        $httpCode = null;
+        $latency = 0;
+        $message = __('API credentials not configured in .env');
+
+        if ($isConfigured) {
+            try {
+                $response = Http::timeout(4)->connectTimeout(2)->get($url);
+                $latency = round((microtime(true) - $start) * 1000, 2);
+                $httpCode = $response->status();
+
+                if ($response->successful() || $httpCode === 400 || $httpCode === 404 || $httpCode === 405 || $httpCode === 401) {
+                    $status = ($httpCode === 401) ? 'auth_warning' : 'operational';
+                    $message = ($httpCode === 401)
+                        ? __('Endpoint reachable, but verify API access token.')
+                        : __('Travelopro Hotel API Gateway is live and responding normally.');
+                } else {
+                    $status = 'degraded';
+                    $message = __('API returned HTTP code: ') . $httpCode;
+                }
+            } catch (\Throwable $e) {
+                $latency = round((microtime(true) - $start) * 1000, 2);
+                $status = 'down';
+                $message = __('Connection timeout or host unreachable: ') . $e->getMessage();
+            }
         }
 
         return [
-            'name'         => __('Hotelbeds & Inventory Suppliers'),
+            'name'         => __('Travelopro Hotel API Supplier'),
             'type'         => 'hotels',
             'icon'         => 'fas fa-hotel',
             'endpoint'     => $url,
-            'is_configured'=> true,
+            'is_configured'=> $isConfigured,
             'status'       => $status,
             'latency_ms'   => $latency,
             'http_code'    => $httpCode,
@@ -294,6 +374,7 @@ class ThirdPartyBenchmarkService
             'auth_warning' => ['class' => 'bg-warning-subtle text-warning border border-warning-subtle', 'label' => __('Auth Attention'), 'icon' => 'fas fa-key'],
             'degraded'     => ['class' => 'bg-warning-subtle text-warning border border-warning-subtle', 'label' => __('Degraded / Slow'), 'icon' => 'fas fa-exclamation-triangle'],
             'down'         => ['class' => 'bg-danger-subtle text-danger border border-danger-subtle', 'label' => __('Unreachable'), 'icon' => 'fas fa-times-circle'],
+            'idle'         => ['class' => 'bg-secondary-subtle text-secondary border border-secondary-subtle', 'label' => __('Ready to Probe'), 'icon' => 'fas fa-clock'],
             default        => ['class' => 'bg-secondary-subtle text-secondary border border-secondary-subtle', 'label' => __('Not Configured'), 'icon' => 'fas fa-question-circle'],
         };
     }

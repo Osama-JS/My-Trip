@@ -24,9 +24,15 @@ class CompanyAgentController extends Controller implements HasMiddleware
         return view('admin.companies.agents', compact('company', 'countries'));
     }
 
-    public function getData(Company $company)
+    public function getData(Request $request, Company $company)
     {
-        $agents = $company->agents;
+        $query = $company->agents();
+
+        if ($request->filled('status') && in_array($request->status, ['active', 'inactive'], true)) {
+            $query->where('status', $request->status);
+        }
+
+        $agents = $query->latest()->get();
 
         return response()->json([
             'data' => $agents->map(function ($agent) {

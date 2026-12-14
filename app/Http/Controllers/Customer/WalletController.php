@@ -45,7 +45,7 @@ class WalletController extends Controller
             $query->whereDate('created_at', '<=', $dateTo);
         }
 
-        $transactions = $query->orderBy('created_at', 'desc')->paginate(15);
+        $transactions = $query->orderBy('created_at', 'desc')->paginate(15)->withQueryString();
 
         return view('frontend.customer.wallet.index', compact('wallet', 'transactions'));
     }

@@ -64,7 +64,8 @@ class BookingController extends Controller
                     $sub->where('title_ar', 'like', "%{$search}%")
                         ->orWhere('title_en', 'like', "%{$search}%")
                         ->orWhereHas('toCountry', function($c) use ($search) {
-                            $c->where('name', 'like', "%{$search}%");
+                            $c->where('name_ar', 'like', "%{$search}%")
+                              ->orWhere('name_en', 'like', "%{$search}%");
                         })
                         ->orWhereHas('toCity', function($c) use ($search) {
                             $c->where('title_ar', 'like', "%{$search}%")
@@ -94,7 +95,7 @@ class BookingController extends Controller
             $query->whereDate('booking_date', '<=', $dateTo);
         }
 
-        $bookings = $query->latest()->paginate(10);
+        $bookings = $query->latest()->paginate(10)->withQueryString();
         return view('frontend.customer.bookings.trips', compact('bookings'));
     }
 
@@ -151,7 +152,7 @@ class BookingController extends Controller
             $query->whereDate('created_at', '<=', $dateTo);
         }
 
-        $bookings = $query->with(['flightBooking', 'passengers', 'user'])->latest()->paginate(10);
+        $bookings = $query->with(['flightBooking', 'passengers', 'user'])->latest()->paginate(10)->withQueryString();
         return view('frontend.customer.bookings.flights', compact('bookings'));
     }
 
@@ -204,7 +205,7 @@ class BookingController extends Controller
             $query->whereDate('check_in', '<=', $dateTo);
         }
 
-        $bookings = $query->with('user')->latest()->paginate(10);
+        $bookings = $query->with('user')->latest()->paginate(10)->withQueryString();
         return view('frontend.customer.bookings.hotels', compact('bookings'));
     }
 

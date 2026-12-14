@@ -413,6 +413,7 @@
     };
 
     const initCKEditor = (selector) => {
+        if (typeof ClassicEditor === 'undefined') return;
         const el = document.querySelector(selector);
         if (el) {
             ClassicEditor.create(el, editorConfig)
@@ -432,17 +433,30 @@
 
 
     $(document).ready(function() {
-        function loadCities(countryId, targetSelectId) {
-            if (!countryId) return;
-            
-            $.get("{{ route('admin.cities.by-country', ':id') }}".replace(':id', countryId), function(data) {
-                let citySelect = $('#' + targetSelectId);
-                citySelect.empty();
-                citySelect.append('<option value="">{{ __("Select City") }}</option>');
-                $.each(data, function(key, value) {
-                    citySelect.append('<option value="' + value.id + '">' + value.name + '</option>');
-                });
-                if ($.fn.niceSelect) citySelect.niceSelect('update');
+        const citiesByCountryUrl = @json(route('admin.cities.by-country', ':id'));
+        const selectCityLabel = @json(__('Select City'));
+
+        function loadCities(countryId, targetSelectId, selectedCityId = null) {
+            let citySelect = $('#' + targetSelectId);
+            citySelect.empty().append($('<option>', { value: '', text: selectCityLabel }));
+
+            if (!countryId) {
+                if ($.fn.select2 && citySelect.data('select2')) citySelect.trigger('change.select2');
+                return;
+            }
+
+            $.get(citiesByCountryUrl.replace(':id', countryId), function(data) {
+                if (Array.isArray(data)) {
+                    $.each(data, function(key, value) {
+                        const isSelected = selectedCityId !== null && String(value.id) === String(selectedCityId);
+                        citySelect.append($('<option>', {
+                            value: value.id,
+                            text: value.name || value.title_ar || value.title_en,
+                            selected: isSelected
+                        }));
+                    });
+                }
+                if ($.fn.niceSelect && citySelect.next('.nice-select').length) citySelect.niceSelect('update');
                 if ($.fn.select2) citySelect.trigger('change.select2');
             });
         }
@@ -454,6 +468,16 @@
         $('#to_country_id').on('change', function() {
             loadCities($(this).val(), 'to_city_id');
         });
+
+        const initialFromCountry = $('#from_country_id').val();
+        if (initialFromCountry) {
+            loadCities(initialFromCountry, 'from_city_id', @json(old('from_city_id')));
+        }
+
+        const initialToCountry = $('#to_country_id').val();
+        if (initialToCountry) {
+            loadCities(initialToCountry, 'to_city_id', @json(old('to_city_id')));
+        }
 
         // Tab navigation next/prev buttons
         $('.btn-next-tab').on('click', function() {
