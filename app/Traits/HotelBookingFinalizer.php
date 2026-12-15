@@ -180,6 +180,20 @@ trait HotelBookingFinalizer
 
             Log::info("HotelConfirmationEmail: Successfully queued confirmation email for {$recipientEmail} for Booking #{$booking->id} (Ref: {$booking->reference_num})");
 
+            // Also send in-app + Push confirmation notification
+            if ($booking->user) {
+                app(\App\Services\NotificationService::class)->sendToUser(
+                    $booking->user,
+                    \App\Models\Notification::TYPE_BOOKING_CONFIRMED,
+                    __('تم تأكيد حجز الفندق وإصدار القسيمة'),
+                    __('تم تأكيد حجزك في :hotel (رقم المرجع: :ref) بنجاح.', [
+                        'hotel' => $booking->hotel_name ?: __('الفندق'),
+                        'ref'   => $booking->reference_num ?: $booking->id,
+                    ]),
+                    ['booking_id' => $booking->id, 'type' => 'hotel']
+                );
+            }
+
         } catch (\Exception $e) {
             Log::error("HotelConfirmationEmail: Failed to send email for Booking #{$booking->id}: " . $e->getMessage());
         }
@@ -191,33 +205,27 @@ trait HotelBookingFinalizer
     private function notifyAdminImmediately(HotelBooking $booking, string $errorMsg): void
     {
         try {
-            $admins = User::where(function ($q) {
-                $q->where('user_type', 'admin')
-                  ->orWhereHas('roles', fn($r) => $r->where('name', 'admin'));
-            })->get();
+            $adminUrl = route('admin.bookings.hotels.show_detail', $booking->id);
 
-            foreach ($admins as $admin) {
-                Notification::create([
-                    'type'    => 'admin_hotel_booking_failed',
-                    'title'   => '⚠️ تدخل يدوي مطلوب: دفع مكتمل وحجز معلق',
-                    'content' => "حجز الفندق #{$booking->id} ({$booking->hotel_name}) — تم استلام الدفع ولكن انتهت صلاحية جلسة Travelopro. " .
-                                 "يجب التدخل اليدوي الفوري لتأكيد الحجز.\n\nالخطأ: {$errorMsg}",
-                    'icon'    => 'hotel_error',
-                    'user_id' => $admin->id,
-                    'data'    => [
-                        'booking_id'  => $booking->id,
-                        'hotel_name'  => $booking->hotel_name,
-                        'total_price' => $booking->total_price,
-                        'currency'    => $booking->currency,
-                        'error'       => $errorMsg,
-                        'alert_level' => 'critical',
-                        'admin_url'   => route('admin.bookings.hotels.show_detail', $booking->id),
-                    ],
-                    'is_read' => false,
-                ]);
-            }
+            app(\App\Services\NotificationService::class)->sendToAdmins(
+                '⚠️ تدخل يدوي مطلوب: دفع مكتمل وحجز فندق معلق',
+                "حجز الفندق #{$booking->id} ({$booking->hotel_name}) — تم استلام الدفع ولكن تعذر التأكيد التلقائي مع Travelopro. " .
+                "يجب التدخل اليدوي الفوري لتأكيد الحجز.\n\nالخطأ: {$errorMsg}",
+                [
+                    'booking_id'  => $booking->id,
+                    'hotel_name'  => $booking->hotel_name,
+                    'total_price' => $booking->total_price,
+                    'currency'    => $booking->currency,
+                    'error'       => $errorMsg,
+                    'alert_level' => 'critical',
+                    'admin_url'   => $adminUrl,
+                ],
+                Notification::TYPE_ADMIN_ALERT,
+                true,
+                $adminUrl
+            );
 
-            Log::info("HotelBookingFinalizer: Admin manual intervention notification sent for Booking #{$booking->id}");
+            Log::info("HotelBookingFinalizer: Admin manual intervention notification (DB+Push+Email) sent for Booking #{$booking->id}");
         } catch (\Exception $e) {
             Log::error("HotelBookingFinalizer: Failed to notify admins: " . $e->getMessage());
         }

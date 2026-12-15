@@ -233,7 +233,11 @@ class TraveloproService
             'directFlight'          => $data['directFlight'] ?? 'false',
         ]);
 
-        Log::info('Travelopro Search Request', ['payload' => $payload]);
+        $safeLogPayload = $payload;
+        if (isset($safeLogPayload['user_password'])) {
+            $safeLogPayload['user_password'] = '***MASKED***';
+        }
+        Log::info('Travelopro Search Request', ['payload' => $safeLogPayload]);
 
         $startTime = microtime(true);
         try {

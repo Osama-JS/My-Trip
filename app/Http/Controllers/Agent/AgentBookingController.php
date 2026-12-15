@@ -87,19 +87,28 @@ class AgentBookingController extends Controller
         ]);
 
         if ($request->hasFile('tickets_file')) {
-            $path = $request->file('tickets_file')->store('bookings/tickets', 'public');
+            $path = $request->file('tickets_file')->store('bookings/tickets', 'local');
             $booking->update([
                 'ticket_file_path' => $path,
                 'booking_state'    => TripBooking::STATE_TICKETS_SENT,
             ]);
 
             try {
-                // Notify passenger/user if notification exists
+                // Notify passenger/user via in-app, push, and email
                 if ($booking->user) {
+                    app(\App\Services\NotificationService::class)->sendToUser(
+                        $booking->user,
+                        \App\Models\Notification::TYPE_TICKET_UPLOADED,
+                        __('Tickets Uploaded'),
+                        __('Your tickets for :trip have been uploaded. You can download them from your dashboard.', [
+                            'trip' => $booking->trip->title ?? ('#' . $booking->id),
+                        ]),
+                        ['booking_id' => $booking->id, 'type' => 'trip']
+                    );
                     $booking->user->notify(new \App\Notifications\TicketUploadedNotification($booking));
                 }
             } catch (\Exception $e) {
-                // Log or ignore notification failure
+                \Illuminate\Support\Facades\Log::warning("Failed to send ticket uploaded notification for TripBooking #{$booking->id}: " . $e->getMessage());
             }
         }
 

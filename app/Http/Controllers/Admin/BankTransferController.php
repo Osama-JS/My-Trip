@@ -83,14 +83,15 @@ class BankTransferController extends Controller implements HasMiddleware
 
     public function approve(Request $request, $id)
     {
-        $transfer = BankTransfer::with('booking')->findOrFail($id);
-
-        if ($transfer->status !== 'pending') {
-            return back()->with('error', __('This transfer has already been processed.'));
-        }
-
         DB::beginTransaction();
         try {
+            $transfer = BankTransfer::with('booking')->where('id', $id)->lockForUpdate()->firstOrFail();
+
+            if ($transfer->status !== 'pending') {
+                DB::rollBack();
+                return back()->with('error', __('This transfer has already been processed.'));
+            }
+
             // 1. Update Transfer Status
             $transfer->update([
                 'status' => 'approved',
@@ -151,7 +152,41 @@ class BankTransferController extends Controller implements HasMiddleware
                 ['booking_id' => $booking->id]
             );
 
+            // Also send confirmation email to customer
+            if ($booking->user && !empty($booking->user->email)) {
+                app(\App\Services\MailService::class)->sendAnnouncement(
+                    $booking->user,
+                    __('تم اعتماد حوالتك البنكية وتأكيد الحجز #:id', ['id' => $booking->id]),
+                    __('تمت مراجعة واعتماد الحوالة البنكية لحجز الرحلة رقم #:id بنجاح، وحجزك مؤكد الآن.', ['id' => $booking->id]),
+                    route('customer.bookings.show', $booking->id),
+                    __('عرض تفاصيل الحجز')
+                );
+            }
+
+            // Notify company agents if trip belongs to a partner company
+            $booking->loadMissing('trip');
+            if ($booking->trip && !empty($booking->trip->company_id)) {
+                $notificationService->sendToCompanyAgents(
+                    (int) $booking->trip->company_id,
+                    __('حجز جديد مؤكد (حوالة بنكية) #:id', ['id' => $booking->id]),
+                    __('تم اعتماد الحوالة البنكية لحجز رحلة (:trip) — يرجى مراجعة الطلب ورفع التذاكر.', [
+                        'trip' => $booking->trip->title ?? ('#' . $booking->id),
+                    ]),
+                    ['booking_id' => $booking->id, 'type' => 'trip']
+                );
+            }
+
             DB::commit();
+
+            \App\Services\AuditService::log('bank_transfer.approved', $transfer, [
+                'status' => 'pending',
+            ], [
+                'status' => 'approved',
+                'trip_booking_id' => $booking->id,
+                'amount' => $booking->total_price,
+                'payment_id' => $payment->id,
+            ]);
+
             return redirect()->route('admin.bank-transfers.index')->with('success', __('Bank transfer approved successfully.'));
 
         } catch (\Exception $e) {
@@ -189,6 +224,20 @@ class BankTransferController extends Controller implements HasMiddleware
             __('Your bank transfer for booking #:id was rejected. Reason: :reason', ['id' => $transfer->trip_booking_id, 'reason' => $request->rejection_reason]),
             ['booking_id' => $transfer->trip_booking_id]
         );
+
+        // Also email customer with rejection reason
+        if ($transfer->user && !empty($transfer->user->email)) {
+            app(\App\Services\MailService::class)->sendAnnouncement(
+                $transfer->user,
+                __('تم رفض الحوالة البنكية للحجز #:id', ['id' => $transfer->trip_booking_id]),
+                __('نعتذر، تم رفض الحوالة البنكية لحجزك رقم #:id. السبب: :reason', [
+                    'id' => $transfer->trip_booking_id,
+                    'reason' => $request->rejection_reason,
+                ]),
+                route('customer.bookings.show', $transfer->trip_booking_id),
+                __('مراجعة الحجز')
+            );
+        }
 
         return redirect()->route('admin.bank-transfers.index')->with('success', __('Bank transfer rejected successfully.'));
     }

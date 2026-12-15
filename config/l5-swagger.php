@@ -65,10 +65,10 @@ return [
              * Middleware allows to prevent unexpected access to API documentation
              */
             'middleware' => [
-                'api' => [],
+                'api' => env('L5_SWAGGER_PUBLIC', false) ? [] : ['web', 'auth', 'isAdmin'],
                 'asset' => [],
-                'docs' => [],
-                'oauth2_callback' => [],
+                'docs' => env('L5_SWAGGER_PUBLIC', false) ? [] : ['web', 'auth', 'isAdmin'],
+                'oauth2_callback' => env('L5_SWAGGER_PUBLIC', false) ? [] : ['web', 'auth', 'isAdmin'],
             ],
 
             /*

@@ -19,7 +19,9 @@ class PublicStatusController extends Controller
      */
     public function index(Request $request)
     {
-        $health = $this->healthService->getFullHealthReport();
+        $health = \Illuminate\Support\Facades\Cache::remember('public_system_health_report', 30, function () {
+            return $this->healthService->getFullHealthReport();
+        });
         $components = $this->getServiceComponents($health);
         $paymentMethods = $this->getPaymentMethodsStatus($health);
         $latencyData = $this->get24HourLatencyData($health);
@@ -37,7 +39,9 @@ class PublicStatusController extends Controller
      */
     public function data()
     {
-        $health = $this->healthService->getFullHealthReport();
+        $health = \Illuminate\Support\Facades\Cache::remember('public_system_health_report', 30, function () {
+            return $this->healthService->getFullHealthReport();
+        });
         $components = $this->getServiceComponents($health);
         $paymentMethods = $this->getPaymentMethodsStatus($health);
         $latencyData = $this->get24HourLatencyData($health);

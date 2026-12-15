@@ -442,24 +442,9 @@ class HotelController extends Controller
 
         $referenceNum = 'HTL-' . strtoupper(uniqid());
 
-        // Calculate Profit Margin
-        $margin = floatval(\App\Models\Setting::get('hotel_margin', 0));
-        $marginType = \App\Models\Setting::get('hotel_margin_type', 'percentage');
-        $totalPrice = floatval($request->total_price ?? 0);
-        
-        $profit = 0;
-        $providerPrice = $totalPrice;
-        if ($margin > 0) {
-            if ($marginType === 'fixed') {
-                $profit = $margin;
-                $providerPrice = $totalPrice - $profit;
-            } else {
-                $providerPrice = $totalPrice / (1 + ($margin / 100));
-                $profit = $totalPrice - $providerPrice;
-            }
-        }
-
         // Pre-payment availability verification (Mandatory Travelopro Room Rate Rules API: get_rate_rules)
+        // Also extract authoritative revalidated price to prevent client-side total_price tampering
+        $totalPrice = floatval($request->total_price ?? 0);
         if ($request->filled('rateBasisId') && $request->filled('sessionId') && $request->filled('productId') && $request->filled('tokenId')) {
             try {
                 $checkRate = $this->hotelService->checkRoomRates([
@@ -474,8 +459,29 @@ class HotelController extends Controller
                         ? 'عذراً، لم تعد هذه الغرفة أو هذا السعر متاحاً لدى الفندق نظراً لانتهاء صلاحية جلسة البحث. يرجى إعادة البحث واختيار غرفة متاحة.'
                         : 'Sorry, this room or rate is no longer available from the hotel due to session expiration. Please search again.', null, null, 400);
                 }
+
+                $revalidatedRate = $this->hotelService->extractRevalidatedPrice($checkRate);
+                if ($revalidatedRate !== null && $revalidatedRate > 0) {
+                    $totalPrice = (float) $revalidatedRate;
+                }
             } catch (\Throwable $e) {
                 Log::warning('Hotel room check exception in API: ' . $e->getMessage());
+            }
+        }
+
+        // Calculate Profit Margin using authoritative price
+        $margin = floatval(\App\Models\Setting::get('hotel_margin', 0));
+        $marginType = \App\Models\Setting::get('hotel_margin_type', 'percentage');
+
+        $profit = 0;
+        $providerPrice = $totalPrice;
+        if ($margin > 0) {
+            if ($marginType === 'fixed') {
+                $profit = $margin;
+                $providerPrice = max(0, $totalPrice - $profit);
+            } else {
+                $providerPrice = $totalPrice / (1 + ($margin / 100));
+                $profit = $totalPrice - $providerPrice;
             }
         }
 
@@ -483,9 +489,20 @@ class HotelController extends Controller
         // The actual booking with Travelopro will happen in the post-payment finalization.
         $result = [];
         try {
-            $insuranceAmount = ($request->get('include_insurance') == '1' || $request->filled('insurance_amount')) 
-                ? floatval($request->get('insurance_amount', 0)) 
-                : 0;
+            // ALWAYS calculate insurance server-side when requested (never trust client-supplied insurance_amount)
+            $includeInsurance = ($request->get('include_insurance') == '1' || $request->get('include_insurance') === true);
+            $insuranceAmount = 0.0;
+            if ($includeInsurance) {
+                try {
+                    $insuranceService = app(\App\Services\SitataInsuranceService::class);
+                    $paxCount = max(1, (int) $request->adults + (int) $request->childs);
+                    $pricing = $insuranceService->calculatePricing(0, $paxCount);
+                    $insuranceAmount = max(0.0, floatval($pricing['selling_price'] ?? 0));
+                } catch (\Exception $e) {
+                    Log::warning('API Hotel insurance server pricing failed: ' . $e->getMessage());
+                }
+            }
+            $finalTotal = $totalPrice + $insuranceAmount;
 
             $hotelBooking = HotelBooking::create([
                 'user_id' => Auth::id(),
@@ -498,7 +515,7 @@ class HotelController extends Controller
                 'rooms' => (int) $request->rooms,
                 'adults' => (int) $request->adults,
                 'childs' => (int) $request->childs,
-                'total_price' => $totalPrice,
+                'total_price' => $finalTotal,
                 'provider_price' => $providerPrice,
                 'platform_profit' => $profit,
                 'insurance_amount' => $insuranceAmount,
@@ -548,7 +565,7 @@ class HotelController extends Controller
 
 
             $result['payment_info'] = [
-                'default_url' => route('payments.web.checkout', ['booking_id' => $hotelBooking->id, 'method' => 'visa_master', 'type' => 'hotel']),
+                'default_url' => \Illuminate\Support\Facades\URL::temporarySignedRoute('payments.web.checkout', now()->addHours(2), ['booking_id' => $hotelBooking->id, 'method' => 'visa_master', 'type' => 'hotel']),
                 'methods' => \App\Helpers\PaymentHelper::getAvailableMethods($hotelBooking->id, 'hotel')
             ];
             $result['booking_id'] = $hotelBooking->id;
@@ -730,6 +747,25 @@ class HotelController extends Controller
             new OA\Response(response: 200, description: "تم استرجاع تفاصيل الحجز بنجاح")
         ]
     )]
+    /**
+     * Resolve a hotel booking owned by the authenticated user (or Admin).
+     */
+    protected function findOwnedHotelBooking(string $referenceNum, string $supplierConfirmationNum): ?HotelBooking
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return null;
+        }
+        $query = HotelBooking::where(function ($q) use ($referenceNum, $supplierConfirmationNum) {
+            $q->where('reference_num', $referenceNum)
+              ->orWhere('supplier_confirmation_num', $supplierConfirmationNum);
+        });
+        if (($user->user_type ?? null) !== 'admin') {
+            $query->where('user_id', $user->id);
+        }
+        return $query->first();
+    }
+
     public function getBookingDetails(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -739,6 +775,10 @@ class HotelController extends Controller
 
         if ($validator->fails()) {
             return $this->apiResponse(true, __('Validation failed.'), $validator->errors(), null, 422);
+        }
+
+        if (!$this->findOwnedHotelBooking($request->referenceNum, $request->supplierConfirmationNum)) {
+            return $this->apiResponse(true, __('Booking not found or unauthorized.'), null, null, 403);
         }
 
         $result = $this->hotelService->getBookingDetails($request->all());
@@ -794,10 +834,6 @@ class HotelController extends Controller
     )]
     public function getCities(Request $request)
     {
-        // Increase memory limit for large city lists
-        ini_set('memory_limit', '512M');
-        set_time_limit(120);
-
         $q = $request->get('q', '');
         $locale = app()->getLocale();
 
@@ -872,6 +908,11 @@ class HotelController extends Controller
             return $this->apiResponse(true, __('Validation failed.'), $validator->errors(), null, 422);
         }
 
+        $booking = $this->findOwnedHotelBooking($request->referenceNum, $request->supplierConfirmationNum);
+        if (!$booking) {
+            return $this->apiResponse(true, __('Booking not found or unauthorized.'), null, null, 403);
+        }
+
         $result = $this->hotelService->cancel($request->all());
 
         if (isset($result['status']) && $result['status'] === 'error') {
@@ -890,6 +931,10 @@ class HotelController extends Controller
 
         if ($validator->fails()) {
             return $this->apiResponse(true, __('Validation failed.'), $validator->errors(), null, 422);
+        }
+
+        if (!$this->findOwnedHotelBooking($request->referenceNum, $request->supplierConfirmationNum)) {
+            return $this->apiResponse(true, __('Booking not found or unauthorized.'), null, null, 403);
         }
 
         $result = $this->hotelService->getCancelCharge($request->all());

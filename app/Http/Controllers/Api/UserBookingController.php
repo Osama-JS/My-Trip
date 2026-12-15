@@ -513,11 +513,11 @@ class UserBookingController extends Controller
 
         $filePath = $invoiceService->generateHotelVoucher($booking);
 
-        if (!$filePath || !\Illuminate\Support\Facades\Storage::disk('public')->exists($filePath)) {
+        if (!$filePath || !\App\Services\InvoiceService::resolveAbsolutePath($filePath)) {
             return $this->apiResponse(true, __('Failed to generate voucher.'), null, null, 500);
         }
 
-        $fileUrl = asset('storage/' . $filePath);
+        $fileUrl = \App\Services\InvoiceService::signedDownloadUrl($filePath);
         return $this->apiResponse(false, __('Voucher retrieved successfully'), ['voucher_url' => $fileUrl]);
     }
 
@@ -547,11 +547,11 @@ class UserBookingController extends Controller
 
         $filePath = $invoiceService->generateInvoice($booking);
 
-        if (!$filePath || !\Illuminate\Support\Facades\Storage::disk('public')->exists($filePath)) {
+        if (!$filePath || !\App\Services\InvoiceService::resolveAbsolutePath($filePath)) {
             return $this->apiResponse(true, __('Failed to generate invoice.'), null, null, 500);
         }
 
-        $fileUrl = asset('storage/' . $filePath);
+        $fileUrl = \App\Services\InvoiceService::signedDownloadUrl($filePath);
         return $this->apiResponse(false, __('Invoice retrieved successfully'), ['invoice_url' => $fileUrl]);
     }
 
@@ -581,18 +581,18 @@ class UserBookingController extends Controller
         }
 
         $filePath = $policy->pdf_path;
-        if (!$filePath || !\Illuminate\Support\Facades\Storage::disk('public')->exists($filePath)) {
+        if (!$filePath || !\App\Services\InvoiceService::resolveAbsolutePath($filePath)) {
             $filePath = $invoiceService->generateInsurancePolicyPdf($policy);
             if ($filePath) {
                 $policy->update(['pdf_path' => $filePath]);
             }
         }
 
-        if (!$filePath || !\Illuminate\Support\Facades\Storage::disk('public')->exists($filePath)) {
+        if (!$filePath || !\App\Services\InvoiceService::resolveAbsolutePath($filePath)) {
             return $this->apiResponse(true, __('Failed to generate insurance certificate.'), null, null, 500);
         }
 
-        $fileUrl = asset('storage/' . $filePath);
+        $fileUrl = \App\Services\InvoiceService::signedDownloadUrl($filePath);
         return $this->apiResponse(false, __('Insurance certificate retrieved successfully'), [
             'certificate_url' => $fileUrl,
             'pdf_url' => $fileUrl,
@@ -626,18 +626,18 @@ class UserBookingController extends Controller
         }
 
         $filePath = $policy->pdf_path;
-        if (!$filePath || !\Illuminate\Support\Facades\Storage::disk('public')->exists($filePath)) {
+        if (!$filePath || !\App\Services\InvoiceService::resolveAbsolutePath($filePath)) {
             $filePath = $invoiceService->generateInsurancePolicyPdf($policy);
             if ($filePath) {
                 $policy->update(['pdf_path' => $filePath]);
             }
         }
 
-        if (!$filePath || !\Illuminate\Support\Facades\Storage::disk('public')->exists($filePath)) {
+        if (!$filePath || !\App\Services\InvoiceService::resolveAbsolutePath($filePath)) {
             return $this->apiResponse(true, __('Failed to generate insurance certificate.'), null, null, 500);
         }
 
-        $fileUrl = asset('storage/' . $filePath);
+        $fileUrl = \App\Services\InvoiceService::signedDownloadUrl($filePath);
         return $this->apiResponse(false, __('Insurance certificate retrieved successfully'), [
             'certificate_url' => $fileUrl,
             'pdf_url' => $fileUrl,
@@ -671,18 +671,18 @@ class UserBookingController extends Controller
         }
 
         $filePath = $policy->pdf_path;
-        if (!$filePath || !\Illuminate\Support\Facades\Storage::disk('public')->exists($filePath)) {
+        if (!$filePath || !\App\Services\InvoiceService::resolveAbsolutePath($filePath)) {
             $filePath = $invoiceService->generateInsurancePolicyPdf($policy);
             if ($filePath) {
                 $policy->update(['pdf_path' => $filePath]);
             }
         }
 
-        if (!$filePath || !\Illuminate\Support\Facades\Storage::disk('public')->exists($filePath)) {
+        if (!$filePath || !\App\Services\InvoiceService::resolveAbsolutePath($filePath)) {
             return $this->apiResponse(true, __('Failed to generate insurance certificate.'), null, null, 500);
         }
 
-        $fileUrl = asset('storage/' . $filePath);
+        $fileUrl = \App\Services\InvoiceService::signedDownloadUrl($filePath);
         return $this->apiResponse(false, __('Insurance certificate retrieved successfully'), [
             'certificate_url' => $fileUrl,
             'pdf_url' => $fileUrl,
@@ -925,85 +925,308 @@ class UserBookingController extends Controller
     )]
     public function cancelFlight(Request $request, $id, WalletService $walletService, NotificationService $notificationService)
     {
-        $booking = Booking::with('passengers')
-            ->where('user_id', $request->user()->id)
-            ->findOrFail($id);
-
-        if ($booking->status === 'cancelled') {
-            return $this->apiResponse(true, __('هذا الحجز ملغى بالفعل.'), [
-                'booking_id' => $booking->id,
-                'status' => 'cancelled'
-            ], null, 400);
+        $lock = \Illuminate\Support\Facades\Cache::lock("cancel_flight_booking_{$id}", 30);
+        if (!$lock->get()) {
+            return $this->apiResponse(true, __('جاري معالجة طلب الإلغاء حالياً، يرجى الانتظار قليلاً.'), null, null, 409);
         }
 
-        $wasPaid = in_array($booking->status, ['paid', 'confirmed', 'ticketed', 'completed']);
-        $totalAmount = (float)$booking->total_amount;
-        $refundAmount = 0.0;
-        $penalty = 0.0;
-        $cancelReason = $request->input('reason', __('إلغاء التذكرة بناءً على طلب العميل'));
+        try {
+            $booking = Booking::with('passengers')
+                ->where('user_id', $request->user()->id)
+                ->findOrFail($id);
 
-        // 1. If pending or un-ticketed: direct cancellation with Travelopro
-        if ($booking->status === 'pending' || empty($booking->ticket_numbers)) {
-            if ($booking->booking_reference) {
-                try {
-                    $this->traveloproService->cancelBooking(['uniqueId' => $booking->booking_reference], $booking->id);
-                } catch (\Exception $e) {
-                    Log::warning("Supplier cancelBooking exception for #{$booking->id}: " . $e->getMessage());
-                }
+            if ($booking->status === 'cancelled') {
+                return $this->apiResponse(true, __('هذا الحجز ملغى بالفعل.'), [
+                    'booking_id' => $booking->id,
+                    'status' => 'cancelled'
+                ], null, 400);
             }
 
-            $booking->update([
-                'status' => 'cancelled',
-                'ticket_status' => 'cancelled',
-                'cancelled_at' => now(),
-                'cancellation_reason' => $cancelReason
-            ]);
+            $wasPaid = in_array($booking->status, ['paid', 'confirmed', 'ticketed', 'completed'], true);
+            $totalAmount = (float) $booking->total_amount;
+            $refundAmount = 0.0;
+            $penalty = 0.0;
+            $cancelReason = $request->input('reason', __('إلغاء التذكرة بناءً على طلب العميل'));
 
-            if ($wasPaid) {
-                $refundAmount = $totalAmount;
-                $newWalletBalance = null;
-                try {
-                    $wallet = $walletService->getOrCreateWallet($booking->user_id);
-                    $tx = $walletService->credit(
-                        $wallet->id,
-                        $refundAmount,
-                        __('استرداد قيمة حجز طيران ملغى: :ref (:airline)', [
-                            'ref' => $booking->booking_reference ?? $booking->pnr_code ?? '#' . $booking->id,
-                            'airline' => $booking->airline_name ?? 'Flight'
-                        ]),
-                        \App\Models\Booking::class,
-                        $booking->id
-                    );
-                    $newWalletBalance = $tx->balance_after;
-                    Log::info("Credited {$refundAmount} to wallet for user #{$booking->user_id} on un-ticketed Flight #{$booking->id} cancellation via API.");
-                } catch (\Exception $e) {
-                    Log::error("Failed to credit wallet on un-ticketed flight cancel via API: " . $e->getMessage());
+            // 1. If pending or un-ticketed: direct cancellation with Travelopro
+            if ($booking->status === 'pending' || empty($booking->ticket_numbers)) {
+                if ($booking->booking_reference) {
+                    try {
+                        $cancelRes = $this->traveloproService->cancelBooking(['uniqueId' => $booking->booking_reference], $booking->id);
+                        if ($wasPaid && isset($cancelRes['status']) && $cancelRes['status'] === 'error') {
+                            return $this->apiResponse(true, __('تعذر إلغاء الحجز لدى شركة الطيران حالياً. يرجى المحاولة لاحقاً أو التواصل مع الدعم.'), null, null, 502);
+                        }
+                    } catch (\Exception $e) {
+                        Log::warning("Supplier cancelBooking exception for #{$booking->id}: " . $e->getMessage());
+                        if ($wasPaid) {
+                            return $this->apiResponse(true, __('تعذر الاتصال بشركة الطيران لتأكيد الإلغاء. يرجى المحاولة لاحقاً أو التواصل مع الدعم.'), null, null, 502);
+                        }
+                    }
                 }
 
-                // Send Email to Customer
+                $didCancel = false;
+                $newWalletBalance = null;
+                $creditedAmount = 0.0;
+
+                \Illuminate\Support\Facades\DB::transaction(function () use (
+                    $booking,
+                    $request,
+                    $cancelReason,
+                    $wasPaid,
+                    $totalAmount,
+                    $walletService,
+                    &$didCancel,
+                    &$newWalletBalance,
+                    &$creditedAmount
+                ) {
+                    $lockedBooking = Booking::where('id', $booking->id)
+                        ->where('user_id', $request->user()->id)
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    if ($lockedBooking->status === 'cancelled') {
+                        return;
+                    }
+
+                    $lockedBooking->update([
+                        'status' => 'cancelled',
+                        'ticket_status' => 'cancelled',
+                        'cancelled_at' => now(),
+                        'cancellation_reason' => $cancelReason
+                    ]);
+                    $didCancel = true;
+
+                    if ($wasPaid && $totalAmount > 0) {
+                        $wallet = $walletService->getOrCreateWallet($lockedBooking->user_id);
+                        $tx = $walletService->creditOnce(
+                            $wallet->id,
+                            $totalAmount,
+                            __('استرداد قيمة حجز طيران ملغى: :ref (:airline)', [
+                                'ref' => $lockedBooking->booking_reference ?? $lockedBooking->pnr_code ?? '#' . $lockedBooking->id,
+                                'airline' => $lockedBooking->airline_name ?? 'Flight'
+                            ]),
+                            \App\Models\Booking::class,
+                            $lockedBooking->id
+                        );
+                        if ($tx) {
+                            $newWalletBalance = $tx->balance_after;
+                            $creditedAmount = $totalAmount;
+                            Log::info("Credited {$totalAmount} to wallet for user #{$lockedBooking->user_id} on un-ticketed Flight #{$lockedBooking->id} cancellation via API.");
+                        }
+                    }
+                });
+
+                if (!$didCancel) {
+                    return $this->apiResponse(true, __('هذا الحجز ملغى بالفعل.'), ['booking_id' => $booking->id, 'status' => 'cancelled'], null, 400);
+                }
+
+                $booking->refresh();
+                $refundAmount = $creditedAmount;
+
+                if ($wasPaid && $creditedAmount > 0) {
+                    try {
+                        app(\App\Services\MailService::class)->sendBookingCancelledRefundedEmail(
+                            $request->user(),
+                            $booking,
+                            $creditedAmount,
+                            0.0,
+                            $newWalletBalance,
+                            'flight',
+                            $cancelReason ?: __('إلغاء الحجز قبل إصدار التذاكر واسترداد المبلغ بالكامل')
+                        );
+                    } catch (\Exception $e) {
+                        Log::warning('Failed to send un-ticketed cancellation refund email via API: ' . $e->getMessage());
+                    }
+                }
+
+                $successMsg = ($wasPaid && $creditedAmount > 0)
+                    ? __('تم إلغاء حجز الطيران بنجاح وتم إيداع المبلغ المسترد (:amount :curr) في محفظتك في المنصة.', [
+                        'amount' => number_format($creditedAmount, 2),
+                        'curr' => $booking->currency ?? 'SAR'
+                    ])
+                    : __('تم إلغاء حجز الطيران بنجاح.');
+
+                try {
+                    $notificationService->sendToUser(
+                        $request->user(),
+                        Notification::TYPE_BOOKING_CANCELLED,
+                        __('Booking Cancelled'),
+                        $successMsg,
+                        ['booking_id' => $booking->id, 'type' => 'flight']
+                    );
+                } catch (\Exception $e) {
+                    Log::warning('Failed to send notification via API cancel: ' . $e->getMessage());
+                }
+
+                return $this->apiResponse(false, $successMsg, [
+                    'booking_id' => $booking->id,
+                    'status' => 'cancelled',
+                    'ticket_status' => 'cancelled',
+                    'refund_amount' => $creditedAmount,
+                    'cancellation_fee' => 0.0,
+                    'currency' => $booking->currency ?? 'SAR'
+                ], null, 200);
+            }
+
+            // 2. If ticketed: call Travelopro refund/void or cancel (MUST succeed before cancelling/refunding!)
+            $supplierSuccess = false;
+            try {
+                $paxDetails = [];
+                foreach ($booking->passengers as $pax) {
+                    $rawType = strtolower((string) ($pax->passenger_type ?? ''));
+                    $typeCode = 'ADT';
+                    if (str_starts_with($rawType, 'ch')) {
+                        $typeCode = 'CHD';
+                    } elseif (str_starts_with($rawType, 'inf')) {
+                        $typeCode = 'INF';
+                    }
+
+                    $paxDetails[] = [
+                        'type' => $typeCode,
+                        'title' => $pax->title ?: 'Mr',
+                        'firstName' => $pax->first_name ?: 'Passenger',
+                        'lastName' => $pax->last_name ?: 'Name',
+                        'eTicket' => $pax->e_ticket_no ?: ($booking->ticket_numbers[0] ?? 'TKT' . $booking->id)
+                    ];
+                }
+
+                $quote = $this->traveloproService->refundQuote([
+                    'uniqueId' => $booking->booking_reference,
+                    'paxDetails' => $paxDetails
+                ], $booking->id);
+
+                $ptrId = $quote['RefundQuoteResponse']['RefundQuoteResult']['ptrUniqueID'] ?? null;
+                if ($ptrId) {
+                    try {
+                        $statusResult = $this->traveloproService->getPostTicketStatus([
+                            'UniqueID' => $booking->booking_reference,
+                            'ptrUniqueID' => $ptrId
+                        ]);
+                        $ptrDetails = $statusResult['PtrResponse']['PtrResult']['PtrDetails'] ?? null;
+                        if (isset($ptrDetails[0])) {
+                            $ptrDetails = $ptrDetails[0];
+                        }
+                        $paxDetailsNode = $ptrDetails['PaxDetails'] ?? null;
+                        if (isset($paxDetailsNode[0])) {
+                            $paxDetailsNode = $paxDetailsNode[0];
+                        }
+                        $quotedFares = $paxDetailsNode['QuotedFares'] ?? null;
+
+                        if ($quotedFares) {
+                            $totalFare = (float) ($quotedFares['TotalFare']['Amount'] ?? $booking->total_amount);
+                            $penalty = (float) ($quotedFares['TotalRefundCharges']['Amount'] ?? $quotedFares['CancellationCharge']['Amount'] ?? 0);
+                            $refundAmount = isset($quotedFares['TotalRefundAmount']['Amount'])
+                                ? (float) $quotedFares['TotalRefundAmount']['Amount']
+                                : max(0, $totalFare - $penalty);
+                        }
+                    } catch (\Exception $e) {
+                        Log::warning("Error parsing quote fares in cancelFlight via API: " . $e->getMessage());
+                    }
+
+                    $refundRes = $this->traveloproService->refundTicket([
+                        'uniqueId' => $booking->booking_reference,
+                        'ptrUniqueID' => $ptrId,
+                        'paxDetails' => $paxDetails
+                    ], $booking->id);
+                    $supplierSuccess = !(isset($refundRes['status']) && $refundRes['status'] === 'error') && empty($refundRes['Errors']);
+                } else {
+                    $cancelRes = $this->traveloproService->cancelBooking(['uniqueId' => $booking->booking_reference], $booking->id);
+                    $supplierSuccess = !(isset($cancelRes['status']) && $cancelRes['status'] === 'error') && empty($cancelRes['Errors']);
+                }
+            } catch (\Exception $e) {
+                Log::error("Flight refund/cancel exception for #{$booking->id} via API: " . $e->getMessage());
+                $supplierSuccess = false;
+            }
+
+            if (!$supplierSuccess) {
+                return $this->apiResponse(true, __('تعذر إتمام الإلغاء لدى شركة الطيران حالياً. لم يتم إلغاء الحجز أو خصم أي مبلغ، يرجى المحاولة لاحقاً أو التواصل مع الدعم.'), null, null, 502);
+            }
+
+            $refundAmount = min(max(0.0, $refundAmount), $totalAmount);
+            $didCancel = false;
+            $newWalletBalance = null;
+            $creditedAmount = 0.0;
+
+            \Illuminate\Support\Facades\DB::transaction(function () use (
+                $booking,
+                $request,
+                $penalty,
+                $refundAmount,
+                $cancelReason,
+                $wasPaid,
+                $walletService,
+                &$didCancel,
+                &$newWalletBalance,
+                &$creditedAmount
+            ) {
+                $lockedBooking = Booking::where('id', $booking->id)
+                    ->where('user_id', $request->user()->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($lockedBooking->status === 'cancelled') {
+                    return;
+                }
+
+                $lockedBooking->update([
+                    'status' => 'cancelled',
+                    'ticket_status' => 'refunded',
+                    'cancellation_fee' => $penalty,
+                    'refund_amount' => $refundAmount,
+                    'cancelled_at' => now(),
+                    'cancellation_reason' => $cancelReason
+                ]);
+                $didCancel = true;
+
+                if ($wasPaid && $refundAmount > 0) {
+                    $wallet = $walletService->getOrCreateWallet($lockedBooking->user_id);
+                    $tx = $walletService->creditOnce(
+                        $wallet->id,
+                        $refundAmount,
+                        __('استرداد قيمة تذكرة طيران ملغاة: :ref (:airline)', [
+                            'ref' => $lockedBooking->booking_reference ?? $lockedBooking->pnr_code ?? '#' . $lockedBooking->id,
+                            'airline' => $lockedBooking->airline_name ?? 'Flight'
+                        ]),
+                        \App\Models\Booking::class,
+                        $lockedBooking->id
+                    );
+                    if ($tx) {
+                        $newWalletBalance = $tx->balance_after;
+                        $creditedAmount = $refundAmount;
+                        Log::info("Credited {$refundAmount} to wallet for user #{$lockedBooking->user_id} on Flight #{$lockedBooking->id} cancellation via API.");
+                    }
+                }
+            });
+
+            if (!$didCancel) {
+                return $this->apiResponse(true, __('هذا الحجز ملغى بالفعل.'), ['booking_id' => $booking->id, 'status' => 'cancelled'], null, 400);
+            }
+
+            $booking->refresh();
+
+            if ($wasPaid && $creditedAmount > 0) {
                 try {
                     app(\App\Services\MailService::class)->sendBookingCancelledRefundedEmail(
                         $request->user(),
                         $booking,
-                        $refundAmount,
-                        0.0,
+                        $creditedAmount,
+                        $penalty,
                         $newWalletBalance,
                         'flight',
-                        $cancelReason ?: __('إلغاء الحجز قبل إصدار التذاكر واسترداد المبلغ بالكامل')
+                        $cancelReason
                     );
                 } catch (\Exception $e) {
-                    Log::warning('Failed to send un-ticketed cancellation refund email via API: ' . $e->getMessage());
+                    Log::warning('Failed to send ticketed cancellation refund email via API: ' . $e->getMessage());
                 }
             }
 
-            $successMsg = ($wasPaid && $refundAmount > 0)
+            $successMsg = ($wasPaid && $creditedAmount > 0)
                 ? __('تم إلغاء حجز الطيران بنجاح وتم إيداع المبلغ المسترد (:amount :curr) في محفظتك في المنصة.', [
-                    'amount' => number_format($refundAmount, 2),
+                    'amount' => number_format($creditedAmount, 2),
                     'curr' => $booking->currency ?? 'SAR'
                 ])
                 : __('تم إلغاء حجز الطيران بنجاح.');
 
-            // Notification
             try {
                 $notificationService->sendToUser(
                     $request->user(),
@@ -1019,153 +1242,13 @@ class UserBookingController extends Controller
             return $this->apiResponse(false, $successMsg, [
                 'booking_id' => $booking->id,
                 'status' => 'cancelled',
-                'ticket_status' => 'cancelled',
-                'refund_amount' => $refundAmount,
-                'cancellation_fee' => 0.0,
+                'ticket_status' => 'refunded',
+                'refund_amount' => $creditedAmount,
+                'cancellation_fee' => $penalty,
                 'currency' => $booking->currency ?? 'SAR'
             ], null, 200);
+        } finally {
+            optional($lock)->release();
         }
-
-        // 2. If ticketed: call Travelopro refund/void or cancel
-        try {
-            $paxDetails = [];
-            foreach ($booking->passengers as $pax) {
-                $rawType = strtolower((string)($pax->passenger_type ?? ''));
-                $typeCode = 'ADT';
-                if (str_starts_with($rawType, 'ch')) {
-                    $typeCode = 'CHD';
-                } elseif (str_starts_with($rawType, 'inf')) {
-                    $typeCode = 'INF';
-                }
-
-                $paxDetails[] = [
-                    'type' => $typeCode,
-                    'title' => $pax->title ?: 'Mr',
-                    'firstName' => $pax->first_name ?: 'Passenger',
-                    'lastName' => $pax->last_name ?: 'Name',
-                    'eTicket' => $pax->e_ticket_no ?: ($booking->ticket_numbers[0] ?? 'TKT' . $booking->id)
-                ];
-            }
-
-            $quote = $this->traveloproService->refundQuote([
-                'uniqueId' => $booking->booking_reference,
-                'paxDetails' => $paxDetails
-            ], $booking->id);
-
-            $ptrId = $quote['RefundQuoteResponse']['RefundQuoteResult']['ptrUniqueID'] ?? null;
-            if ($ptrId) {
-                try {
-                    $statusResult = $this->traveloproService->getPostTicketStatus([
-                        'UniqueID' => $booking->booking_reference,
-                        'ptrUniqueID' => $ptrId
-                    ]);
-                    $ptrDetails = $statusResult['PtrResponse']['PtrResult']['PtrDetails'] ?? null;
-                    if (isset($ptrDetails[0])) {
-                        $ptrDetails = $ptrDetails[0];
-                    }
-                    $paxDetailsNode = $ptrDetails['PaxDetails'] ?? null;
-                    if (isset($paxDetailsNode[0])) {
-                        $paxDetailsNode = $paxDetailsNode[0];
-                    }
-                    $quotedFares = $paxDetailsNode['QuotedFares'] ?? null;
-
-                    if ($quotedFares) {
-                        $totalFare = (float)($quotedFares['TotalFare']['Amount'] ?? $booking->total_amount);
-                        $penalty = (float)($quotedFares['TotalRefundCharges']['Amount'] ?? $quotedFares['CancellationCharge']['Amount'] ?? 0);
-                        $refundAmount = isset($quotedFares['TotalRefundAmount']['Amount'])
-                            ? (float)$quotedFares['TotalRefundAmount']['Amount']
-                            : max(0, $totalFare - $penalty);
-                    }
-                } catch (\Exception $e) {
-                    Log::warning("Error parsing quote fares in cancelFlight via API: " . $e->getMessage());
-                }
-
-                $this->traveloproService->refundTicket([
-                    'uniqueId' => $booking->booking_reference,
-                    'ptrUniqueID' => $ptrId,
-                    'paxDetails' => $paxDetails
-                ], $booking->id);
-            } else {
-                $this->traveloproService->cancelBooking(['uniqueId' => $booking->booking_reference], $booking->id);
-            }
-        } catch (\Exception $e) {
-            Log::error("Flight refund/cancel exception for #{$booking->id} via API: " . $e->getMessage());
-        }
-
-        // Update local booking status
-        $booking->update([
-            'status' => 'cancelled',
-            'ticket_status' => 'refunded',
-            'cancellation_fee' => $penalty ?? 0,
-            'refund_amount' => $refundAmount ?? 0,
-            'cancelled_at' => now(),
-            'cancellation_reason' => $cancelReason
-        ]);
-
-        // Credit wallet if refund amount > 0
-        if ($wasPaid && $refundAmount > 0) {
-            $newWalletBalance = null;
-            try {
-                $wallet = $walletService->getOrCreateWallet($booking->user_id);
-                $tx = $walletService->credit(
-                    $wallet->id,
-                    $refundAmount,
-                    __('استرداد قيمة تذكرة طيران ملغاة: :ref (:airline)', [
-                        'ref' => $booking->booking_reference ?? $booking->pnr_code ?? '#' . $booking->id,
-                        'airline' => $booking->airline_name ?? 'Flight'
-                    ]),
-                    \App\Models\Booking::class,
-                    $booking->id
-                );
-                $newWalletBalance = $tx->balance_after;
-                Log::info("Credited {$refundAmount} to wallet for user #{$booking->user_id} on Flight #{$booking->id} cancellation via API.");
-            } catch (\Exception $e) {
-                Log::error("Failed to credit wallet on flight cancellation via API: " . $e->getMessage());
-            }
-
-            // Send Email to Customer
-            try {
-                app(\App\Services\MailService::class)->sendBookingCancelledRefundedEmail(
-                    $request->user(),
-                    $booking,
-                    $refundAmount,
-                    $penalty ?? 0.0,
-                    $newWalletBalance,
-                    'flight',
-                    $cancelReason
-                );
-            } catch (\Exception $e) {
-                Log::warning('Failed to send ticketed cancellation refund email via API: ' . $e->getMessage());
-            }
-        }
-
-        $successMsg = ($wasPaid && $refundAmount > 0)
-            ? __('تم إلغاء حجز الطيران بنجاح وتم إيداع المبلغ المسترد (:amount :curr) في محفظتك في المنصة.', [
-                'amount' => number_format($refundAmount, 2),
-                'curr' => $booking->currency ?? 'SAR'
-            ])
-            : __('تم إلغاء حجز الطيران بنجاح.');
-
-        // Notification
-        try {
-            $notificationService->sendToUser(
-                $request->user(),
-                Notification::TYPE_BOOKING_CANCELLED,
-                __('Booking Cancelled'),
-                $successMsg,
-                ['booking_id' => $booking->id, 'type' => 'flight']
-            );
-        } catch (\Exception $e) {
-            Log::warning('Failed to send notification via API cancel: ' . $e->getMessage());
-        }
-
-        return $this->apiResponse(false, $successMsg, [
-            'booking_id' => $booking->id,
-            'status' => 'cancelled',
-            'ticket_status' => 'refunded',
-            'refund_amount' => $refundAmount,
-            'cancellation_fee' => $penalty,
-            'currency' => $booking->currency ?? 'SAR'
-        ], null, 200);
     }
 }

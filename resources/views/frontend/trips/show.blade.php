@@ -1191,7 +1191,7 @@
                             <i class="fas fa-info-circle text-primary"></i> {{ $locale == 'ar' ? 'عن هذه التجربة السياحية' : 'About This Experience' }}
                         </h3>
                         <div style="font-size: 1.05rem; line-height: 1.85; color: #334155;">
-                            {!! $description !!}
+                            {!! \App\Helpers\HtmlSanitizer::clean($description) !!}
                         </div>
                     </div>
                 </div>
@@ -1266,7 +1266,7 @@
                                             <span class="badge bg-primary me-2 px-2 py-1 fs-12">{{ $locale == 'ar' ? 'اليوم' : 'Day' }} {{ $itinerary->day_number }}</span>
                                             {{ $itinerary->title }}
                                         </div>
-                                        <div class="text-muted fs-15 lh-base">{!! $itinerary->description !!}</div>
+                                        <div class="text-muted fs-15 lh-base">{!! \App\Helpers\HtmlSanitizer::clean($itinerary->description) !!}</div>
                                     </div>
                                 </div>
                             @empty
@@ -1287,13 +1287,13 @@
                                 @if($includes)
                                     <div class="fe-inc-card">
                                         <h5><i class="fas fa-check-circle"></i> {{ $locale == 'ar' ? 'تشمل الرحلة ما يلي' : 'Included in Tour' }}</h5>
-                                        <div class="fs-15 lh-lg">{!! $includes !!}</div>
+                                        <div class="fs-15 lh-lg">{!! \App\Helpers\HtmlSanitizer::clean($includes) !!}</div>
                                     </div>
                                 @endif
                                 @if($excludes)
                                     <div class="fe-exc-card">
                                         <h5><i class="fas fa-times-circle"></i> {{ $locale == 'ar' ? 'لا تشمل الرحلة ما يلي' : 'Not Included (Excluded)' }}</h5>
-                                        <div class="fs-15 lh-lg">{!! $excludes !!}</div>
+                                        <div class="fs-15 lh-lg">{!! \App\Helpers\HtmlSanitizer::clean($excludes) !!}</div>
                                     </div>
                                 @endif
                             </div>
@@ -1309,7 +1309,7 @@
                                 <i class="fas fa-shield-alt text-primary"></i> {{ $locale == 'ar' ? 'سياسات الحجز والأطفال' : 'Booking & Child Policies' }}
                             </h3>
                             <div style="font-size: 1.05rem; line-height: 1.8; color: #334155;">
-                                {!! $policy !!}
+                                {!! \App\Helpers\HtmlSanitizer::clean($policy) !!}
                             </div>
                         </div>
                     </div>

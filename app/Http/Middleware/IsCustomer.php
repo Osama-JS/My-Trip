@@ -17,6 +17,18 @@ class IsCustomer
             return redirect()->route('login');
         }
 
+        if (in_array(auth()->user()->status, ['inactive', 'banned'], true)) {
+            auth()->logout();
+            if ($request->hasSession()) {
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+            }
+            if ($request->expectsJson()) {
+                return response()->json(['message' => __('Your account has been deactivated.')], 403);
+            }
+            return redirect()->route('login')->with('error', __('Your account has been deactivated. Please contact support.'));
+        }
+
         if (!auth()->user()->isCustomer()) {
             // Admin users go to admin dashboard
             if (auth()->user()->isAdmin()) {

@@ -28,14 +28,14 @@ Route::prefix('v1')->group(function () {
     Route::get('/trips/featured', [\App\Http\Controllers\Api\V1\TripController::class, 'featured']);
     Route::get('/trips', [\App\Http\Controllers\Api\V1\TripController::class, 'index']);
     Route::get('/trips/{id}', [\App\Http\Controllers\Api\V1\TripController::class, 'show']);
-    Route::post('/trips/book', [\App\Http\Controllers\Api\V1\TripController::class, 'book'])->middleware('auth:sanctum');
+    Route::post('/trips/book', [\App\Http\Controllers\Api\V1\TripController::class, 'book'])->middleware(['auth:sanctum', 'throttle:payment-action']);
 
     // My Bookings & Favorites
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/my-bookings', [\App\Http\Controllers\Api\V1\TripController::class, 'myBookings']);
         Route::get('/bookings/{id}', [\App\Http\Controllers\Api\V1\TripController::class, 'bookingDetails']);
-        Route::get('/bookings/{id}/invoice', [\App\Http\Controllers\Api\V1\TripController::class, 'downloadInvoice']);
-        Route::get('/bookings/{id}/ticket', [\App\Http\Controllers\Api\V1\TripController::class, 'downloadTicket']);
+        Route::get('/bookings/{id}/invoice', [\App\Http\Controllers\Api\V1\TripController::class, 'downloadInvoice'])->middleware('throttle:pdf-export');
+        Route::get('/bookings/{id}/ticket', [\App\Http\Controllers\Api\V1\TripController::class, 'downloadTicket'])->middleware('throttle:pdf-export');
         Route::post('/bookings/{id}/cancel', [\App\Http\Controllers\Api\V1\TripController::class, 'cancelPendingBooking']);
         Route::get('/favorites', [\App\Http\Controllers\Api\V1\TripController::class, 'getFavorites']);
         Route::post('/trips/{id}/favorite', [\App\Http\Controllers\Api\V1\TripController::class, 'toggleFavorite']);
@@ -52,41 +52,46 @@ Route::prefix('v1')->group(function () {
 // Public Routes with Rate Limiting for Security
 Route::get('/app-settings', [AppSettingController::class, 'index']);
 
-Route::middleware('throttle:15,1')->group(function () {
+Route::middleware('throttle:otp-request')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
-    Route::post('/login', [AuthController::class, 'login']);
     Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
-    Route::post('/verify-otp', [AuthController::class, 'verifyOtp']);
     Route::post('/resend-otp', [AuthController::class, 'resendOtp']);
-    Route::post('/reset-password', [AuthController::class, 'resetPassword']);
-
-    // Phone Auth Routes (WhatsApp OTP)
     Route::post('/phone/request-otp', [AuthController::class, 'requestPhoneOtp']);
+});
+
+Route::middleware('throttle:otp-verify')->group(function () {
+    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/verify-otp', [AuthController::class, 'verifyOtp']);
+    Route::post('/reset-password', [AuthController::class, 'resetPassword']);
     Route::post('/phone/verify-otp', [AuthController::class, 'verifyPhoneOtp']);
 });
 
 // Automize / Meta Webhook
-Route::get('/webhooks/whatsapp', [\App\Http\Controllers\Api\WebhookController::class, 'verifyAutomize']);
-Route::post('/webhooks/whatsapp', [\App\Http\Controllers\Api\WebhookController::class, 'handleAutomize']);
+Route::get('/webhooks/whatsapp', [\App\Http\Controllers\Api\WebhookController::class, 'verifyAutomize'])->middleware('throttle:webhook');
+Route::post('/webhooks/whatsapp', [\App\Http\Controllers\Api\WebhookController::class, 'handleAutomize'])->middleware('throttle:webhook');
 
 Route::get('/payment/callback', [PaymentController::class, 'handleCallback'])->name('payment.callback');
 
-// Flight Routes
-Route::post('/flights/search', [FlightController::class, 'search']);
+// Flight Routes (Rate Limited)
+Route::middleware('throttle:supplier-search')->group(function () {
+    Route::post('/flights/search', [FlightController::class, 'search']);
+    Route::post('/flights/validate-fare', [FlightController::class, 'validateFare']);
+    // Available without auth — needed on the booking form before session is established
+    Route::post('/flights/extra-services', [FlightController::class, 'getExtraServices'])->name('api.flights.extra-services');
+    Route::post('/flights/fare-rules', [FlightController::class, 'getFareRules'])->name('api.flights.fare-rules');
+});
 Route::get('/flights/airports', [FlightController::class, 'getAirports']);
 Route::get('/flights/airlines', [FlightController::class, 'getAirlines']);
-Route::post('/flights/validate-fare', [FlightController::class, 'validateFare']);
-// Available without auth — needed on the booking form before session is established
-Route::post('/flights/extra-services', [FlightController::class, 'getExtraServices'])->name('api.flights.extra-services');
-Route::post('/flights/fare-rules', [FlightController::class, 'getFareRules'])->name('api.flights.fare-rules');
 
-// Hotel Routes
-Route::post('/hotels/search', [HotelController::class, 'search']);
-Route::post('/hotels/next-page', [HotelController::class, 'nextToken']);
-Route::post('/hotels/filter', [HotelController::class, 'filter']);
-Route::post('/hotels/content', [HotelController::class, 'getHotelContent']);
-Route::post('/hotels/room-rates', [HotelController::class, 'roomRates']);
-Route::post('/hotels/check-rates', [HotelController::class, 'checkRates']);
+// Hotel Routes (Rate Limited)
+Route::middleware('throttle:supplier-search')->group(function () {
+    Route::post('/hotels/search', [HotelController::class, 'search']);
+    Route::post('/hotels/next-page', [HotelController::class, 'nextToken']);
+    Route::post('/hotels/filter', [HotelController::class, 'filter']);
+    Route::post('/hotels/content', [HotelController::class, 'getHotelContent']);
+    Route::post('/hotels/room-rates', [HotelController::class, 'roomRates']);
+    Route::post('/hotels/check-rates', [HotelController::class, 'checkRates']);
+});
 Route::get('/hotels/cities', [HotelController::class, 'getCities']);
 Route::get('/hotels/languages', [HotelController::class, 'getLanguages']);
 
@@ -94,16 +99,16 @@ Route::get('/payment/methods', [PaymentController::class, 'methods']);
 
 // Protected Routes
 Route::middleware('auth:sanctum')->group(function () {
-    // Flight Booking Routes (Now Protected)
-    Route::post('/flights/book', [FlightController::class, 'book']);
-    Route::post('/flights/order-ticket', [FlightController::class, 'orderTicket']);
+    // Flight Booking Routes (Now Protected & Rate-Limited)
+    Route::post('/flights/book', [FlightController::class, 'book'])->middleware('throttle:payment-action');
+    Route::post('/flights/order-ticket', [FlightController::class, 'orderTicket'])->middleware('throttle:payment-action');
     Route::post('/flights/trip-details', [FlightController::class, 'getTripDetails']);
-    Route::post('/flights/cancel', [FlightController::class, 'cancelBooking'])->name('api.flights.cancel');
+    Route::post('/flights/cancel', [FlightController::class, 'cancelBooking'])->middleware('throttle:payment-action')->name('api.flights.cancel');
     Route::post('/flights/post-ticket-status', [FlightController::class, 'getPostTicketStatus'])->name('api.flights.post-ticket-status');
 
-    // Hotel Booking Routes (Protected)
-    Route::post('/hotels/book', [HotelController::class, 'book']);
-    Route::post('/hotels/cancel', [HotelController::class, 'cancel']);
+    // Hotel Booking Routes (Protected & Rate-Limited)
+    Route::post('/hotels/book', [HotelController::class, 'book'])->middleware('throttle:payment-action');
+    Route::post('/hotels/cancel', [HotelController::class, 'cancel'])->middleware('throttle:payment-action');
     Route::post('/hotels/booking-details', [HotelController::class, 'getBookingDetails']);
 
     Route::get('/check-token', [AuthController::class, 'checkToken']);
@@ -114,7 +119,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/update-fcm-token', [AuthController::class, 'updateFcmToken']);
 
     // Payment Routes
-    Route::prefix('payment')->group(function () {
+    Route::prefix('payment')->middleware('throttle:payment-action')->group(function () {
         Route::post('/initiate', [PaymentController::class, 'initiate']);
         Route::post('/verify', [PaymentController::class, 'verify']);
     });
@@ -129,15 +134,15 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/user/hotel-bookings', [App\Http\Controllers\Api\UserBookingController::class, 'hotelBookings']);
     Route::get('/user/hotel-bookings/{id}', [App\Http\Controllers\Api\UserBookingController::class, 'hotelBookingDetails']);
-    Route::get('/user/hotel-bookings/{id}/voucher', [App\Http\Controllers\Api\UserBookingController::class, 'downloadHotelVoucher']);
-    Route::get('/user/hotel-bookings/{id}/insurance-certificate', [App\Http\Controllers\Api\UserBookingController::class, 'downloadHotelInsuranceCertificate']);
+    Route::get('/user/hotel-bookings/{id}/voucher', [App\Http\Controllers\Api\UserBookingController::class, 'downloadHotelVoucher'])->middleware('throttle:pdf-export');
+    Route::get('/user/hotel-bookings/{id}/insurance-certificate', [App\Http\Controllers\Api\UserBookingController::class, 'downloadHotelInsuranceCertificate'])->middleware('throttle:pdf-export');
 
     Route::get('/user/trip-bookings', [App\Http\Controllers\Api\UserBookingController::class, 'tripBookings']);
     Route::get('/user/trip-bookings/{id}', [App\Http\Controllers\Api\UserBookingController::class, 'tripBookingDetails']);
-    Route::get('/user/trip-bookings/{id}/insurance-certificate', [App\Http\Controllers\Api\UserBookingController::class, 'downloadTripInsuranceCertificate']);
+    Route::get('/user/trip-bookings/{id}/insurance-certificate', [App\Http\Controllers\Api\UserBookingController::class, 'downloadTripInsuranceCertificate'])->middleware('throttle:pdf-export');
 
-    Route::get('/user/bookings/{id}/invoice', [App\Http\Controllers\Api\UserBookingController::class, 'downloadFlightInvoice']);
-    Route::get('/user/bookings/{id}/insurance-certificate', [App\Http\Controllers\Api\UserBookingController::class, 'downloadFlightInsuranceCertificate']);
+    Route::get('/user/bookings/{id}/invoice', [App\Http\Controllers\Api\UserBookingController::class, 'downloadFlightInvoice'])->middleware('throttle:pdf-export');
+    Route::get('/user/bookings/{id}/insurance-certificate', [App\Http\Controllers\Api\UserBookingController::class, 'downloadFlightInsuranceCertificate'])->middleware('throttle:pdf-export');
 
     // Wallet Routes
     Route::get('/user/wallet', [App\Http\Controllers\Api\WalletController::class, 'getWallet']);
@@ -155,11 +160,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user/insurance-policies/{id}', [\App\Http\Controllers\Api\InsuranceApiController::class, 'show']);
 
     // OCR
-    Route::post('/ocr/passport', [\App\Http\Controllers\OcrController::class, 'scanPassport']);
+    Route::post('/ocr/passport', [\App\Http\Controllers\OcrController::class, 'scanPassport'])->middleware('throttle:ocr-ai');
 
     Route::post('/logout', [AuthController::class, 'logout']);
 });
 
 // Public Insurance Quote API
-Route::post('/insurance/quote', [\App\Http\Controllers\Api\InsuranceApiController::class, 'getQuote']);
+Route::post('/insurance/quote', [\App\Http\Controllers\Api\InsuranceApiController::class, 'getQuote'])->middleware('throttle:supplier-search');
 

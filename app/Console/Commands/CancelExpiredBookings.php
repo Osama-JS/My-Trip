@@ -94,6 +94,10 @@ class CancelExpiredBookings extends Command
 
         foreach ($expiredFlights as $booking) {
             $booking->update(['status' => 'cancelled']);
+            \App\Models\Payment::where('payable_type', Booking::class)
+                ->where('payable_id', $booking->id)
+                ->where('status', 'pending')
+                ->update(['status' => 'failed']);
             Log::info("Flight Booking #{$booking->id} (Ref: {$booking->booking_reference}) AUTO-CANCELLED due to expiration.");
 
             if ($booking->user) {
@@ -149,6 +153,10 @@ class CancelExpiredBookings extends Command
 
         foreach ($expiredHotels as $booking) {
             $booking->update(['status' => 'cancelled']);
+            \App\Models\Payment::where('payable_type', HotelBooking::class)
+                ->where('payable_id', $booking->id)
+                ->where('status', 'pending')
+                ->update(['status' => 'failed']);
             Log::info("Hotel Booking #{$booking->id} (:hotel) AUTO-CANCELLED due to 10-minute hold expiration.", ['hotel' => $booking->hotel_name]);
 
             if ($booking->user) {

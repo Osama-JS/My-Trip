@@ -228,13 +228,13 @@
                             <div class="col-md-12 mt-3">
                                 <div class="form-group">
                                     <label class="form-label font-w600">{{ __('Description (AR)') }} <span class="text-danger">*</span></label>
-                                    <textarea id="description_ar" name="description_ar" class="form-control" rows="6">{!! $trip->description_ar !!}</textarea>
+                                    <textarea id="description_ar" name="description_ar" class="form-control" rows="6">{{ $trip->description_ar }}</textarea>
                                 </div>
                             </div>
                             <div class="col-md-12">
                                 <div class="form-group">
                                     <label class="form-label font-w600">{{ __('Description (en)') }} <span class="text-danger">*</span></label>
-                                    <textarea id="description_en" name="description_en" class="form-control" rows="6">{!! $trip->description_en !!}</textarea>
+                                    <textarea id="description_en" name="description_en" class="form-control" rows="6">{{ $trip->description_en }}</textarea>
                                 </div>
                             </div>
                         </div>
@@ -251,37 +251,37 @@
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label class="form-label font-w600">{{ __('Includes (AR)') }}</label>
-                                    <textarea id="includes_ar" name="includes_ar" class="form-control" rows="4">{!! $trip->includes_ar !!}</textarea>
+                                    <textarea id="includes_ar" name="includes_ar" class="form-control" rows="4">{{ $trip->includes_ar }}</textarea>
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label class="form-label font-w600">{{ __('Includes (EN)') }}</label>
-                                    <textarea id="includes_en" name="includes_en" class="form-control" rows="4">{!! $trip->includes_en !!}</textarea>
+                                    <textarea id="includes_en" name="includes_en" class="form-control" rows="4">{{ $trip->includes_en }}</textarea>
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label class="form-label font-w600">{{ __('Excludes (AR)') }}</label>
-                                    <textarea id="excludes_ar" name="excludes_ar" class="form-control" rows="4">{!! $trip->excludes_ar !!}</textarea>
+                                    <textarea id="excludes_ar" name="excludes_ar" class="form-control" rows="4">{{ $trip->excludes_ar }}</textarea>
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label class="form-label font-w600">{{ __('Excludes (EN)') }}</label>
-                                    <textarea id="excludes_en" name="excludes_en" class="form-control" rows="4">{!! $trip->excludes_en !!}</textarea>
+                                    <textarea id="excludes_en" name="excludes_en" class="form-control" rows="4">{{ $trip->excludes_en }}</textarea>
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label class="form-label font-w600">{{ __('Children Policy (AR)') }}</label>
-                                    <textarea id="children_policy_ar" name="children_policy_ar" class="form-control" rows="4">{!! $trip->children_policy_ar !!}</textarea>
+                                    <textarea id="children_policy_ar" name="children_policy_ar" class="form-control" rows="4">{{ $trip->children_policy_ar }}</textarea>
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label class="form-label font-w600">{{ __('Children Policy (EN)') }}</label>
-                                    <textarea id="children_policy_en" name="children_policy_en" class="form-control" rows="4">{!! $trip->children_policy_en !!}</textarea>
+                                    <textarea id="children_policy_en" name="children_policy_en" class="form-control" rows="4">{{ $trip->children_policy_en }}</textarea>
                                 </div>
                             </div>
                         </div>

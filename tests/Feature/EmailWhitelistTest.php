@@ -39,6 +39,8 @@ class EmailWhitelistTest extends TestCase
             'database/migrations/2026_05_05_000001_create_wallets_table.php',
             'database/migrations/2026_05_05_000002_create_wallet_transactions_table.php',
             'database/migrations/2026_07_08_070501_add_is_guest_to_users_table.php',
+            'database/migrations/2026_12_15_000001_harden_financial_schema_enums_types_and_fks.php',
+            'database/migrations/2026_12_15_000003_create_audit_logs_and_wallet_ledger_audit_columns.php',
         ];
 
         foreach ($migrations as $path) {

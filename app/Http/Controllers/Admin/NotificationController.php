@@ -104,7 +104,7 @@ class NotificationController extends Controller implements HasMiddleware
 
         $users = User::where(function ($q) use ($query) {
             $q->where('first_name', 'like', "%{$query}%")
-              ->where('last_name', 'like', "%{$query}%")
+              ->orWhere('last_name', 'like', "%{$query}%")
               ->orWhere('email', 'like', "%{$query}%")
               ->orWhere('phone', 'like', "%{$query}%");
         })
@@ -170,9 +170,9 @@ class NotificationController extends Controller implements HasMiddleware
 
         try {
             if ($request->target === 'all') {
-                // Broadcast to all users with FCM tokens
+                // Broadcast to all active users (DB in-app + FCM push if available)
                 $this->notificationService->sendToAll($type, $title, $body, $data);
-                $sentCount = User::whereNotNull('fcm_token')->where('fcm_token', '!=', '')->count();
+                $sentCount = User::where('status', 'active')->count();
 
                 Log::info("Admin broadcast notification sent to {$sentCount} users", [
                     'type' => $type,
@@ -236,7 +236,15 @@ class NotificationController extends Controller implements HasMiddleware
             'payment_success' => __('Payment Success'),
             'payment_failed' => __('Payment Failed'),
             'booking_reminder' => __('Booking Reminder'),
+            'booking_expiry_warning' => __('Booking Expiry Warning'),
             'favorite_trip_update' => __('Favorite Update'),
+            'support_reply' => __('Support Reply'),
+            'wallet_refund' => __('Wallet Refund'),
+            'wallet_transaction' => __('Wallet Transaction'),
+            'ticket_uploaded' => __('Ticket Uploaded'),
+            'insurance_issued' => __('Insurance Issued'),
+            'admin_alert' => __('Admin Alert'),
+            'agent_booking' => __('Agent Booking'),
             'new_trip' => __('New Trip'),
             'promotion' => __('Promotion'),
             'general' => __('General'),

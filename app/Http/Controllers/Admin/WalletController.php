@@ -64,9 +64,46 @@ class WalletController extends Controller implements HasMiddleware
 
         try {
             if ($request->type == 'credit') {
-                $this->walletService->credit($wallet->id, $request->amount, $request->description, 'Admin Action', auth()->id());
+                $tx = $this->walletService->credit($wallet->id, $request->amount, $request->description, 'Admin Action', auth()->id());
             } else {
-                $this->walletService->debit($wallet->id, $request->amount, $request->description, 'Admin Action', auth()->id());
+                $tx = $this->walletService->debit($wallet->id, $request->amount, $request->description, 'Admin Action', auth()->id());
+            }
+
+            \App\Services\AuditService::log('wallet.manual_' . $request->type, $wallet, [
+                'balance_before' => $tx->balance_before,
+            ], [
+                'amount' => $request->amount,
+                'balance_after' => $tx->balance_after,
+                'description' => $request->description,
+                'transaction_id' => $tx->id,
+            ]);
+
+            $wallet->loadMissing('user');
+            if ($wallet->user) {
+                $isCredit = $request->type === 'credit';
+                app(\App\Services\NotificationService::class)->sendToUser(
+                    $wallet->user,
+                    \App\Models\Notification::TYPE_WALLET_TRANSACTION,
+                    $isCredit ? __('تم شحن رصيد محفظتك') : __('تم خصم مبلغ من محفظتك'),
+                    $isCredit
+                        ? __('تمت إضافة :amount ريال إلى محفظتك. الرصيد الحالي: :balance ريال. السبب: :desc', [
+                            'amount' => number_format((float) $request->amount, 2),
+                            'balance' => number_format((float) $tx->balance_after, 2),
+                            'desc' => $request->description,
+                        ])
+                        : __('تم خصم :amount ريال من محفظتك. الرصيد الحالي: :balance ريال. السبب: :desc', [
+                            'amount' => number_format((float) $request->amount, 2),
+                            'balance' => number_format((float) $tx->balance_after, 2),
+                            'desc' => $request->description,
+                        ]),
+                    [
+                        'wallet_id' => $wallet->id,
+                        'transaction_id' => $tx->id,
+                        'transaction_type' => $request->type,
+                        'amount' => (float) $request->amount,
+                        'balance_after' => (float) $tx->balance_after,
+                    ]
+                );
             }
 
             return back()->with('success', __('Transaction added successfully.'));

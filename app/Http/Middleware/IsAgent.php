@@ -15,6 +15,18 @@ class IsAgent
      */
      public function handle(Request $request, Closure $next): Response
     {
+        if (auth()->check() && in_array(auth()->user()->status, ['inactive', 'banned'], true)) {
+            auth()->logout();
+            if ($request->hasSession()) {
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+            }
+            if ($request->expectsJson()) {
+                return response()->json(['message' => __('Your account has been deactivated.')], 403);
+            }
+            return redirect()->route('login')->with('error', __('Your account has been deactivated. Please contact support.'));
+        }
+
         if (auth()->check() && auth()->user()->isAgent()) {
             return $next($request);
         }

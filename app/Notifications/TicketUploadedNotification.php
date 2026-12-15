@@ -6,12 +6,13 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Queue\SerializesModels;
 use App\Models\TripBooking;
 use Illuminate\Support\Facades\Storage;
 
 class TicketUploadedNotification extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, SerializesModels;
 
      private $booking;
 
@@ -30,7 +31,8 @@ class TicketUploadedNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return ['mail', 'database'];
+        // In-app & FCM notifications are handled via NotificationService (custom notifications table schema)
+        return ['mail'];
     }
 
     /**
@@ -45,8 +47,12 @@ class TicketUploadedNotification extends Notification implements ShouldQueue
             ->action(__('View Booking Details'), route('customer.bookings.show', $this->booking->id))
             ->line(__('Thank you for booking with us!'));
 
-        if ($this->booking->ticket_file_path && Storage::disk('public')->exists($this->booking->ticket_file_path)) {
-            $mail->attach(Storage::disk('public')->path($this->booking->ticket_file_path));
+        if ($this->booking->ticket_file_path) {
+            if (Storage::disk('local')->exists($this->booking->ticket_file_path)) {
+                $mail->attach(Storage::disk('local')->path($this->booking->ticket_file_path));
+            } elseif (Storage::disk('public')->exists($this->booking->ticket_file_path)) {
+                $mail->attach(Storage::disk('public')->path($this->booking->ticket_file_path));
+            }
         }
 
         return $mail;

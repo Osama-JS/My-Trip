@@ -46,7 +46,7 @@ class OtpVerificationController extends Controller
         $otpCode = implode('', $request->otp);
         $user = User::where('email', $request->email)->first();
 
-        if (!$user || $user->otp_code !== $otpCode || $user->otp_expires_at->isPast()) {
+        if (!$user || !\App\Helpers\OtpSecurity::verify($user, (string) $otpCode)) {
             return back()->withErrors(['otp' => __('كود التحقق غير صحيح أو منتهي الصلاحية.')]);
         }
 
@@ -76,7 +76,7 @@ class OtpVerificationController extends Controller
             return redirect()->route('login')->with('info', __('الحساب مفعل بالفعل، يرجى تسجيل الدخول.'));
         }
 
-        $otp = rand(100000, 999999);
+        $otp = \App\Helpers\OtpSecurity::generate();
         $user->otp_code = $otp;
         $user->otp_expires_at = Carbon::now()->addMinutes(10);
         $user->save();

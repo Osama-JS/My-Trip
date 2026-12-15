@@ -15,7 +15,9 @@ use App\Services\TamaraPaymentService;
 use App\Traits\HotelBookingFinalizer;
 use App\Traits\FlightBookingFinalizer;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use App\Models\Payment;
 use App\Traits\PaymentLogTrait;
 use App\Services\NotificationService;
 
@@ -53,12 +55,17 @@ class PaymentWebController extends Controller
             $booking = $this->resolveBooking($booking_id, $type);
 
             if (!$booking) {
-                return redirect()->route('payments.web.failure', ['error' => 'Invalid booking type or ID']);
+                return redirect()->route('payments.web.failure', ['error' => __('Invalid booking type or ID')]);
             }
 
+            if (!$this->authorizeCheckoutAccess($request, $booking, $type)) {
+                abort(403, __('Unauthorized access to this booking checkout.'));
+            }
+            $this->rememberCheckoutSession($booking, $type);
+
             // Basic validation
-            if ($booking->status === 'confirmed') {
-                return redirect()->route('payments.web.success', ['booking_id' => $booking_id]);
+            if (in_array($booking->status, ['paid', 'confirmed'], true)) {
+                return redirect()->route('payments.web.success', ['booking_id' => $booking->id, 'type' => $type]);
             }
 
             // [STRICT] Hotel Expiry Check: Cannot pay for hotel bookings older than 10 minutes
@@ -101,9 +108,8 @@ class PaymentWebController extends Controller
 
             // If HyperPay, we might need a checkout_id immediately to load the widget
             if (in_array($method, ['mada', 'visa_master', 'apple_pay'])) {
-                // Simulation mode ONLY when PAYMENT_SIMULATION=true is explicitly set
-                // APP_ENV=local does NOT trigger simulation, so real keys work locally too
-                if (config('services.payment.simulation', false)) {
+                // Simulation mode ONLY when PAYMENT_SIMULATION=true AND non-production environment
+                if (config('services.payment.simulation', false) && app()->environment('local', 'testing')) {
                     $fakeId = 'SIM-' . strtoupper(uniqid());
                     $data['checkout_id']  = null;           // No real widget
                     $data['sim_mode']     = true;
@@ -122,10 +128,55 @@ class PaymentWebController extends Controller
 
             return view('payments.checkout', $data);
 
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            throw $e;
         } catch (\Exception $e) {
             Log::error("Web Checkout Error: " . $e->getMessage());
-            return redirect()->route('payments.web.failure', ['error' => $e->getMessage()]);
+            $msg = config('app.debug') ? $e->getMessage() : __('Unable to load payment checkout. Please try again.');
+            return redirect()->route('payments.web.failure', ['error' => $msg]);
         }
+    }
+
+    /**
+     * Authorize access to a booking's checkout/payment endpoints via:
+     * 1. Authenticated booking owner or Admin
+     * 2. Valid temporary signed URL (used by Flutter Mobile WebView)
+     * 3. Authorized session token set during signed checkout load
+     */
+    protected function authorizeCheckoutAccess(Request $request, $booking, string $type): bool
+    {
+        if (auth()->check()) {
+            $user = auth()->user();
+            if (($user->user_type ?? null) === 'admin' || (method_exists($user, 'isAdmin') && $user->isAdmin())) {
+                return true;
+            }
+            if ((int) $user->id === (int) $booking->user_id) {
+                return true;
+            }
+        }
+
+        if ($request->hasValidSignature()) {
+            return true;
+        }
+
+        $sessionOwner = session($this->checkoutSessionKey($type, $booking->id));
+        if ($sessionOwner !== null && (int) $sessionOwner === (int) $booking->user_id) {
+            return true;
+        }
+
+        return false;
+    }
+
+    protected function rememberCheckoutSession($booking, string $type): void
+    {
+        if (session()->isStarted()) {
+            session([$this->checkoutSessionKey($type, $booking->id) => (int) $booking->user_id]);
+        }
+    }
+
+    protected function checkoutSessionKey(string $type, $bookingId): string
+    {
+        return "authorized_checkout_{$type}_{$bookingId}";
     }
 
     protected function resolveBooking($id, $type)
@@ -163,6 +214,10 @@ class PaymentWebController extends Controller
                 return response()->json(['error' => true, 'message' => 'Booking not found'], 404);
             }
 
+            if (!$this->authorizeCheckoutAccess($request, $booking, $type)) {
+                return response()->json(['error' => true, 'message' => __('Unauthorized access to this booking.')], 403);
+            }
+
             // [STRICT] Flight Expiry Check: Cannot initiate payment if expired
             if ($type === 'flight' && $booking->status === 'pending' && $booking->ticketing_time_limit && now()->greaterThan($booking->ticketing_time_limit)) {
                 $booking->update(['status' => 'cancelled']);
@@ -175,9 +230,8 @@ class PaymentWebController extends Controller
             $method = $request->input('method');
             $user = $booking->user;
 
-            // Simulation mode ONLY when PAYMENT_SIMULATION=true is explicitly set in .env
-            // This allows Tamara/Tabby to work with real API keys even in local environment
-            if (config('services.payment.simulation', false)) {
+            // Simulation mode ONLY when PAYMENT_SIMULATION=true AND non-production environment
+            if (config('services.payment.simulation', false) && app()->environment('local', 'testing')) {
                 $fakeRef = 'SIM-' . strtoupper($method) . '-' . strtoupper(uniqid());
                 Log::info("Payment {$method} Simulation Mode — Ref: {$fakeRef}");
                 
@@ -206,7 +260,9 @@ class PaymentWebController extends Controller
             }
 
         } catch (\Exception $e) {
-            return response()->json(['error' => true, 'message' => $e->getMessage()], 500);
+            Log::error("initiateRedirect Exception: " . $e->getMessage());
+            $msg = config('app.debug') ? $e->getMessage() : __('Unable to initiate payment gateway.');
+            return response()->json(['error' => true, 'message' => $msg], 500);
         }
     }
 
@@ -330,8 +386,8 @@ class PaymentWebController extends Controller
     {
         $request->validate([
             'payment_type' => 'required|string|in:mada,visa_master,apple_pay,tabby,tamara,tap',
-            'payment_id'   => 'nullable|string',
-            'checkout_id'  => 'nullable|string',
+            'payment_id'   => 'nullable|string|max:191',
+            'checkout_id'  => 'nullable|string|max:191',
             'booking_id'   => 'nullable',
             'type'         => 'nullable|string|in:trip,hotel,flight',
         ]);
@@ -339,10 +395,12 @@ class PaymentWebController extends Controller
         try {
             $paymentType = $request->payment_type;
             $type        = $request->get('type', 'trip');
-            $bookingId   = $request->booking_id;
 
-            Log::info("WebVerify: Initiating payment verification for {$type} Booking #{$bookingId} via {$paymentType}", [
-                'request' => $request->all()
+            Log::info("WebVerify: Initiating payment verification via {$paymentType}", [
+                'booking_id' => $request->booking_id,
+                'type' => $type,
+                'payment_id' => $request->payment_id,
+                'checkout_id' => $request->checkout_id,
             ]);
 
             // ── Tamara ────────────────────────────────────────────────────────
@@ -355,21 +413,25 @@ class PaymentWebController extends Controller
                 $result = $this->tamaraService->verifyPayment($orderId);
                 $status = $result['status'] ?? 'unknown';
 
-                if (in_array($status, ['authorised', 'fully_captured'])) {
-                    if ($bookingId) {
-                        $booking = $this->resolveBooking($bookingId, $type);
-                        if ($booking) {
-                            $booking->update(['status' => 'paid']);
-                            Log::info("WebVerify (Tamara): Booking #{$bookingId} marked as PAID. OrderId: {$orderId}");
+                if (in_array($status, ['authorised', 'fully_captured'], true)) {
+                    $gatewayRef = $result['order_reference_id'] ?? null;
+                    $paidAmount = isset($result['total_amount']['amount']) ? (float) $result['total_amount']['amount'] : null;
 
-                            // AUTO-FINALIZE based on type
-                            $this->finalizeAfterPayment($booking, $type, 'tamara');
-                        }
-                    }
-                    return response()->json(['error' => false, 'message' => 'Payment successful', 'status' => $status, 'booking_id' => $bookingId, 'type' => $type]);
+                    return $this->completeVerifiedPayment(
+                        $request,
+                        'tamara',
+                        'installments',
+                        (string) $orderId,
+                        $gatewayRef,
+                        $paidAmount,
+                        $result,
+                        $status,
+                        $type
+                    );
                 }
 
                 Log::warning("Tamara: Unexpected status '{$status}' for order {$orderId}");
+                $this->markPaymentAttemptFailed((string) $orderId, $result);
                 return response()->json(['error' => true, 'message' => 'Payment not authorised. Status: ' . $status], 400);
             }
 
@@ -383,20 +445,24 @@ class PaymentWebController extends Controller
                 $result = $this->tabbyService->verifyPayment($paymentId);
                 $status = $result['status'] ?? 'unknown';
 
-                if (in_array($status, ['authorized', 'closed'])) {
-                    if ($bookingId) {
-                        $booking = $this->resolveBooking($bookingId, $type);
-                        if ($booking) {
-                            $booking->update(['status' => 'paid']);
-                            Log::info("Tabby: Booking #{$bookingId} ({$type}) marked as PAID.");
+                if (in_array($status, ['authorized', 'closed'], true)) {
+                    $gatewayRef = $result['order']['reference_id'] ?? null;
+                    $paidAmount = isset($result['amount']) ? (float) $result['amount'] : null;
 
-                            // AUTO-FINALIZE based on type
-                            $this->finalizeAfterPayment($booking, $type, 'tabby');
-                        }
-                    }
-                    return response()->json(['error' => false, 'message' => 'Payment successful', 'status' => $status, 'booking_id' => $bookingId, 'type' => $type]);
+                    return $this->completeVerifiedPayment(
+                        $request,
+                        'tabby',
+                        'installments',
+                        (string) $paymentId,
+                        $gatewayRef,
+                        $paidAmount,
+                        $result,
+                        $status,
+                        $type
+                    );
                 }
 
+                $this->markPaymentAttemptFailed((string) $paymentId, $result);
                 return response()->json(['error' => true, 'message' => 'Payment not authorized. Status: ' . $status], 400);
             }
 
@@ -410,20 +476,24 @@ class PaymentWebController extends Controller
                 $result = $this->tapService->verifyPayment($paymentId);
                 $status = strtoupper($result['status'] ?? 'UNKNOWN');
 
-                if (in_array($status, ['CAPTURED', 'AUTHORIZED'])) {
-                    if ($bookingId) {
-                        $booking = $this->resolveBooking($bookingId, $type);
-                        if ($booking) {
-                            $booking->update(['status' => 'paid']);
-                            Log::info("WebVerify (Tap): Booking #{$bookingId} marked as PAID. TapRef: {$paymentId}");
+                if (in_array($status, ['CAPTURED', 'AUTHORIZED'], true)) {
+                    $gatewayRef = $result['metadata']['order_id'] ?? ($result['reference']['order'] ?? null);
+                    $paidAmount = isset($result['amount']) ? (float) $result['amount'] : null;
 
-                            // AUTO-FINALIZE based on type
-                            $this->finalizeAfterPayment($booking, $type, 'tap');
-                        }
-                    }
-                    return response()->json(['error' => false, 'message' => 'Payment successful', 'status' => $status, 'booking_id' => $bookingId, 'type' => $type]);
+                    return $this->completeVerifiedPayment(
+                        $request,
+                        'tap',
+                        'card',
+                        (string) $paymentId,
+                        $gatewayRef,
+                        $paidAmount,
+                        $result,
+                        $status,
+                        $type
+                    );
                 }
 
+                $this->markPaymentAttemptFailed((string) $paymentId, $result);
                 return response()->json(['error' => true, 'message' => 'Payment not captured. Status: ' . $status], 400);
             }
 
@@ -433,8 +503,8 @@ class PaymentWebController extends Controller
                 return response()->json(['error' => true, 'message' => 'Missing checkout_id for HyperPay'], 422);
             }
 
-            $result    = $this->hyperPayService->getPaymentStatus($checkoutId, $paymentType);
-            
+            $result = $this->hyperPayService->getPaymentStatus($checkoutId, $paymentType);
+
             if (!$result) {
                 Log::error("WebVerify (HyperPay): Failed to get payment status for CheckoutID: {$checkoutId}");
                 return response()->json(['error' => true, 'message' => 'Failed to retrieve payment status from gateway.'], 400);
@@ -444,33 +514,223 @@ class PaymentWebController extends Controller
             $isSuccess = $this->hyperPayService->isSuccessful($code);
 
             if ($isSuccess) {
-                if ($bookingId) {
-                    $booking = $this->resolveBooking($bookingId, $type);
-                    if ($booking) {
-                        // FORCE UPDATE: Mark as paid immediately to avoid UI lag
-                        $booking->update(['status' => 'paid']);
-                        Log::info("WebVerify (Success): Booking #{$bookingId} ({$type}) marked as PAID via {$paymentType}.");
+                $gatewayRef = $result['merchantTransactionId'] ?? null;
+                $paidAmount = isset($result['amount']) ? (float) $result['amount'] : null;
 
-                        // AUTO-FINALIZE based on type
-                        $this->finalizeAfterPayment($booking, $type, $paymentType);
-                    } else {
-                        Log::warning("WebVerify: Could not resolve booking for ID: {$bookingId}, Type: {$type}");
-                    }
-                }
-                return response()->json([
-                    'error' => false, 
-                    'message' => 'Payment successful', 
-                    'booking_id' => $bookingId, 
-                    'type' => $type
-                ]);
+                return $this->completeVerifiedPayment(
+                    $request,
+                    'hyperpay',
+                    $paymentType,
+                    (string) $checkoutId,
+                    $gatewayRef,
+                    $paidAmount,
+                    $result,
+                    $code,
+                    $type
+                );
             }
 
+            $this->markPaymentAttemptFailed((string) $checkoutId, $result);
             return response()->json(['error' => true, 'message' => $result['result']['description'] ?? 'Payment failed.'], 400);
 
         } catch (\Exception $e) {
             Log::error('webVerify Exception: ' . $e->getMessage());
-            return response()->json(['error' => true, 'message' => $e->getMessage()], 500);
+            $msg = config('app.debug') ? $e->getMessage() : __('Payment verification failed.');
+            return response()->json(['error' => true, 'message' => $msg], 500);
         }
+    }
+
+    /**
+     * Authoritatively bind a gateway-verified transaction to its true booking,
+     * prevent cross-booking replay/hijack and amount tampering, and finalize idempotently.
+     */
+    protected function completeVerifiedPayment(
+        Request $request,
+        string $gateway,
+        string $method,
+        string $transactionId,
+        ?string $gatewayOrderRef,
+        ?float $paidAmount,
+        array $gatewayResponse,
+        string $gatewayStatus,
+        string $fallbackType
+    ) {
+        // 1. Resolve authoritative booking from Payment log or Gateway order reference
+        $existingPayment = Payment::where('transaction_id', $transactionId)->first();
+        $resolvedType = $fallbackType;
+        $booking = null;
+
+        if ($existingPayment && $existingPayment->payable_id && $existingPayment->payable_type) {
+            $booking = $existingPayment->payable;
+            $resolvedType = $this->inferBookingTypeFromModel($booking) ?? $fallbackType;
+        }
+
+        if (!$booking && $gatewayOrderRef) {
+            [$parsedType, $parsedId] = $this->parseGatewayOrderReference($gatewayOrderRef);
+            if ($parsedId) {
+                $resolvedType = $parsedType;
+                $booking = $this->resolveBooking($parsedId, $resolvedType);
+            }
+        }
+
+        if (!$booking) {
+            Log::warning("Security: Payment verification rejected — unable to bind transaction {$transactionId} to an authoritative booking.", [
+                'gateway' => $gateway,
+                'gateway_order_ref' => $gatewayOrderRef,
+                'requested_booking_id' => $request->booking_id,
+            ]);
+            return response()->json([
+                'error' => true,
+                'message' => __('Unable to match payment transaction to a valid booking.')
+            ], 403);
+        }
+
+        // 2. Reject cross-booking hijack / replay if client passed a different booking_id
+        if ($request->filled('booking_id') && (int) $request->booking_id !== (int) $booking->id) {
+            Log::alert("Security: Cross-booking payment hijack attempt blocked!", [
+                'transaction_id' => $transactionId,
+                'gateway' => $gateway,
+                'true_booking_id' => $booking->id,
+                'requested_booking_id' => $request->booking_id,
+                'ip' => $request->ip(),
+            ]);
+            return response()->json([
+                'error' => true,
+                'message' => __('Payment transaction does not belong to the requested booking.')
+            ], 403);
+        }
+
+        // 3. Verify gateway paid amount matches expected DB booking amount (0.10 SAR rounding tolerance)
+        $expectedAmount = (float) ($resolvedType === 'flight'
+            ? ($booking->total_amount ?? 0)
+            : ($booking->total_price ?? $booking->total_amount ?? 0));
+
+        if ($paidAmount !== null && $expectedAmount > 0 && ($paidAmount + 0.10) < $expectedAmount) {
+            Log::alert("Security: Payment underpayment blocked!", [
+                'transaction_id' => $transactionId,
+                'booking_id' => $booking->id,
+                'booking_type' => $resolvedType,
+                'expected_amount' => $expectedAmount,
+                'paid_amount' => $paidAmount,
+            ]);
+            return response()->json([
+                'error' => true,
+                'message' => __('Paid amount does not match booking total.')
+            ], 400);
+        }
+
+        // 4. Atomic idempotency lock inside DB transaction
+        $shouldFinalize = false;
+        $modelClass = get_class($booking);
+
+        try {
+            DB::transaction(function () use (
+                $transactionId,
+                $booking,
+                $modelClass,
+                $resolvedType,
+                $gateway,
+                $method,
+                $paidAmount,
+                $expectedAmount,
+                $gatewayResponse,
+                &$shouldFinalize
+            ) {
+                $lockedPayment = Payment::where('transaction_id', $transactionId)->lockForUpdate()->first();
+                if ($lockedPayment && $lockedPayment->payable_id && (int) $lockedPayment->payable_id !== (int) $booking->id) {
+                    throw new \RuntimeException('PAYMENT_REPLAY_MISMATCH');
+                }
+
+                $lockedBooking = $modelClass::where('id', $booking->id)->lockForUpdate()->firstOrFail();
+
+                $alreadyPaid = ($lockedPayment && $lockedPayment->status === 'paid')
+                    || in_array($lockedBooking->status, ['paid', 'confirmed'], true);
+
+                Payment::updateOrCreate(
+                    ['transaction_id' => $transactionId],
+                    [
+                        'payable_id' => $lockedBooking->id,
+                        'payable_type' => $modelClass,
+                        'trip_booking_id' => $lockedBooking instanceof TripBooking ? $lockedBooking->id : null,
+                        'user_id' => $lockedBooking->user_id,
+                        'payment_gateway' => $gateway,
+                        'payment_method' => $method,
+                        'amount' => $paidAmount ?? $expectedAmount,
+                        'currency' => $lockedBooking->currency ?? 'SAR',
+                        'status' => 'paid',
+                        'raw_response' => $gatewayResponse,
+                    ]
+                );
+
+                // Close any earlier abandoned pending checkout attempts for this same booking
+                Payment::where('payable_type', $modelClass)
+                    ->where('payable_id', $lockedBooking->id)
+                    ->where('status', 'pending')
+                    ->where('transaction_id', '!=', $transactionId)
+                    ->update(['status' => 'failed']);
+
+                if (!$alreadyPaid) {
+                    $lockedBooking->update(['status' => 'paid']);
+                    $shouldFinalize = true;
+                }
+            });
+        } catch (\RuntimeException $e) {
+            if ($e->getMessage() === 'PAYMENT_REPLAY_MISMATCH') {
+                return response()->json(['error' => true, 'message' => __('Transaction already used for another booking.')], 403);
+            }
+            throw $e;
+        }
+
+        // Remember checkout session so subsequent GET /payments/success renders cleanly
+        $this->rememberCheckoutSession($booking, $resolvedType);
+
+        if ($shouldFinalize) {
+            Log::info("WebVerify ({$gateway}): {$resolvedType} Booking #{$booking->id} verified & marked as PAID. Tx: {$transactionId}");
+            $this->finalizeAfterPayment($booking->fresh(), $resolvedType, $gateway);
+        } else {
+            Log::info("WebVerify ({$gateway}): Idempotent replay for already-paid {$resolvedType} Booking #{$booking->id}. Tx: {$transactionId}");
+        }
+
+        return response()->json([
+            'error' => false,
+            'message' => 'Payment successful',
+            'status' => $gatewayStatus,
+            'booking_id' => $booking->id,
+            'type' => $resolvedType,
+        ]);
+    }
+
+    protected function markPaymentAttemptFailed(string $transactionId, array $gatewayResponse = []): void
+    {
+        try {
+            Payment::where('transaction_id', $transactionId)
+                ->where('status', 'pending')
+                ->update([
+                    'status' => 'failed',
+                    'raw_response' => $gatewayResponse,
+                ]);
+        } catch (\Throwable $e) {
+            Log::warning("Could not mark failed payment {$transactionId}: " . $e->getMessage());
+        }
+    }
+
+    protected function parseGatewayOrderReference(string $ref): array
+    {
+        if (preg_match('/^(TRIP|HOTEL|FLIGHT)-BOOKING-(\d+)/i', $ref, $m)) {
+            return [strtolower($m[1]), (int) $m[2]];
+        }
+        if (preg_match('/^(TRIP|HOTEL|FLIGHT)-(\d+)/i', $ref, $m)) {
+            return [strtolower($m[1]), (int) $m[2]];
+        }
+        return ['trip', null];
+    }
+
+    protected function inferBookingTypeFromModel($booking): ?string
+    {
+        if ($booking instanceof HotelBooking) return 'hotel';
+        if ($booking instanceof Booking || $booking instanceof FlightBooking) return 'flight';
+        if ($booking instanceof TripBooking) return 'trip';
+        return null;
     }
 
     /**
@@ -673,6 +933,19 @@ class PaymentWebController extends Controller
             if ($quote) {
                 $policy = $insuranceService->issuePolicy($quote, $passengers, $booking, $type);
                 Log::info("Insurance Policy #{$policy->policy_number} issued successfully for {$type} Booking #{$booking->id}");
+
+                if ($booking->user) {
+                    $this->notificationService->sendToUser(
+                        $booking->user,
+                        \App\Models\Notification::TYPE_INSURANCE_ISSUED,
+                        __('تم إصدار وثيقة التأمين بنجاح'),
+                        __('تم إصدار وثيقة تأمين السفر رقم :policy لحجزك رقم #:id.', [
+                            'policy' => $policy->policy_number,
+                            'id'     => $booking->id,
+                        ]),
+                        ['policy_id' => $policy->id, 'policy_number' => $policy->policy_number, 'booking_id' => $booking->id, 'type' => $type]
+                    );
+                }
             }
         } catch (\Exception $e) {
             Log::error("autoIssueInsurancePolicy failed for Booking #{$booking->id}: " . $e->getMessage());
@@ -787,13 +1060,25 @@ class PaymentWebController extends Controller
 
                         $this->notificationService->sendToUser(
                             $booking->user,
-                            'wallet_refund',
+                            \App\Models\Notification::TYPE_WALLET_REFUND,
                             __('Instant Wallet Refund'),
                             __('Due to airline seat unavailability, :amount SAR has been refunded to your wallet for Booking #:ref.', [
                                 'amount' => number_format($refundAmount, 2),
                                 'ref' => $booking->booking_reference ?: $booking->id
                             ]),
                             ['booking_id' => $booking->id, 'type' => 'flight', 'action' => 'wallet']
+                        );
+
+                        // Alert Admins so they can review the supplier failure
+                        $this->notificationService->sendToAdmins(
+                            __('⚠️ فشل إصدار تذكرة طيران مدفوعة #:ref', ['ref' => $booking->booking_reference ?: $booking->id]),
+                            __('تعذر إصدار التذكرة لدى Travelopro للحجز #:id وتم استرداد :amount ريال لمحفظة العميل تلقائياً.', [
+                                'id' => $booking->id,
+                                'amount' => number_format($refundAmount, 2),
+                            ]),
+                            ['booking_id' => $booking->id, 'type' => 'flight', 'alert_level' => 'high'],
+                            \App\Models\Notification::TYPE_ADMIN_ALERT,
+                            true
                         );
 
                         // Send Email to Customer
@@ -889,6 +1174,33 @@ class PaymentWebController extends Controller
             );
 
             Log::info("Payment success notification sent to User #{$booking->user->id} for {$type} Booking #{$booking->id}");
+
+            // For Trip Packages: also notify Admins and the Trip's Company Agents
+            if ($type === 'trip') {
+                $booking->loadMissing('trip');
+                $tripTitle = $booking->trip->title ?? ('#' . $booking->id);
+
+                $this->notificationService->sendToAdmins(
+                    __('حجز رحلة جديد مدفوع #:id', ['id' => $booking->id]),
+                    __('تم تأكيد دفع حجز رحلة (:trip) للعميل :name عبر :gateway.', [
+                        'trip' => $tripTitle,
+                        'name' => $booking->user->full_name ?? $booking->user->email,
+                        'gateway' => strtoupper($gateway),
+                    ]),
+                    ['booking_id' => $booking->id, 'type' => 'trip']
+                );
+
+                if (!empty($booking->trip->company_id)) {
+                    $this->notificationService->sendToCompanyAgents(
+                        (int) $booking->trip->company_id,
+                        __('حجز جديد مؤكد على رحلتكم #:id', ['id' => $booking->id]),
+                        __('تم تأكيد دفع حجز جديد على رحلة (:trip) — يرجى مراجعة الطلب ورفع التذاكر.', [
+                            'trip' => $tripTitle,
+                        ]),
+                        ['booking_id' => $booking->id, 'type' => 'trip']
+                    );
+                }
+            }
         } catch (\Exception $e) {
             Log::warning("Could not send payment notification: " . $e->getMessage());
         }
@@ -931,6 +1243,7 @@ class PaymentWebController extends Controller
     public function submitBankTransfer(Request $request)
     {
         $request->validate([
+            'booking_id' => 'required|integer',
             'type' => 'required|string|in:trip', // STRICTLY Trip only
             'bank_account_id' => 'required|exists:bank_accounts,id',
             'receipt_image' => 'required|file|mimes:jpeg,png,jpg,pdf|max:5120',
@@ -946,13 +1259,17 @@ class PaymentWebController extends Controller
 
             $booking = TripBooking::with('user')->findOrFail($request->booking_id);
 
+            if (!$this->authorizeCheckoutAccess($request, $booking, 'trip')) {
+                return response()->json(['error' => true, 'message' => __('Unauthorized access to this booking.')], 403);
+            }
+
             // Check if already paid or under review
-            if (in_array($booking->status, ['confirmed'])) {
+            if (in_array($booking->status, ['confirmed', 'paid'], true)) {
                 return response()->json(['error' => true, 'message' => __('Booking is already confirmed.')], 400);
             }
 
-            // Handle File Upload
-            $path = $request->file('receipt_image')->store('bank_transfers', 'public');
+            // Handle File Upload (stored privately on local disk)
+            $path = $request->file('receipt_image')->store('bank_transfers', 'local');
 
             // Create record
             BankTransfer::create([
@@ -977,54 +1294,58 @@ class PaymentWebController extends Controller
                 ]);
             }
 
+            try {
+                $this->notificationService->sendToAdmins(
+                    __('حوالة بنكية جديدة بانتظار المراجعة'),
+                    __('قام العميل :sender برفع إيصال حوالة بنكية لحجز الرحلة #:id بانتظار المراجعة والاعتماد.', [
+                        'sender' => $request->sender_name,
+                        'id' => $booking->id,
+                    ]),
+                    ['booking_id' => $booking->id, 'type' => 'bank_transfer'],
+                    \App\Models\Notification::TYPE_ADMIN_ALERT,
+                    true,
+                    route('admin.bank-transfers.index')
+                );
+            } catch (\Throwable $e) {
+                Log::warning("Failed to notify admins of web bank transfer for Booking #{$booking->id}: " . $e->getMessage());
+            }
+
             return response()->json([
                 'error' => false,
                 'message' => __('Bank transfer submitted successfully. It will be reviewed by admin soon.')
             ]);
 
         } catch (\Exception $e) {
-            return response()->json(['error' => true, 'message' => $e->getMessage()], 500);
+            Log::error("submitBankTransfer Exception: " . $e->getMessage());
+            $msg = config('app.debug') ? $e->getMessage() : __('Unable to submit bank transfer receipt.');
+            return response()->json(['error' => true, 'message' => $msg], 500);
         }
     }
 
+    /**
+     * Strictly READ-ONLY payment success confirmation page.
+     * Never mutates booking status or triggers ticket/hotel supplier issuance.
+     */
     public function success(Request $request)
     {
-        Log::info("Payment Success Page Hit", $request->all());
         $booking = null;
+        $type = $request->get('type') ?: $request->get('booking_type', 'trip');
+
         if ($request->booking_id) {
-            $type = $request->get('type');
-            if (!$type) {
-                // Try to guess from ID if missing (fallback)
-                $type = $request->get('booking_type', 'trip');
-            }
             $booking = $this->resolveBooking($request->booking_id, $type);
-            
-            // Update status and finalize supplier booking
-            if ($booking && in_array($booking->status, ['pending', 'paid'])) {
-                Log::info("Processing success page finalization for {$type} Booking ID: {$booking->id}");
-                
-                if ($type === 'hotel') {
-                    // Logic for hotels: 'confirmed' if supplier ref exists, else 'paid'
-                    $newStatus = !empty($booking->supplier_confirmation_num) ? 'confirmed' : 'paid';
-                    if ($booking->status !== 'confirmed') {
-                        $booking->update(['status' => $newStatus]);
-                        Log::info("SuccessPage: Hotel Booking #{$booking->id} state ensured as: {$newStatus}");
-                    }
-                    
-                    // Signal background finalization (Trait logic will skip if confirmed)
-                    $this->finalizeHotelSupplierBooking($booking);
-                } else if ($type === 'flight') {
-                    if ($booking->status === 'pending' || $booking->status === 'paid') {
-                        if ($booking->status === 'pending') {
-                            $booking->update(['status' => 'paid']);
-                        }
-                        // Trigger auto-issuance for flights
-                        $this->autoIssueFlightTicket($booking);
-                    }
-                } else {
-                    if ($booking->status === 'pending') {
-                        $booking->update(['status' => 'paid']);
-                    }
+
+            if ($booking) {
+                if (!$this->authorizeCheckoutAccess($request, $booking, $type)) {
+                    abort(403, __('Unauthorized access to this booking receipt.'));
+                }
+
+                // Never display "success" for an unpaid/pending/cancelled booking
+                if (!in_array($booking->status, ['paid', 'confirmed'], true)) {
+                    Log::warning("Payment Success Page hit for unpaid {$type} Booking #{$booking->id} (status: {$booking->status})");
+                    return redirect()->route('payments.web.failure', [
+                        'error' => __('Payment has not been verified yet.'),
+                        'source' => $request->source,
+                    ]);
                 }
             }
         }
@@ -1034,7 +1355,7 @@ class PaymentWebController extends Controller
             'booking_id' => $request->booking_id,
             'transaction_id' => $request->transaction_id,
             'source' => $request->source,
-            'booking_type' => $request->get('type', 'trip'),
+            'booking_type' => $type,
         ]);
     }
 

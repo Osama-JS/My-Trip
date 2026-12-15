@@ -12,12 +12,19 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Trust reverse proxy / Cloudflare headers so $request->ip() reflects the real client IP for rate limiting
+        $middleware->trustProxies(at: env('TRUSTED_PROXIES', '*'));
+
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+
         $middleware->web(append: [
             \App\Http\Middleware\SetLocale::class,
             \App\Http\Middleware\AdminVersionMiddleware::class,
         ]);
         $middleware->api(append: [
+            'throttle:api',
             \App\Http\Middleware\SetLocale::class,
+            \App\Http\Middleware\EnsureActiveUser::class,
             \App\Http\Middleware\LogApiRequests::class,
         ]);
         $middleware->alias([
@@ -58,6 +65,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 // Map 408 Timeout if caught
                 if ($status == 408) {
                     $message = __('Request timeout.');
+                }
+
+                // Never leak raw exception / SQL / stack details in production 5xx responses
+                if ($status >= 500 && !config('app.debug')) {
+                    $message = __('An unexpected server error occurred.');
                 }
 
                 return response()->json([

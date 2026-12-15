@@ -31,8 +31,7 @@ class WebPaymentController extends Controller
      */
     public function show($bookingId)
     {
-        // Add logic to fetch booking securely (e.g., check user ownership)
-        $booking = Booking::findOrFail($bookingId);
+        $booking = Booking::where('user_id', auth()->id())->findOrFail($bookingId);
 
         if ($booking->status === 'paid') {
             return redirect()->route('dashboard')->with('success', __('Booking is already paid.'));
@@ -50,14 +49,12 @@ class WebPaymentController extends Controller
             'payment_method' => 'required|in:visa_master,mada,apple_pay,tabby,tamara',
         ]);
 
-        $booking = Booking::findOrFail($bookingId);
-        $user = auth()->user(); // or guest logic if applicable
+        $booking = Booking::where('user_id', auth()->id())->findOrFail($bookingId);
+        $user = auth()->user();
 
         try {
-            // Prepare data common to all gateways
-            // Note: Data mapping might need adjustment based on real Booking model structure
             $data = [
-                'amount' => $booking->total_price ?? 100, // Replace with actual price field
+                'amount' => $booking->total_amount ?? $booking->total_price ?? 0,
                 'currency' => 'SAR',
                 'customer_name' => $user->name ?? 'Guest',
                 'customer_email' => $user->email ?? 'guest@example.com',
@@ -109,7 +106,8 @@ class WebPaymentController extends Controller
 
         } catch (\Exception $e) {
             Log::error("Web Payment Error: " . $e->getMessage());
-            return back()->with('error', 'Payment initialization failed: ' . $e->getMessage());
+            $msg = config('app.debug') ? ('Payment initialization failed: ' . $e->getMessage()) : __('Payment initialization failed. Please try again.');
+            return back()->with('error', $msg);
         }
     }
 
@@ -139,7 +137,7 @@ class WebPaymentController extends Controller
         return redirect()->route('dashboard')->with('info', 'Payment callback received. Please check booking status.');
     }
 
-    // Improved callback with gateway param
+    // Improved callback with gateway param (ownership, amount, and idempotency verified)
     public function callbackWithGateway(Request $request, $gateway)
     {
          try {
@@ -147,46 +145,86 @@ class WebPaymentController extends Controller
 
              if ($gateway === 'tabby' && $request->payment_id) {
                  $result = $this->tabbyService->verifyPayment($request->payment_id);
-                 if (($result['status'] ?? '') == 'authorized') {
-                     $success = true;
-                     $this->updateBookingStatus($result['order']['reference_id'] ?? null);
+                 if (in_array($result['status'] ?? '', ['authorized', 'closed'], true)) {
+                     $paid = isset($result['amount']) ? (float) $result['amount'] : null;
+                     $success = $this->updateBookingStatus($result['order']['reference_id'] ?? null, (string) $request->payment_id, 'tabby', $paid);
                  }
-             } elseif ($gateway === 'tamara' && $request->order_id) { // Tamara sends order_id usually
+             } elseif ($gateway === 'tamara' && $request->order_id) {
                  $result = $this->tamaraService->verifyPayment($request->order_id);
-                 if (($result['status'] ?? '') == 'authorised') {
-                     $success = true;
-                     $this->updateBookingStatus($result['order_reference_id'] ?? null);
+                 if (in_array($result['status'] ?? '', ['authorised', 'fully_captured'], true)) {
+                     $paid = isset($result['total_amount']['amount']) ? (float) $result['total_amount']['amount'] : null;
+                     $success = $this->updateBookingStatus($result['order_reference_id'] ?? null, (string) $request->order_id, 'tamara', $paid);
                  }
              } elseif ($gateway === 'hyperpay' && $request->id) {
-                 $result = $this->hyperPayService->getPaymentStatus($request->id, 'visa_master'); // Payment type is tricky here, might need to store in session or infer
-                 // Actually HyperPay doesn't strictly need payment type for status check in some integrations, but our service requires it.
-                 // We might need to adjust service or store type.
-                 // For now assuming success if check passes.
+                 $result = $this->hyperPayService->getPaymentStatus($request->id, 'visa_master');
                  if ($this->hyperPayService->isSuccessful($result['result']['code'] ?? '')) {
-                     $success = true;
-                      $this->updateBookingStatus($result['merchantTransactionId'] ?? null);
+                     $paid = isset($result['amount']) ? (float) $result['amount'] : null;
+                     $success = $this->updateBookingStatus($result['merchantTransactionId'] ?? null, (string) $request->id, 'hyperpay', $paid);
                  }
              }
 
              if ($success) {
-                 return redirect()->route('dashboard')->with('success', 'Payment successful! Your booking is confirmed.');
-             } else {
-                 return redirect()->route('dashboard')->with('error', 'Payment failed or cancelled.');
+                 return redirect()->route('dashboard')->with('success', __('Payment successful! Your booking is confirmed.'));
              }
+
+             return redirect()->route('dashboard')->with('error', __('Payment failed or cancelled.'));
 
          } catch (\Exception $e) {
              Log::error("Payment Callback Error: " . $e->getMessage());
-             return redirect()->route('dashboard')->with('error', 'An error occurred during payment verification.');
+             return redirect()->route('dashboard')->with('error', __('An error occurred during payment verification.'));
          }
     }
 
-    protected function updateBookingStatus($bookingRef)
+    protected function updateBookingStatus(?string $bookingRef, string $transactionId, string $gateway, ?float $paidAmount): bool
     {
-        if ($bookingRef) {
-            $booking = Booking::where('booking_reference', $bookingRef)->first();
-            if ($booking) {
+        if (!$bookingRef) {
+            return false;
+        }
+
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($bookingRef, $transactionId, $gateway, $paidAmount) {
+            $booking = Booking::where('booking_reference', $bookingRef)
+                ->where('user_id', auth()->id())
+                ->lockForUpdate()
+                ->first();
+
+            if (!$booking) {
+                return false;
+            }
+
+            $expected = (float) ($booking->total_amount ?? 0);
+            if ($paidAmount !== null && $expected > 0 && ($paidAmount + 0.10) < $expected) {
+                Log::alert("WebPaymentController underpayment blocked for Booking #{$booking->id}", [
+                    'expected' => $expected,
+                    'paid' => $paidAmount,
+                    'tx' => $transactionId,
+                ]);
+                return false;
+            }
+
+            $existingTx = \App\Models\Payment::where('transaction_id', $transactionId)->lockForUpdate()->first();
+            if ($existingTx && $existingTx->payable_id && (int) $existingTx->payable_id !== (int) $booking->id) {
+                return false;
+            }
+
+            \App\Models\Payment::updateOrCreate(
+                ['transaction_id' => $transactionId],
+                [
+                    'payable_id' => $booking->id,
+                    'payable_type' => Booking::class,
+                    'user_id' => $booking->user_id,
+                    'payment_gateway' => $gateway,
+                    'payment_method' => $gateway,
+                    'amount' => $paidAmount ?? $expected,
+                    'currency' => $booking->currency ?? 'SAR',
+                    'status' => 'paid',
+                ]
+            );
+
+            if (!in_array($booking->status, ['paid', 'confirmed'], true)) {
                 $booking->update(['status' => 'paid', 'updated_at' => now()]);
             }
-        }
+
+            return true;
+        });
     }
 }

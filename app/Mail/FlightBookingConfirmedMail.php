@@ -72,8 +72,8 @@ class FlightBookingConfirmedMail extends Mailable implements ShouldQueue
     {
         $attachments = [];
 
-        if ($this->voucherRelativePath && Storage::disk('public')->exists($this->voucherRelativePath)) {
-            $fullPath = Storage::disk('public')->path($this->voucherRelativePath);
+        $fullPath = \App\Services\InvoiceService::resolveAbsolutePath($this->voucherRelativePath);
+        if ($fullPath) {
             $fileName = 'Flight-ETicket-' . ($this->booking->pnr_code ?: ($this->booking->booking_reference ?: $this->booking->id)) . '.pdf';
 
             $attachments[] = Attachment::fromPath($fullPath)

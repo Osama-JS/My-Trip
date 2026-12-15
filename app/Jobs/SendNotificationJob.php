@@ -42,8 +42,8 @@ class SendNotificationJob implements ShouldQueue
         $this->body = $body;
         $this->data = $data;
 
-        // Run on dedicated notification queue
-        $this->onQueue('notifications');
+        // Use configured queue (defaults to 'default' so standard Supervisor workers always process it)
+        $this->onQueue(config('queue.notifications_queue', 'default'));
     }
 
     public function handle(NotificationService $notificationService): void

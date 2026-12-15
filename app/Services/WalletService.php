@@ -47,9 +47,63 @@ class WalletService
                 'description'    => $description,
                 'reference_type' => $referenceType,
                 'reference_id'   => $referenceId,
+                'created_by'     => auth()->id(),
+                'ip_address'     => app()->bound('request') ? request()->ip() : null,
             ]);
 
             // Update Wallet Balance
+            $wallet->balance = $balanceAfter;
+            $wallet->save();
+
+            return $transaction;
+        });
+    }
+
+    /**
+     * Idempotent credit: ensures a refund/credit for a specific (referenceType, referenceId)
+     * can NEVER be applied more than once even under concurrent requests.
+     * Returns null if already credited.
+     */
+    public function creditOnce(int $walletId, float $amount, string $description, string $referenceType, int $referenceId): ?WalletTransaction
+    {
+        if ($amount <= 0) {
+            throw new Exception("Credit amount must be greater than zero.");
+        }
+
+        return DB::transaction(function () use ($walletId, $amount, $description, $referenceType, $referenceId) {
+            $wallet = Wallet::where('id', $walletId)->lockForUpdate()->firstOrFail();
+
+            if ($wallet->status !== 'active') {
+                throw new Exception("Cannot credit a non-active wallet.");
+            }
+
+            $alreadyCredited = WalletTransaction::where('wallet_id', $wallet->id)
+                ->where('type', 'credit')
+                ->where('reference_type', $referenceType)
+                ->where('reference_id', $referenceId)
+                ->lockForUpdate()
+                ->exists();
+
+            if ($alreadyCredited) {
+                return null;
+            }
+
+            $balanceBefore = $wallet->balance;
+            $balanceAfter = $balanceBefore + $amount;
+
+            $transaction = WalletTransaction::create([
+                'wallet_id'      => $wallet->id,
+                'type'           => 'credit',
+                'amount'         => $amount,
+                'balance_before' => $balanceBefore,
+                'balance_after'  => $balanceAfter,
+                'description'    => $description,
+                'reference_type' => $referenceType,
+                'reference_id'   => $referenceId,
+                'created_by'     => auth()->id(),
+                'ip_address'     => app()->bound('request') ? request()->ip() : null,
+            ]);
+
             $wallet->balance = $balanceAfter;
             $wallet->save();
 
@@ -99,6 +153,8 @@ class WalletService
                 'description'    => $description,
                 'reference_type' => $referenceType,
                 'reference_id'   => $referenceId,
+                'created_by'     => auth()->id(),
+                'ip_address'     => app()->bound('request') ? request()->ip() : null,
             ]);
 
             // Update Wallet Balance

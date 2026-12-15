@@ -60,13 +60,43 @@ class InvoiceService
             $fileName = 'voucher_' . $booking->id . '_' . time() . '.pdf';
             $filePath = 'invoices/' . $fileName;
 
-            Storage::disk('public')->put($filePath, $mpdf->Output('', 'S'));
+            Storage::disk('local')->put($filePath, $mpdf->Output('', 'S'));
 
             return $filePath;
         } catch (\Exception $e) {
             Log::error('Hotel Voucher Generation Failed: ' . $e->getMessage());
             return false;
         }
+    }
+
+    /**
+     * Resolve absolute filesystem path for a stored invoice/voucher/certificate.
+     * Checks private 'local' disk first, then falls back to legacy 'public' disk.
+     */
+    public static function resolveAbsolutePath(?string $relativePath): ?string
+    {
+        if (!$relativePath) {
+            return null;
+        }
+        if (Storage::disk('local')->exists($relativePath)) {
+            return Storage::disk('local')->path($relativePath);
+        }
+        if (Storage::disk('public')->exists($relativePath)) {
+            return Storage::disk('public')->path($relativePath);
+        }
+        return null;
+    }
+
+    /**
+     * Generate a short-lived signed download URL for Mobile API / WebView consumers.
+     */
+    public static function signedDownloadUrl(string $relativePath, int $hours = 2): string
+    {
+        return \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'private.files.signed',
+            now()->addHours($hours),
+            ['path' => ltrim($relativePath, '/')]
+        );
     }
 
     /**
@@ -239,7 +269,7 @@ class InvoiceService
             $fileName = $fileNamePrefix . $booking->id . '_' . time() . '.pdf';
             $filePath = 'invoices/' . $fileName;
 
-            Storage::disk('public')->put($filePath, $mpdf->Output('', 'S'));
+            Storage::disk('local')->put($filePath, $mpdf->Output('', 'S'));
 
             return $filePath;
         } catch (\Exception $e) {
@@ -298,7 +328,7 @@ class InvoiceService
             $fileName = 'insurance_policy_' . $policy->policy_number . '_' . time() . '.pdf';
             $filePath = 'invoices/insurance/' . $fileName;
 
-            Storage::disk('public')->put($filePath, $mpdf->Output('', 'S'));
+            Storage::disk('local')->put($filePath, $mpdf->Output('', 'S'));
 
             return $filePath;
         } catch (\Exception $e) {

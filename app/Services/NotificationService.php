@@ -50,19 +50,79 @@ class NotificationService
     }
 
     /**
-     * Send a notification to ALL users (broadcast).
+     * Send a notification to ALL active users (broadcast: stored in DB for web + FCM push for mobile).
      * Useful for new_trip, promotion, general announcements.
      */
     public function sendToAll(string $type, string $title, string $body, array $data = []): void
     {
-        User::whereNotNull('fcm_token')
-            ->where('fcm_token', '!=', '')
+        User::where('status', 'active')
             ->select('id')
             ->chunk(100, function ($users) use ($type, $title, $body, $data) {
                 foreach ($users as $user) {
                     SendNotificationJob::dispatch($user->id, $type, $title, $body, $data);
                 }
             });
+    }
+
+    /**
+     * Send an operational alert to all active Admins & Super-Admins.
+     * Optionally also sends an email via MailService::sendAnnouncement() for critical incidents.
+     */
+    public function sendToAdmins(
+        string $title,
+        string $body,
+        array $data = [],
+        string $type = Notification::TYPE_ADMIN_ALERT,
+        bool $sendEmail = false,
+        ?string $actionUrl = null
+    ): void {
+        $admins = User::where('status', 'active')
+            ->where(function ($q) {
+                $q->where('user_type', User::TYPE_ADMIN)
+                  ->orWhereHas('roles', fn ($r) => $r->whereIn('name', ['admin', 'super-admin']));
+            })
+            ->get();
+
+        foreach ($admins as $admin) {
+            $this->sendToUser($admin, $type, $title, $body, $data);
+
+            if ($sendEmail && !empty($admin->email)) {
+                try {
+                    app(MailService::class)->sendAnnouncement(
+                        $admin,
+                        $title,
+                        $body,
+                        $actionUrl,
+                        $actionUrl ? __('View in Dashboard') : null
+                    );
+                } catch (\Throwable $e) {
+                    Log::warning("sendToAdmins: Failed to queue email to admin #{$admin->id}: " . $e->getMessage());
+                }
+            }
+        }
+    }
+
+    /**
+     * Send a notification to all active Agents belonging to a specific Company.
+     */
+    public function sendToCompanyAgents(
+        int $companyId,
+        string $title,
+        string $body,
+        array $data = [],
+        string $type = Notification::TYPE_AGENT_BOOKING
+    ): void {
+        $agents = User::where('status', 'active')
+            ->where('company_id', $companyId)
+            ->where(function ($q) {
+                $q->where('user_type', User::TYPE_AGENT)
+                  ->orWhereHas('roles', fn ($r) => $r->where('name', 'agent'));
+            })
+            ->get();
+
+        foreach ($agents as $agent) {
+            $this->sendToUser($agent, $type, $title, $body, $data);
+        }
     }
 
     /**

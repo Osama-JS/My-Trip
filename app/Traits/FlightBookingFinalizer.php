@@ -44,6 +44,19 @@ trait FlightBookingFinalizer
             Mail::to($recipientEmail)->queue(new FlightBookingConfirmedMail($booking, $voucherPath));
             Log::info("FlightConfirmationEmail: Successfully queued confirmation email for {$recipientEmail} for Flight Booking #{$booking->id} (Ref: {$booking->booking_reference})");
 
+            // Also send in-app + Push confirmation notification
+            if ($booking->user) {
+                app(\App\Services\NotificationService::class)->sendToUser(
+                    $booking->user,
+                    \App\Models\Notification::TYPE_BOOKING_CONFIRMED,
+                    __('تم تأكيد حجز الطيران وإصدار التذكرة'),
+                    __('تم تأكيد حجز الطيران رقم #:ref وإصدار التذكرة الإلكترونية بنجاح.', [
+                        'ref' => $booking->pnr_code ?: ($booking->booking_reference ?: $booking->id),
+                    ]),
+                    ['booking_id' => $booking->id, 'type' => 'flight']
+                );
+            }
+
         } catch (\Exception $e) {
             Log::error("FlightConfirmationEmail: Failed to send email for Flight Booking #{$booking->id}: " . $e->getMessage());
         }
