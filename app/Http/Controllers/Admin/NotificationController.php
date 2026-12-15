@@ -7,8 +7,12 @@ use App\Services\NotificationService; // ✅ هنا
 use Illuminate\Http\Request;
 use App\Models\User;
 use App\Models\Notification;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 
@@ -30,6 +34,164 @@ class NotificationController extends Controller implements HasMiddleware
     }
 
     /**
+     * Header notifications & live operational action center feed.
+     */
+    public function headerFeed(Request $request)
+    {
+        $user = auth()->user();
+        $filter = $request->get('filter', 'all');
+
+        $unreadNotificationsCount = 0;
+        $mappedNotifications = collect();
+
+        if ($user && Schema::hasTable('notifications')) {
+            $baseQuery = Notification::where('user_id', $user->id);
+            $unreadNotificationsCount = (clone $baseQuery)->where('is_read', false)->count();
+
+            $listQuery = (clone $baseQuery)->latest()->limit(12);
+            if ($filter === 'unread') {
+                $listQuery->where('is_read', false);
+            }
+
+            $mappedNotifications = $listQuery->get()->map(function (Notification $n) {
+                $meta = $this->resolveNotificationMeta($n);
+
+                return [
+                    'id'          => $n->id,
+                    'type'        => $n->type,
+                    'type_label'  => $this->getTypeLabel((string) $n->type),
+                    'title'       => $n->title,
+                    'content'     => Str::limit((string) $n->content, 90),
+                    'is_read'     => (bool) $n->is_read,
+                    'time_ago'    => $n->created_at ? $n->created_at->diffForHumans() : '',
+                    'created_at'  => $n->created_at ? $n->created_at->format('Y-m-d H:i') : '',
+                    'icon_class'  => $meta['icon'],
+                    'color_class' => $meta['color'],
+                    'url'         => $meta['url'],
+                ];
+            })->values();
+        }
+
+        // Live Operational Action Center alerts for admins
+        $actionAlerts = [];
+
+        $pendingTransfers = 0;
+        if (Schema::hasTable('bank_transfers')) {
+            $pendingTransfers = (int) DB::table('bank_transfers')->where('status', 'pending')->count();
+        }
+        $actionAlerts[] = [
+            'key'      => 'pending_transfers',
+            'title'    => __('Pending Bank Transfers'),
+            'subtitle' => $pendingTransfers > 0 ? __('Awaiting admin approval') : __('All transfers reviewed'),
+            'count'    => $pendingTransfers,
+            'url'      => Route::has('admin.bank-transfers.index') ? route('admin.bank-transfers.index') : '#',
+            'icon'     => 'fa-solid fa-building-columns',
+            'color'    => 'warning',
+        ];
+
+        $openTickets = 0;
+        if (Schema::hasTable('support_tickets')) {
+            $openTickets = (int) DB::table('support_tickets')->whereIn('status', ['open', 'in_progress'])->count();
+        }
+        $actionAlerts[] = [
+            'key'      => 'open_tickets',
+            'title'    => __('Open Support Tickets'),
+            'subtitle' => $openTickets > 0 ? __('Customer inquiries need response') : __('Support inbox is clear'),
+            'count'    => $openTickets,
+            'url'      => Route::has('admin.support.index') ? route('admin.support.index') : '#',
+            'icon'     => 'fa-solid fa-headset',
+            'color'    => 'danger',
+        ];
+
+        $pendingTripBookings = 0;
+        if (Schema::hasTable('trip_bookings')) {
+            $pendingTripBookings = (int) DB::table('trip_bookings')->where('status', 'pending')->count();
+        }
+        $actionAlerts[] = [
+            'key'      => 'pending_trip_bookings',
+            'title'    => __('Pending Trip Bookings'),
+            'subtitle' => $pendingTripBookings > 0 ? __('Bookings awaiting review') : __('No pending trip bookings'),
+            'count'    => $pendingTripBookings,
+            'url'      => Route::has('admin.trip-bookings.index') ? route('admin.trip-bookings.index') : '#',
+            'icon'     => 'fa-solid fa-suitcase-rolling',
+            'color'    => 'info',
+        ];
+
+        $failedJobs = 0;
+        if (Schema::hasTable('failed_jobs')) {
+            $failedJobs = (int) DB::table('failed_jobs')->count();
+        }
+        $actionAlerts[] = [
+            'key'      => 'failed_jobs',
+            'title'    => __('Failed Background Jobs'),
+            'subtitle' => $failedJobs > 0 ? __('Queue errors detected') : __('All queues running smoothly'),
+            'count'    => $failedJobs,
+            'url'      => Route::has('admin.system.health') ? route('admin.system.health') : '#',
+            'icon'     => 'fa-solid fa-triangle-exclamation',
+            'color'    => 'danger',
+        ];
+
+        $actionTotalCount = (int) collect($actionAlerts)->sum('count');
+        $totalBadgeCount = $unreadNotificationsCount + $actionTotalCount;
+
+        return response()->json([
+            'success'           => true,
+            'unread_count'      => $unreadNotificationsCount,
+            'action_count'      => $actionTotalCount,
+            'total_badge_count' => $totalBadgeCount,
+            'notifications'     => $mappedNotifications,
+            'action_alerts'     => $actionAlerts,
+            'fetched_at'        => now()->format('H:i:s'),
+        ]);
+    }
+
+    /**
+     * Mark a single notification as read for the authenticated admin.
+     */
+    public function markAsRead(Request $request, int $id)
+    {
+        $notification = Notification::where('id', $id)
+            ->where('user_id', auth()->id())
+            ->first();
+
+        if (!$notification) {
+            return response()->json([
+                'success' => false,
+                'message' => __('Notification not found'),
+            ], 404);
+        }
+
+        if (!$notification->is_read) {
+            $notification->update(['is_read' => true]);
+        }
+
+        $unreadCount = Notification::where('user_id', auth()->id())
+            ->where('is_read', false)
+            ->count();
+
+        return response()->json([
+            'success'      => true,
+            'unread_count' => $unreadCount,
+        ]);
+    }
+
+    /**
+     * Mark all notifications as read for the authenticated admin.
+     */
+    public function markAllRead(Request $request)
+    {
+        Notification::where('user_id', auth()->id())
+            ->where('is_read', false)
+            ->update(['is_read' => true]);
+
+        return response()->json([
+            'success'      => true,
+            'unread_count' => 0,
+            'message'      => __('All notifications marked as read.'),
+        ]);
+    }
+
+    /**
      * Show the notifications management page.
      */
     public function index()
@@ -46,7 +208,7 @@ class NotificationController extends Controller implements HasMiddleware
     }
 
     /**
-     * Get notifications history for DataTable.
+     * Get notifications history for DataTable / Admin V2 table.
      */
     public function getData(Request $request)
     {
@@ -57,6 +219,27 @@ class NotificationController extends Controller implements HasMiddleware
             $query->where('type', $request->type);
         }
 
+        // Filter by read status
+        if ($request->input('status') === 'read') {
+            $query->where('is_read', true);
+        } elseif ($request->input('status') === 'unread') {
+            $query->where('is_read', false);
+        }
+
+        // Search title, content, or recipient user
+        if ($request->filled('search')) {
+            $term = trim((string) $request->input('search'));
+            $query->where(function ($q) use ($term) {
+                $q->where('title', 'like', "%{$term}%")
+                  ->orWhere('content', 'like', "%{$term}%")
+                  ->orWhereHas('user', function ($uq) use ($term) {
+                      $uq->where('first_name', 'like', "%{$term}%")
+                         ->orWhere('last_name', 'like', "%{$term}%")
+                         ->orWhere('email', 'like', "%{$term}%");
+                  });
+            });
+        }
+
         // Filter by date range
         if ($request->filled('from_date')) {
             $query->whereDate('created_at', '>=', $request->from_date);
@@ -65,28 +248,52 @@ class NotificationController extends Controller implements HasMiddleware
             $query->whereDate('created_at', '<=', $request->to_date);
         }
 
-        $notifications = $query->paginate(in_array((int) request('per_page'), [10, 25, 50, 100]) ? (int) request('per_page') : 25)->withQueryString();
+        $perPage = in_array((int) request('per_page'), [10, 15, 25, 50, 100], true)
+            ? (int) request('per_page')
+            : 15;
+        $notifications = $query->paginate($perPage)->withQueryString();
 
         return response()->json([
-            'data' => $notifications->map(function ($n) {
+            'data' => $notifications->map(function (Notification $n) {
+                $meta = $this->resolveNotificationMeta($n);
+                $isBroadcast = $n->user_id === null;
+
+                if ($n->user) {
+                    $userName = trim(($n->user->first_name ?? '') . ' ' . ($n->user->last_name ?? ''))
+                        ?: ($n->user->name ?? __('User'));
+                    $userEmail = $n->user->email ?: '-';
+                    $userInitials = mb_strtoupper(mb_substr($userName, 0, 1));
+                } else {
+                    $userName = __('All Users');
+                    $userEmail = '-';
+                    $userInitials = 'ALL';
+                }
+
                 return [
-                    'id' => $n->id,
-                    'type' => $n->type,
-                    'type_label' => $this->getTypeLabel($n->type),
-                    'title' => $n->title,
-                    'content' => \Illuminate\Support\Str::limit($n->content, 60),
-                    'user_name' => $n->user ? $n->user->name : __('All Users'),
-                    'user_email' => $n->user ? $n->user->email : '-',
-                    'is_read' => $n->is_read,
-                    'created_at' => $n->created_at->format('Y-m-d H:i'),
-                    'time_ago' => $n->created_at->diffForHumans(),
+                    'id'           => $n->id,
+                    'type'         => $n->type,
+                    'type_label'   => $this->getTypeLabel((string) $n->type),
+                    'icon_class'   => $meta['icon'],
+                    'color_class'  => $meta['color'],
+                    'title'        => $n->title,
+                    'content'      => Str::limit((string) $n->content, 85),
+                    'full_content' => (string) $n->content,
+                    'is_broadcast' => $isBroadcast,
+                    'user_name'    => $userName,
+                    'user_email'   => $userEmail,
+                    'user_initials'=> $userInitials,
+                    'is_read'      => (bool) $n->is_read,
+                    'created_at'   => $n->created_at ? $n->created_at->format('Y-m-d H:i') : '-',
+                    'time_ago'     => $n->created_at ? $n->created_at->diffForHumans() : '',
                 ];
             }),
             'pagination' => [
                 'current_page' => $notifications->currentPage(),
-                'last_page' => $notifications->lastPage(),
-                'per_page' => $notifications->perPage(),
-                'total' => $notifications->total(),
+                'last_page'    => $notifications->lastPage(),
+                'per_page'     => $notifications->perPage(),
+                'total'        => $notifications->total(),
+                'from'         => $notifications->firstItem() ?? 0,
+                'to'           => $notifications->lastItem() ?? 0,
             ],
         ]);
     }
@@ -226,21 +433,57 @@ class NotificationController extends Controller implements HasMiddleware
     }
 
     /**
+     * Resolve UI icon, badge color, and target URL for a notification item.
+     */
+    private function resolveNotificationMeta(Notification $n): array
+    {
+        $type = (string) $n->type;
+        $data = is_array($n->data) ? $n->data : [];
+
+        $url = $data['url'] ?? null;
+        if (!$url && !empty($data['ticket_id']) && Route::has('admin.support.show')) {
+            $url = route('admin.support.show', $data['ticket_id']);
+        } elseif (!$url && !empty($data['trip_booking_id']) && Route::has('admin.trip_bookings.show')) {
+            $url = route('admin.trip_bookings.show', $data['trip_booking_id']);
+        }
+
+        [$icon, $color] = match ($type) {
+            Notification::TYPE_BOOKING_CONFIRMED    => ['fa-solid fa-circle-check', 'success'],
+            Notification::TYPE_BOOKING_CANCELLED    => ['fa-solid fa-ban', 'danger'],
+            Notification::TYPE_PAYMENT_SUCCESS      => ['fa-solid fa-credit-card', 'success'],
+            Notification::TYPE_PAYMENT_FAILED       => ['fa-solid fa-triangle-exclamation', 'danger'],
+            Notification::TYPE_BOOKING_REMINDER     => ['fa-solid fa-clock', 'warning'],
+            Notification::TYPE_FAVORITE_TRIP_UPDATE => ['fa-solid fa-heart', 'info'],
+            Notification::TYPE_SUPPORT_REPLY        => ['fa-solid fa-headset', 'primary'],
+            Notification::TYPE_NEW_TRIP             => ['fa-solid fa-plane-departure', 'primary'],
+            Notification::TYPE_PROMOTION            => ['fa-solid fa-tag', 'warning'],
+            default                                 => ['fa-solid fa-bell', 'primary'],
+        };
+
+        return [
+            'icon'  => $icon,
+            'color' => $color,
+            'url'   => $url,
+        ];
+    }
+
+    /**
      * Get human-readable type label.
      */
     private function getTypeLabel(string $type): string
     {
         return match ($type) {
-            'booking_confirmed' => __('Booking Confirmed'),
-            'booking_cancelled' => __('Booking Cancelled'),
-            'payment_success' => __('Payment Success'),
-            'payment_failed' => __('Payment Failed'),
-            'booking_reminder' => __('Booking Reminder'),
+            'booking_confirmed'    => __('Booking Confirmed'),
+            'booking_cancelled'    => __('Booking Cancelled'),
+            'payment_success'      => __('Payment Success'),
+            'payment_failed'       => __('Payment Failed'),
+            'booking_reminder'     => __('Booking Reminder'),
             'favorite_trip_update' => __('Favorite Update'),
-            'new_trip' => __('New Trip'),
-            'promotion' => __('Promotion'),
-            'general' => __('General'),
-            default => $type,
+            'support_reply'        => __('Support Reply'),
+            'new_trip'             => __('New Trip'),
+            'promotion'            => __('Promotion'),
+            'general'              => __('General'),
+            default                => $type,
         };
     }
 }

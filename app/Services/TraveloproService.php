@@ -43,6 +43,42 @@ class TraveloproService
     }
 
     /**
+     * Persist a lightweight record of the flight search query into flight_search_logs.
+     */
+    protected function logFlightSearch(array $payload): void
+    {
+        try {
+            $legs = $payload['OriginDestinationInfo'] ?? [];
+            $firstLeg = is_array($legs[0] ?? null) ? $legs[0] : [];
+
+            $origin = strtoupper(substr(trim((string) ($firstLeg['airportOriginCode'] ?? '')), 0, 3));
+            $destination = strtoupper(substr(trim((string) ($firstLeg['airportDestinationCode'] ?? '')), 0, 3));
+            $rawDepDate = $firstLeg['departureDate'] ?? null;
+            $rawRetDate = $firstLeg['returnDate'] ?? ($legs[1]['departureDate'] ?? null);
+
+            $departureDate = !empty($rawDepDate) ? \Carbon\Carbon::parse($rawDepDate)->toDateString() : null;
+            $returnDate = !empty($rawRetDate) ? \Carbon\Carbon::parse($rawRetDate)->toDateString() : null;
+
+            if ($origin === '' || $destination === '' || $departureDate === null) {
+                return;
+            }
+
+            \App\Models\FlightSearchLog::create([
+                'user_id'          => auth()->id(),
+                'origin_code'      => $origin,
+                'destination_code' => $destination,
+                'departure_date'   => $departureDate,
+                'return_date'      => $returnDate,
+                'adults'           => (int) ($payload['adults'] ?? 1),
+                'children'         => (int) ($payload['childs'] ?? 0),
+                'infants'          => (int) ($payload['infants'] ?? 0),
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Failed to save FlightSearchLog', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
      * Determine whether a Travelopro FareType string represents an LCC (Low-Cost Carrier) fare.
      * In Travelopro Aero API, WebFare = LCC (ticketed directly at Booking step; Ticket Order API must NOT be called).
      * Public / Private = Non-LCC (GDS/NDC fare; requires Ticket Order API after Booking + Payment).
@@ -234,6 +270,7 @@ class TraveloproService
         ]);
 
         Log::info('Travelopro Search Request', ['payload' => $payload]);
+        $this->logFlightSearch($payload);
 
         $startTime = microtime(true);
         try {

@@ -387,9 +387,11 @@ document.addEventListener('DOMContentLoaded', function () {
             e.stopPropagation();
             if (userMenu) {
                 const isOpen = userMenu.classList.contains('show');
-                document.querySelectorAll('.dropdown-menu.show').forEach(m => {
+                document.querySelectorAll('.dropdown-menu.show, .notif-dropdown-menu.show').forEach(m => {
                     if (m !== userMenu) m.classList.remove('show');
                 });
+                const notifBtnEl = document.getElementById('headerNotifBtn');
+                if (notifBtnEl) notifBtnEl.setAttribute('aria-expanded', 'false');
                 if (!isOpen) {
                     userMenu.classList.add('show');
                     userDropdownTrigger.setAttribute('aria-expanded', 'true');
@@ -406,6 +408,328 @@ document.addEventListener('DOMContentLoaded', function () {
                 userDropdownTrigger.setAttribute('aria-expanded', 'false');
             }
         });
+    }
+
+    // 6b. Interactive Header Notifications & Action Center
+    const notifWrapper = document.getElementById('headerNotifWrapper');
+    const notifBtn = document.getElementById('headerNotifBtn');
+    const notifMenu = document.getElementById('headerNotifMenu');
+    if (notifWrapper && notifBtn && notifMenu) {
+        const isArLang = (document.documentElement.lang || '').toLowerCase().startsWith('ar');
+        const feedUrl = notifBtn.dataset.feedUrl;
+        const readAllUrl = notifBtn.dataset.readAllUrl;
+        const readUrlTemplate = notifBtn.dataset.readUrlTemplate;
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+        const badgeEl = document.getElementById('headerNotifBadge');
+        const panelCountEl = document.getElementById('headerNotifPanelCount');
+        const alertsTabCountEl = document.getElementById('headerNotifAlertsTabCount');
+        const personalTabCountEl = document.getElementById('headerNotifPersonalTabCount');
+        const markAllBtn = document.getElementById('headerNotifMarkAllBtn');
+        const refreshBtn = document.getElementById('headerNotifRefreshBtn');
+        const refreshIcon = document.getElementById('headerNotifRefreshIcon');
+        const subfiltersEl = document.getElementById('headerNotifSubfilters');
+        const bodyEl = document.getElementById('headerNotifBody');
+        const tabBtns = notifMenu.querySelectorAll('[data-notif-tab]');
+        const filterBtns = notifMenu.querySelectorAll('[data-notif-filter]');
+
+        let activeTab = 'alerts';
+        let userChoseTab = false;
+        let activeFilter = 'all';
+        let lastKnownTotalCount = null;
+        let lastFeedData = {
+            unread_count: 0,
+            action_count: 0,
+            total_badge_count: 0,
+            notifications: [],
+            action_alerts: []
+        };
+
+        function closeNotifMenu() {
+            notifMenu.classList.remove('show');
+            notifBtn.setAttribute('aria-expanded', 'false');
+        }
+
+        function updateCountersUI(data, isBackgroundPoll) {
+            const total = Number(data.total_badge_count || 0);
+            const unread = Number(data.unread_count || 0);
+            const actions = Number(data.action_count || 0);
+
+            if (badgeEl) {
+                if (total > 0) {
+                    badgeEl.textContent = total > 99 ? '99+' : String(total);
+                    badgeEl.classList.remove('d-none');
+                    if (isBackgroundPoll && lastKnownTotalCount !== null && total > lastKnownTotalCount) {
+                        badgeEl.classList.remove('notif-pulse');
+                        void badgeEl.offsetWidth;
+                        badgeEl.classList.add('notif-pulse');
+                        if (window.Notify) {
+                            Notify.info(isArLang ? 'يوجد تنبيه أو إشعار جديد يحتاج انتباهك' : 'New notification or pending alert received');
+                        }
+                    }
+                } else {
+                    badgeEl.textContent = '0';
+                    badgeEl.classList.add('d-none');
+                }
+            }
+
+            if (panelCountEl) {
+                panelCountEl.textContent = String(total);
+                panelCountEl.classList.toggle('d-none', total <= 0);
+            }
+            if (alertsTabCountEl) alertsTabCountEl.textContent = String(actions);
+            if (personalTabCountEl) personalTabCountEl.textContent = String(unread);
+            if (markAllBtn) {
+                markAllBtn.classList.toggle('d-none', !(activeTab === 'notifications' && unread > 0));
+            }
+
+            lastKnownTotalCount = total;
+        }
+
+        function setActiveTab(tabName, isManual) {
+            activeTab = tabName;
+            if (isManual) userChoseTab = true;
+            tabBtns.forEach(b => b.classList.toggle('active', b.dataset.notifTab === tabName));
+            if (subfiltersEl) {
+                subfiltersEl.classList.toggle('d-none', tabName !== 'notifications');
+            }
+            if (markAllBtn) {
+                markAllBtn.classList.toggle('d-none', !(tabName === 'notifications' && Number(lastFeedData.unread_count || 0) > 0));
+            }
+            renderBody();
+        }
+
+        function renderBody() {
+            if (!bodyEl) return;
+
+            if (activeTab === 'alerts') {
+                const alerts = Array.isArray(lastFeedData.action_alerts) ? lastFeedData.action_alerts : [];
+                const activeAlerts = alerts.filter(a => Number(a.count || 0) > 0);
+                const listToRender = activeAlerts.length > 0 ? alerts : alerts;
+
+                if (listToRender.length === 0) {
+                    bodyEl.innerHTML = `
+                        <div class="notif-empty-state">
+                            <i class="fa-regular fa-circle-check text-success fs-3 mb-2"></i>
+                            <div class="fw-bold small" style="color: var(--text-main);">${isArLang ? 'لا توجد إجراءات معلقة حالياً' : 'All operations are clear'}</div>
+                        </div>
+                    `;
+                    return;
+                }
+
+                bodyEl.innerHTML = listToRender.map(item => {
+                    const count = Number(item.count || 0);
+                    const badgeClass = count > 0
+                        ? (item.color === 'danger' ? 'bg-danger text-white' : (item.color === 'warning' ? 'bg-warning text-dark' : 'bg-primary text-white'))
+                        : 'bg-secondary-subtle text-secondary';
+                    const safeUrl = escapeHtml(item.url || '#');
+                    const safeColor = escapeHtml(item.color || 'primary');
+                    return `
+                        <a href="${safeUrl}" class="notif-alert-item">
+                            <div class="notif-icon-wrap color-${safeColor}">
+                                <i class="${escapeHtml(item.icon || 'fa-solid fa-bell')}"></i>
+                            </div>
+                            <div class="notif-content">
+                                <div class="notif-title">${escapeHtml(item.title || '')}</div>
+                                <div class="notif-desc">${escapeHtml(item.subtitle || '')}</div>
+                            </div>
+                            <span class="notif-alert-count ${badgeClass}">${count}</span>
+                        </a>
+                    `;
+                }).join('');
+                return;
+            }
+
+            // Notifications tab
+            const items = Array.isArray(lastFeedData.notifications) ? lastFeedData.notifications : [];
+            if (items.length === 0) {
+                bodyEl.innerHTML = `
+                    <div class="notif-empty-state">
+                        <i class="fa-regular fa-bell-slash text-muted fs-3 mb-2"></i>
+                        <div class="fw-bold small" style="color: var(--text-main);">${isArLang ? 'لا توجد إشعارات حالياً' : 'No notifications yet'}</div>
+                        <div class="text-muted" style="font-size: 0.75rem;">${isArLang ? 'ستظهر هنا أحدث الإشعارات المرسلة لحسابك' : 'Recent account notifications will appear here'}</div>
+                    </div>
+                `;
+                return;
+            }
+
+            bodyEl.innerHTML = items.map(n => `
+                <div class="notif-item ${n.is_read ? '' : 'unread'}" data-notif-id="${Number(n.id)}" data-notif-url="${escapeHtml(n.url || '')}" role="menuitem" tabindex="0">
+                    <div class="notif-icon-wrap color-${escapeHtml(n.color_class || 'primary')}">
+                        <i class="${escapeHtml(n.icon_class || 'fa-solid fa-bell')}"></i>
+                    </div>
+                    <div class="notif-content">
+                        <div class="notif-title">${escapeHtml(n.title || '')}</div>
+                        <div class="notif-desc">${escapeHtml(n.content || '')}</div>
+                        <div class="notif-meta">
+                            <span>${escapeHtml(n.type_label || '')}</span>
+                            <span>•</span>
+                            <span>${escapeHtml(n.time_ago || '')}</span>
+                        </div>
+                    </div>
+                    ${n.is_read ? '' : '<span class="notif-unread-dot" aria-hidden="true"></span>'}
+                </div>
+            `).join('');
+        }
+
+        async function fetchHeaderFeed(isBackgroundPoll = false) {
+            if (!feedUrl) return;
+            if (!isBackgroundPoll && refreshIcon) refreshIcon.classList.add('fa-spin');
+
+            try {
+                const url = feedUrl + (feedUrl.includes('?') ? '&' : '?') + 'filter=' + encodeURIComponent(activeFilter);
+                const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                if (!res.ok) return;
+                const data = await res.json();
+                if (!data || !data.success) return;
+
+                lastFeedData = data;
+                if (!userChoseTab) {
+                    if (Number(data.unread_count || 0) > 0) {
+                        activeTab = 'notifications';
+                    } else if (Number(data.action_count || 0) > 0) {
+                        activeTab = 'alerts';
+                    } else {
+                        activeTab = 'alerts';
+                    }
+                    tabBtns.forEach(b => b.classList.toggle('active', b.dataset.notifTab === activeTab));
+                    if (subfiltersEl) subfiltersEl.classList.toggle('d-none', activeTab !== 'notifications');
+                }
+
+                updateCountersUI(data, isBackgroundPoll);
+                renderBody();
+            } catch (err) {
+                // Silent failure for background header feed
+            } finally {
+                if (refreshIcon) refreshIcon.classList.remove('fa-spin');
+            }
+        }
+
+        notifBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const isOpen = notifMenu.classList.contains('show');
+
+            document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
+            if (userDropdownTrigger) userDropdownTrigger.setAttribute('aria-expanded', 'false');
+
+            if (!isOpen) {
+                notifMenu.classList.add('show');
+                notifBtn.setAttribute('aria-expanded', 'true');
+                fetchHeaderFeed(false);
+            } else {
+                closeNotifMenu();
+            }
+        });
+
+        tabBtns.forEach(btn => {
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                setActiveTab(this.dataset.notifTab, true);
+            });
+        });
+
+        filterBtns.forEach(btn => {
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                activeFilter = this.dataset.notifFilter || 'all';
+                filterBtns.forEach(b => b.classList.toggle('active', b === this));
+                fetchHeaderFeed(false);
+            });
+        });
+
+        if (refreshBtn) {
+            refreshBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                fetchHeaderFeed(false);
+            });
+        }
+
+        if (markAllBtn && readAllUrl) {
+            markAllBtn.addEventListener('click', async function (e) {
+                e.stopPropagation();
+                try {
+                    const res = await fetch(readAllUrl, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': csrfToken,
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({})
+                    });
+                    const data = await res.json();
+                    if (data && data.success) {
+                        lastFeedData.unread_count = 0;
+                        lastFeedData.total_badge_count = Number(lastFeedData.action_count || 0);
+                        lastFeedData.notifications = (lastFeedData.notifications || []).map(item => Object.assign({}, item, { is_read: true }));
+                        if (activeFilter === 'unread') lastFeedData.notifications = [];
+                        updateCountersUI(lastFeedData, false);
+                        renderBody();
+                        if (window.Notify && data.message) Notify.success(data.message);
+                    }
+                } catch (err) {}
+            });
+        }
+
+        if (bodyEl) {
+            bodyEl.addEventListener('click', async function (e) {
+                const itemEl = e.target.closest('.notif-item[data-notif-id]');
+                if (!itemEl) return;
+
+                const notifId = itemEl.dataset.notifId;
+                const targetUrl = itemEl.dataset.notifUrl;
+
+                if (itemEl.classList.contains('unread') && readUrlTemplate && notifId) {
+                    itemEl.classList.remove('unread');
+                    const dot = itemEl.querySelector('.notif-unread-dot');
+                    if (dot) dot.remove();
+
+                    const url = readUrlTemplate.replace('__ID__', encodeURIComponent(notifId));
+                    try {
+                        const res = await fetch(url, {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRF-TOKEN': csrfToken,
+                                'Accept': 'application/json',
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({})
+                        });
+                        const data = await res.json();
+                        if (data && data.success) {
+                            lastFeedData.unread_count = Number(data.unread_count || 0);
+                            lastFeedData.total_badge_count = lastFeedData.unread_count + Number(lastFeedData.action_count || 0);
+                            updateCountersUI(lastFeedData, false);
+                        }
+                    } catch (err) {}
+                }
+
+                if (targetUrl) {
+                    window.location.href = targetUrl;
+                }
+            });
+        }
+
+        document.addEventListener('click', function (e) {
+            if (notifMenu.classList.contains('show') && !notifWrapper.contains(e.target)) {
+                closeNotifMenu();
+            }
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && notifMenu.classList.contains('show')) {
+                closeNotifMenu();
+            }
+        });
+
+        // Initial non-blocking load + smart 60s background polling while tab is visible
+        setTimeout(() => fetchHeaderFeed(false), 400);
+        setInterval(() => {
+            if (!document.hidden) {
+                fetchHeaderFeed(true);
+            }
+        }, 60000);
     }
 
     // 7. Smart Sidebar Active Tracking & Scroll Restoration

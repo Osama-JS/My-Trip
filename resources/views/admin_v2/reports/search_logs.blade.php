@@ -28,7 +28,7 @@
         </div>
 
         <div>
-            <button type="button" class="btn btn-secondary" onclick="searchLogsTable.ajax.reload()" style="border-radius: var(--radius-md); font-weight: 700;">
+            <button type="button" class="btn btn-secondary" onclick="if (searchLogsTable) searchLogsTable.reload(true);" style="border-radius: var(--radius-md); font-weight: 700;">
                 <i class="fa-solid fa-arrows-rotate me-1"></i> {{ __('Refresh') }}
             </button>
         </div>
@@ -94,8 +94,8 @@
     </div>
 
     <!-- Table Card -->
-    <div class="admin-card p-0 mb-4" style="overflow: hidden;">
-        <div class="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2" style="background: var(--bg-card); border-color: var(--border-light) !important;">
+    <div class="admin-card p-0 mb-4 v2-table-wrapper" style="overflow: hidden;">
+        <div class="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2 v2-table-header" style="background: var(--bg-card); border-color: var(--border-light) !important;">
             <h6 style="margin: 0; font-weight: 800; color: var(--text-main);">
                 <i class="fa-solid fa-plane-departure text-primary me-2"></i> {{ __('Flight Search History') }}
             </h6>
@@ -129,27 +129,24 @@
 <script>
     let searchLogsTable;
 
-    $(document).ready(function() {
-        if ($.fn.DataTable) {
-            searchLogsTable = $('#searchLogsTable').DataTable({
-                processing: true,
-                ajax: "{{ route('admin.reports.search_logs') }}",
-                columns: [
-                    { data: 'user' },
-                    { data: 'origin' },
-                    { data: 'destination' },
-                    { data: 'date' },
-                    { data: 'pax' },
-                    { data: 'created_at', className: 'text-end' }
-                ],
-                order: [[5, 'desc']],
-                dom: 'rtip'
-            });
-
-            $('#custom-search').on('keyup', function() {
-                searchLogsTable.search(this.value).draw();
-            });
-        }
+    document.addEventListener('DOMContentLoaded', function () {
+        searchLogsTable = new V2Table('#searchLogsTable', {
+            ajax: {
+                url: "{{ route('admin.reports.search_logs') }}",
+                type: 'GET'
+            },
+            columns: [
+                { data: 'user' },
+                { data: 'origin' },
+                { data: 'destination' },
+                { data: 'date' },
+                { data: 'pax' },
+                { data: 'created_at', className: 'text-end' }
+            ],
+            searchInput: '#custom-search',
+            perPage: 15,
+            defaultSort: { key: 'created_at', order: 'desc' }
+        });
     });
 </script>
 @endpush

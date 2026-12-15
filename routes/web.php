@@ -374,6 +374,9 @@ Route::middleware(['auth', 'isAdmin'])->prefix('admin')->name('admin.')->group(f
 
     // Notifications Management
     Route::get('notifications', [AdminNotificationController::class, 'index'])->name('notifications.index');
+    Route::get('notifications/header-feed', [AdminNotificationController::class, 'headerFeed'])->name('notifications.header-feed');
+    Route::post('notifications/read-all', [AdminNotificationController::class, 'markAllRead'])->name('notifications.read-all');
+    Route::post('notifications/{id}/read', [AdminNotificationController::class, 'markAsRead'])->whereNumber('id')->name('notifications.read');
     Route::get('notifications/data', [AdminNotificationController::class, 'getData'])->name('notifications.data');
     Route::get('notifications/search-users', [AdminNotificationController::class, 'searchUsers'])->name('notifications.search-users');
     Route::post('notifications/send', [AdminNotificationController::class, 'send'])->name('notifications.send');
@@ -412,6 +415,8 @@ Route::middleware(['auth', 'isAdmin'])->prefix('admin')->name('admin.')->group(f
     // Reports
     Route::group(['prefix' => 'reports', 'as' => 'reports.'], function() {
         Route::get('api-logs', [App\Http\Controllers\Admin\ReportController::class, 'apiLogs'])->name('api_logs');
+        Route::get('api-logs/{type}/{id}', [App\Http\Controllers\Admin\ReportController::class, 'apiLogDetail'])->whereIn('type', ['flight', 'hotel', 'insurance'])->whereNumber('id')->name('api_logs.show');
+        Route::get('api-logs/{id}', [App\Http\Controllers\Admin\ReportController::class, 'apiLogDetailLegacy'])->whereNumber('id')->name('api_logs.show_legacy');
         Route::get('search-logs', [App\Http\Controllers\Admin\ReportController::class, 'searchLogs'])->name('search_logs');
     });
 
@@ -422,6 +427,8 @@ Route::middleware(['auth', 'isAdmin'])->prefix('admin')->name('admin.')->group(f
     // System Health, Monitoring & Maintenance Suite
     Route::prefix('system')->name('system.')->group(function () {
         Route::get('/health', [\App\Http\Controllers\Admin\SystemHealthController::class, 'index'])->name('health');
+        Route::get('/live-monitor', [\App\Http\Controllers\Admin\LiveMonitorController::class, 'index'])->name('live-monitor');
+        Route::get('/live-monitor/data', [\App\Http\Controllers\Admin\LiveMonitorController::class, 'data'])->name('live-monitor.data');
         Route::get('/status', [\App\Http\Controllers\PublicStatusController::class, 'index'])->name('status');
         Route::get('/data', [\App\Http\Controllers\Admin\SystemHealthController::class, 'statusData'])->name('data');
         Route::post('/actions/cache', [\App\Http\Controllers\Admin\SystemHealthController::class, 'executeAction'])->name('actions.cache');

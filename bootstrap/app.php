@@ -15,10 +15,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             \App\Http\Middleware\SetLocale::class,
             \App\Http\Middleware\AdminVersionMiddleware::class,
+            \App\Http\Middleware\TrackLivePresence::class,
         ]);
         $middleware->api(append: [
             \App\Http\Middleware\SetLocale::class,
             \App\Http\Middleware\LogApiRequests::class,
+            \App\Http\Middleware\TrackLivePresence::class,
         ]);
         $middleware->alias([
            'isAdmin' => \App\Http\Middleware\IsAdmin::class,

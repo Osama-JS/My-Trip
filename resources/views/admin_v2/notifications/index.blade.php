@@ -2,6 +2,211 @@
 
 @section('title', app()->getLocale() == 'ar' ? 'إدارة وتوجيه الإشعارات' : 'Notifications Management')
 
+@push('styles')
+<style>
+    .notif-hist-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        padding: 1rem 1.25rem;
+        background: var(--bg-card);
+        border-bottom: 1px solid var(--border-light);
+    }
+    .notif-hist-filters {
+        display: grid;
+        grid-template-columns: minmax(200px, 1.5fr) repeat(2, minmax(135px, 0.85fr)) repeat(2, minmax(130px, 0.8fr)) minmax(95px, 0.55fr);
+        gap: 0.65rem;
+        padding: 0.9rem 1.25rem;
+        background: var(--bg-hover);
+        border-bottom: 1px solid var(--border-light);
+        align-items: center;
+    }
+    @media (max-width: 1199px) {
+        .notif-hist-filters {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+    @media (max-width: 640px) {
+        .notif-hist-filters {
+            grid-template-columns: repeat(1, minmax(0, 1fr));
+        }
+    }
+    .notif-hist-search-wrap {
+        position: relative;
+    }
+    .notif-hist-search-wrap i {
+        position: absolute;
+        top: 50%;
+        inset-inline-start: 0.75rem;
+        transform: translateY(-50%);
+        color: var(--text-muted);
+        font-size: 0.8rem;
+        pointer-events: none;
+    }
+    .notif-hist-search-wrap .form-control {
+        padding-inline-start: 2.15rem;
+    }
+    .notif-hist-table thead th {
+        font-size: 0.75rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+        color: var(--text-muted);
+        background: var(--bg-hover);
+        border-bottom: 1px solid var(--border-light);
+        padding: 0.85rem 1rem;
+        white-space: nowrap;
+    }
+    .notif-hist-table tbody td {
+        padding: 0.9rem 1rem;
+        border-bottom: 1px solid var(--border-light);
+        vertical-align: middle;
+    }
+    .notif-hist-table tbody tr {
+        transition: background-color 0.15s ease;
+    }
+    .notif-hist-table tbody tr:hover {
+        background: var(--bg-hover);
+    }
+    .notif-hist-table tbody tr.notif-row-unread td:first-child {
+        box-shadow: inset 3px 0 0 var(--primary);
+    }
+    [dir="rtl"] .notif-hist-table tbody tr.notif-row-unread td:first-child {
+        box-shadow: inset -3px 0 0 var(--primary);
+    }
+    .notif-hist-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+        flex-shrink: 0;
+    }
+    .notif-hist-icon.color-primary { background: rgba(59, 130, 246, 0.12); color: #3b82f6; }
+    .notif-hist-icon.color-success { background: rgba(34, 197, 94, 0.12); color: #22c55e; }
+    .notif-hist-icon.color-warning { background: rgba(245, 158, 11, 0.14); color: #f59e0b; }
+    .notif-hist-icon.color-danger  { background: rgba(239, 68, 68, 0.12); color: #ef4444; }
+    .notif-hist-icon.color-info    { background: rgba(6, 182, 212, 0.12); color: #06b6d4; }
+    .notif-hist-type-pill {
+        font-size: 0.7rem;
+        font-weight: 700;
+        padding: 0.15rem 0.55rem;
+        border-radius: 9999px;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+    }
+    .notif-hist-type-pill.color-primary { background: rgba(59, 130, 246, 0.12); color: #3b82f6; }
+    .notif-hist-type-pill.color-success { background: rgba(34, 197, 94, 0.12); color: #16a34a; }
+    .notif-hist-type-pill.color-warning { background: rgba(245, 158, 11, 0.14); color: #d97706; }
+    .notif-hist-type-pill.color-danger  { background: rgba(239, 68, 68, 0.12); color: #dc2626; }
+    .notif-hist-type-pill.color-info    { background: rgba(6, 182, 212, 0.12); color: #0891b2; }
+    .notif-hist-snippet {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        line-height: 1.45;
+        max-width: 390px;
+    }
+    .notif-hist-avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.75rem;
+        font-weight: 800;
+        flex-shrink: 0;
+        background: rgba(59, 130, 246, 0.12);
+        color: var(--primary);
+    }
+    .notif-hist-avatar.broadcast {
+        background: rgba(139, 92, 246, 0.14);
+        color: #8b5cf6;
+    }
+    .notif-hist-status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.28rem 0.7rem;
+        border-radius: 9999px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+    .notif-hist-status-pill.is-unread {
+        background: rgba(59, 130, 246, 0.12);
+        color: #2563eb;
+    }
+    .notif-hist-status-pill.is-read {
+        background: var(--bg-input);
+        color: var(--text-muted);
+        border: 1px solid var(--border-light);
+    }
+    .notif-hist-status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+    }
+    .notif-hist-action-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+        border: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    .notif-hist-action-btn:hover {
+        transform: translateY(-1px);
+    }
+    .notif-hist-action-btn.view {
+        background: rgba(59, 130, 246, 0.12);
+        color: #3b82f6;
+    }
+    .notif-hist-action-btn.delete {
+        background: rgba(239, 68, 68, 0.12);
+        color: #ef4444;
+    }
+    .notif-hist-empty {
+        padding: 3rem 1.5rem;
+        text-align: center;
+    }
+    .notif-hist-empty-icon {
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        margin: 0 auto 0.85rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--bg-hover);
+        color: var(--text-muted);
+        font-size: 1.5rem;
+    }
+    .notif-hist-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        padding: 0.85rem 1.25rem;
+        background: var(--bg-card);
+        border-top: 1px solid var(--border-light);
+    }
+</style>
+@endpush
+
 @section('content')
 <div class="container-fluid p-0">
 
@@ -178,59 +383,120 @@
         </form>
     </div>
 
-    <!-- Notification History Table -->
+    <!-- Notification History Card -->
     <div class="admin-card p-0 mb-4" style="overflow: hidden;">
-        <div class="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2" style="background: var(--bg-card); border-color: var(--border-light) !important;">
-            <h6 style="margin: 0; font-weight: 800; color: var(--text-main);">
-                <i class="fa-solid fa-clock-rotate-left text-primary me-2"></i> {{ __('Notification History') }}
-            </h6>
+        <div class="notif-hist-toolbar">
+            <div class="d-flex align-items-center gap-2">
+                <span style="width: 34px; height: 34px; border-radius: 10px; background: rgba(59,130,246,0.12); color: var(--primary); display: inline-flex; align-items: center; justify-content: center;">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                </span>
+                <div>
+                    <h6 class="mb-0" style="font-weight: 800; color: var(--text-main);">{{ __('Notification History') }}</h6>
+                    <small class="text-muted" style="font-size: 0.74rem;">{{ app()->getLocale() == 'ar' ? 'سجل الإشعارات المرسلة وحالة قراءتها' : 'Sent notifications archive & read status' }}</small>
+                </div>
+                <span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-1 font-bold ms-1" id="historyTotalBadge">0</span>
+            </div>
 
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-                <select id="filterType" class="form-select form-select-sm" style="min-width: 150px;">
-                    <option value="">{{ __('All Types') }}</option>
-                    <option value="general">{{ __('General') }}</option>
-                    <option value="promotion">{{ __('Promotion') }}</option>
-                    <option value="new_trip">{{ __('New Trip') }}</option>
-                    <option value="payment_success">{{ __('Payment Success') }}</option>
-                    <option value="payment_failed">{{ __('Payment Failed') }}</option>
-                    <option value="booking_confirmed">{{ __('Booking Confirmed') }}</option>
-                    <option value="booking_cancelled">{{ __('Booking Cancelled') }}</option>
-                    <option value="booking_reminder">{{ __('Booking Reminder') }}</option>
-                    <option value="favorite_trip_update">{{ __('Favorite Update') }}</option>
-                </select>
-                <input type="date" id="filterFromDate" class="form-control form-control-sm" style="width: 140px;">
-                <input type="date" id="filterToDate" class="form-control form-control-sm" style="width: 140px;">
-                <button class="btn btn-primary btn-sm px-3" onclick="loadHistory(1)" style="background: var(--primary); border: none; font-weight: 700;">
-                    <i class="fa-solid fa-magnifying-glass me-1"></i> {{ __('Search') }}
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 font-bold" id="btnResetHistoryFilters">
+                    <i class="fa-solid fa-rotate-left me-1"></i> {{ __('Reset') }}
+                </button>
+                <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 font-bold" id="btnRefreshHistory" style="background: var(--primary); border: none;">
+                    <i class="fa-solid fa-arrows-rotate me-1" id="iconRefreshHistory"></i> {{ __('Refresh') }}
                 </button>
             </div>
         </div>
 
-        <div class="p-3">
-            <div class="table-responsive">
-                <table class="table align-middle mb-0" id="historyTable" style="width: 100%; font-size: 0.85rem;">
-                    <thead style="background: rgba(0,0,0,0.02);">
-                        <tr>
-                            <th>{{ __('Type') }}</th>
-                            <th>{{ __('Title') }}</th>
-                            <th>{{ __('Content') }}</th>
-                            <th>{{ __('User') }}</th>
-                            <th>{{ __('Status') }}</th>
-                            <th>{{ __('Date') }}</th>
-                            <th class="text-end">{{ __('Actions') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody id="historyBody">
-                        <tr>
-                            <td colspan="7" class="text-center py-4 text-muted">
-                                <i class="fa-solid fa-spinner fa-spin me-2"></i>{{ __('Loading...') }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+        <div class="notif-hist-filters">
+            <div class="notif-hist-search-wrap">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="filterSearch" class="form-control form-control-sm" placeholder="{{ app()->getLocale() == 'ar' ? 'بحث في العنوان، المحتوى، أو المستخدم...' : 'Search title, content, or user...' }}">
             </div>
 
-            <div id="historyPagination" class="d-flex justify-content-center mt-3"></div>
+            <select id="filterType" class="form-select form-select-sm no-select2">
+                <option value="">{{ __('All Types') }}</option>
+                <option value="general">{{ __('General') }}</option>
+                <option value="promotion">{{ __('Promotion') }}</option>
+                <option value="new_trip">{{ __('New Trip') }}</option>
+                <option value="payment_success">{{ __('Payment Success') }}</option>
+                <option value="payment_failed">{{ __('Payment Failed') }}</option>
+                <option value="booking_confirmed">{{ __('Booking Confirmed') }}</option>
+                <option value="booking_cancelled">{{ __('Booking Cancelled') }}</option>
+                <option value="booking_reminder">{{ __('Booking Reminder') }}</option>
+                <option value="favorite_trip_update">{{ __('Favorite Update') }}</option>
+                <option value="support_reply">{{ __('Support Reply') }}</option>
+            </select>
+
+            <select id="filterStatus" class="form-select form-select-sm no-select2">
+                <option value="">{{ __('All Statuses') }}</option>
+                <option value="unread">{{ __('Unread') }}</option>
+                <option value="read">{{ __('Read') }}</option>
+            </select>
+
+            <input type="date" id="filterFromDate" class="form-control form-control-sm" title="{{ __('From Date') }}">
+            <input type="date" id="filterToDate" class="form-control form-control-sm" title="{{ __('To Date') }}">
+
+            <select id="filterPerPage" class="form-select form-select-sm no-select2" title="{{ __('Rows per page') }}">
+                <option value="10">10</option>
+                <option value="15" selected>15</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+            </select>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table notif-hist-table align-middle mb-0" id="historyTable" style="width: 100%; font-size: 0.85rem;">
+                <thead>
+                    <tr>
+                        <th style="min-width: 280px;">{{ __('Notification') }}</th>
+                        <th style="min-width: 190px;">{{ __('Recipient') }}</th>
+                        <th>{{ __('Status') }}</th>
+                        <th style="min-width: 135px;">{{ __('Date') }}</th>
+                        <th class="text-end" style="width: 110px;">{{ __('Actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody id="historyBody">
+                    <tr>
+                        <td colspan="5" class="text-center py-5 text-muted">
+                            <i class="fa-solid fa-spinner fa-spin me-2"></i>{{ __('Loading...') }}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="notif-hist-footer">
+            <div class="small text-muted fw-semibold" id="historyRangeInfo"></div>
+            <div id="historyPagination"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Notification Detail Modal -->
+<div class="modal fade" id="notifDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
+            <div class="modal-header border-bottom" style="border-color: var(--border-light) !important;">
+                <h5 class="modal-title font-bold text-main" style="font-size: 1rem;">
+                    <i class="fa-solid fa-bell text-primary me-2"></i> {{ __('Notification Details') }}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                    <span class="notif-hist-type-pill color-primary" id="detailNotifType">-</span>
+                    <span class="notif-hist-status-pill is-read" id="detailNotifStatus">-</span>
+                </div>
+                <h6 class="fw-bold mb-2" style="color: var(--text-main);" id="detailNotifTitle">-</h6>
+                <div class="p-3 rounded-3 mb-3 small" style="background: var(--bg-body); border: 1px solid var(--border-light); color: var(--text-main); white-space: pre-wrap; line-height: 1.6;" id="detailNotifBody">-</div>
+                <div class="d-flex justify-content-between flex-wrap gap-2 small text-muted pt-2 border-top" style="border-color: var(--border-light) !important;">
+                    <span><i class="fa-regular fa-user me-1"></i> <strong id="detailNotifRecipient">-</strong></span>
+                    <span><i class="fa-regular fa-clock me-1"></i> <span id="detailNotifDate">-</span></span>
+                </div>
+            </div>
+            <div class="modal-footer border-top" style="border-color: var(--border-light) !important;">
+                <button type="button" class="btn btn-secondary btn-sm px-4" data-bs-dismiss="modal">{{ __('Close') }}</button>
+            </div>
         </div>
     </div>
 </div>
@@ -240,7 +506,19 @@
 <script>
     let selectedUsers = {};
     let searchTimeout = null;
+    let historySearchTimeout = null;
     let currentPage = 1;
+    let historyItemsMap = {};
+
+    function escapeHtml(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
 
     function setTargetMode(mode) {
         $('#targetMode').val(mode);
@@ -257,6 +535,29 @@
 
     $(document).ready(function() {
         loadHistory(1);
+
+        $('#filterSearch').on('input', function() {
+            clearTimeout(historySearchTimeout);
+            historySearchTimeout = setTimeout(() => loadHistory(1), 300);
+        });
+
+        $('#filterType, #filterStatus, #filterFromDate, #filterToDate, #filterPerPage').on('change', function() {
+            loadHistory(1);
+        });
+
+        $('#btnRefreshHistory').on('click', function() {
+            loadHistory(currentPage);
+        });
+
+        $('#btnResetHistoryFilters').on('click', function() {
+            $('#filterSearch').val('');
+            $('#filterType').val('');
+            $('#filterStatus').val('');
+            $('#filterFromDate').val('');
+            $('#filterToDate').val('');
+            $('#filterPerPage').val('15');
+            loadHistory(1);
+        });
 
         $('#userSearchInput').on('input', function() {
             const query = $(this).val().trim();
@@ -430,61 +731,151 @@
         currentPage = page;
         const params = {
             page: page,
+            search: $('#filterSearch').val().trim(),
             type: $('#filterType').val(),
+            status: $('#filterStatus').val(),
             from_date: $('#filterFromDate').val(),
             to_date: $('#filterToDate').val(),
+            per_page: $('#filterPerPage').val() || 15,
         };
 
+        const refreshIcon = $('#iconRefreshHistory');
+        refreshIcon.addClass('fa-spin');
+
         $('#historyBody').html(`
-            <tr><td colspan="7" class="text-center text-muted py-4">
+            <tr><td colspan="5" class="text-center text-muted py-5">
                 <i class="fa-solid fa-spinner fa-spin me-2"></i>{{ __('Loading...') }}
             </td></tr>
         `);
 
         $.get("{{ route('admin.notifications.data') }}", params, function(response) {
+            refreshIcon.removeClass('fa-spin');
             const tbody = $('#historyBody');
             tbody.empty();
+            historyItemsMap = {};
+
+            const pg = response.pagination || {};
+            $('#historyTotalBadge').text(pg.total ?? 0);
 
             if (!response.data || response.data.length === 0) {
                 tbody.html(`
-                    <tr><td colspan="7" class="text-center text-muted py-4">
-                        <i class="fa-solid fa-bell-slash me-2"></i>{{ __('No notifications found') }}
+                    <tr><td colspan="5" class="p-0 border-0">
+                        <div class="notif-hist-empty">
+                            <div class="notif-hist-empty-icon">
+                                <i class="fa-regular fa-bell-slash"></i>
+                            </div>
+                            <h6 class="fw-bold mb-1" style="color: var(--text-main);">{{ __('No notifications found') }}</h6>
+                            <p class="small text-muted mb-3">{{ app()->getLocale() == 'ar' ? 'جرب تعديل الفلاتر أو إرسال إشعار جديد من النموذج أعلاه.' : 'Try adjusting filters or send a new notification above.' }}</p>
+                        </div>
                     </td></tr>
                 `);
+                $('#historyRangeInfo').text('');
                 $('#historyPagination').empty();
                 return;
             }
 
             response.data.forEach(n => {
-                const readBadge = n.is_read
-                    ? '<span class="badge bg-secondary-subtle text-secondary rounded-pill font-bold px-2 py-1">{{ __("Read") }}</span>'
-                    : '<span class="badge bg-primary-subtle text-primary rounded-pill font-bold px-2 py-1">{{ __("Unread") }}</span>';
+                historyItemsMap[n.id] = n;
+                const safeColor = escapeHtml(n.color_class || 'primary');
+                const safeIcon = escapeHtml(n.icon_class || 'fa-solid fa-bell');
+                const rowClass = n.is_read ? '' : 'notif-row-unread';
+
+                const statusPill = n.is_read
+                    ? `<span class="notif-hist-status-pill is-read"><span class="notif-hist-status-dot"></span>{{ __("Read") }}</span>`
+                    : `<span class="notif-hist-status-pill is-unread"><span class="notif-hist-status-dot"></span>{{ __("Unread") }}</span>`;
+
+                const avatarHtml = n.is_broadcast
+                    ? `<span class="notif-hist-avatar broadcast"><i class="fa-solid fa-globe"></i></span>`
+                    : `<span class="notif-hist-avatar">${escapeHtml(n.user_initials || 'U')}</span>`;
 
                 tbody.append(`
-                    <tr>
-                        <td><span class="badge bg-info-subtle text-info rounded-pill px-2 py-1 font-bold">${n.type_label}</span></td>
-                        <td><strong style="color: var(--text-main);">${n.title}</strong></td>
-                        <td style="color: var(--text-muted);">${n.content}</td>
+                    <tr class="${rowClass}">
                         <td>
-                            <div style="font-weight: 700; color: var(--text-main);">${n.user_name}</div>
-                            <small class="text-muted">${n.user_email}</small>
+                            <div class="d-flex align-items-start gap-3">
+                                <div class="notif-hist-icon color-${safeColor}">
+                                    <i class="${safeIcon}"></i>
+                                </div>
+                                <div style="min-width: 0;">
+                                    <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                                        <span class="notif-hist-type-pill color-${safeColor}">${escapeHtml(n.type_label)}</span>
+                                        <strong style="color: var(--text-main); font-size: 0.88rem;">${escapeHtml(n.title)}</strong>
+                                    </div>
+                                    <div class="notif-hist-snippet">${escapeHtml(n.content)}</div>
+                                </div>
+                            </div>
                         </td>
-                        <td>${readBadge}</td>
                         <td>
-                            <div style="font-weight: 600;">${n.created_at}</div>
-                            <small class="text-muted">${n.time_ago}</small>
+                            <div class="d-flex align-items-center gap-2">
+                                ${avatarHtml}
+                                <div style="min-width: 0;">
+                                    <div style="font-weight: 700; color: var(--text-main); font-size: 0.83rem;">${escapeHtml(n.user_name)}</div>
+                                    <small class="text-muted d-block text-truncate" style="max-width: 170px;">${escapeHtml(n.user_email)}</small>
+                                </div>
+                            </div>
+                        </td>
+                        <td>${statusPill}</td>
+                        <td>
+                            <div style="font-weight: 700; color: var(--text-main); font-size: 0.82rem;">${escapeHtml(n.time_ago)}</div>
+                            <small class="text-muted">${escapeHtml(n.created_at)}</small>
                         </td>
                         <td class="text-end">
-                            <button class="btn btn-sm btn-icon" onclick="deleteNotification(${n.id})" title="{{ __('Delete') }}" style="width: 32px; height: 32px; border-radius: 8px; background: rgba(239,68,68,0.1); color: #ef4444;">
-                                <i class="fa-solid fa-trash"></i>
-                            </button>
+                            <div class="d-inline-flex align-items-center gap-1">
+                                <button type="button" class="notif-hist-action-btn view" onclick="viewNotificationDetail(${Number(n.id)})" title="{{ __('View') }}">
+                                    <i class="fa-solid fa-eye"></i>
+                                </button>
+                                <button type="button" class="notif-hist-action-btn delete" onclick="deleteNotification(${Number(n.id)})" title="{{ __('Delete') }}">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
                         </td>
                     </tr>
                 `);
             });
 
-            renderPagination(response.pagination);
+            const from = pg.from ?? 0;
+            const to = pg.to ?? 0;
+            const total = pg.total ?? 0;
+            $('#historyRangeInfo').text(`{{ app()->getLocale() == 'ar' ? 'عرض' : 'Showing' }} ${from}–${to} {{ app()->getLocale() == 'ar' ? 'من أصل' : 'of' }} ${total}`);
+
+            renderPagination(pg);
+        }).fail(function() {
+            refreshIcon.removeClass('fa-spin');
+            $('#historyBody').html(`
+                <tr><td colspan="5" class="text-center text-danger py-4">
+                    <i class="fa-solid fa-triangle-exclamation me-1"></i> {{ __('Failed to load notification history.') }}
+                </td></tr>
+            `);
         });
+    }
+
+    function viewNotificationDetail(id) {
+        const item = historyItemsMap[id];
+        if (!item) return;
+
+        const color = item.color_class || 'primary';
+        const typeEl = document.getElementById('detailNotifType');
+        if (typeEl) {
+            typeEl.className = 'notif-hist-type-pill color-' + color;
+            typeEl.textContent = item.type_label || '-';
+        }
+
+        const statusEl = document.getElementById('detailNotifStatus');
+        if (statusEl) {
+            statusEl.className = 'notif-hist-status-pill ' + (item.is_read ? 'is-read' : 'is-unread');
+            statusEl.innerHTML = `<span class="notif-hist-status-dot"></span>${item.is_read ? '{{ __("Read") }}' : '{{ __("Unread") }}'}`;
+        }
+
+        document.getElementById('detailNotifTitle').textContent = item.title || '-';
+        document.getElementById('detailNotifBody').textContent = item.full_content || item.content || '-';
+        document.getElementById('detailNotifRecipient').textContent = item.user_name + (item.user_email && item.user_email !== '-' ? ' (' + item.user_email + ')' : '');
+        document.getElementById('detailNotifDate').textContent = (item.created_at || '-') + (item.time_ago ? ' · ' + item.time_ago : '');
+
+        const modalEl = document.getElementById('notifDetailModal');
+        if (window.bootstrap && modalEl) {
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        } else {
+            $('#notifDetailModal').modal('show');
+        }
     }
 
     function renderPagination(pagination) {
@@ -532,7 +923,12 @@
                         if (response.success) {
                             if (window.Notify) Notify.success(response.message);
                             loadHistory(currentPage);
+                        } else if (window.Notify) {
+                            Notify.error(response.message || '{{ __("Failed to delete notification.") }}');
                         }
+                    },
+                    error: function() {
+                        if (window.Notify) Notify.error('{{ __("Failed to delete notification.") }}');
                     }
                 });
             }

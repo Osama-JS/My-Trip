@@ -39,11 +39,69 @@
             <i class="fa-solid fa-expand"></i>
         </button>
 
-        <!-- Notifications Dropdown -->
-        <a href="{{ route('admin.notifications.index') }}" class="btn-icon" title="{{ app()->getLocale() == 'ar' ? 'الإشعارات' : 'Notifications' }}">
-            <i class="fa-regular fa-bell"></i>
-            <span class="badge-dot"></span>
-        </a>
+        <!-- Notifications & Action Center Dropdown -->
+        @php $isArHeader = app()->getLocale() == 'ar'; @endphp
+        <div class="notif-dropdown-wrapper" id="headerNotifWrapper">
+            <button type="button"
+                    class="btn-icon"
+                    id="headerNotifBtn"
+                    aria-expanded="false"
+                    aria-haspopup="true"
+                    data-feed-url="{{ route('admin.notifications.header-feed') }}"
+                    data-read-all-url="{{ route('admin.notifications.read-all') }}"
+                    data-read-url-template="{{ route('admin.notifications.read', ['id' => '__ID__']) }}"
+                    title="{{ $isArHeader ? 'الإشعارات والتنبيهات' : 'Notifications & Alerts' }}">
+                <i class="fa-regular fa-bell" id="headerNotifBellIcon"></i>
+                <span class="notif-badge-count d-none" id="headerNotifBadge">0</span>
+            </button>
+
+            <div class="notif-dropdown-menu" id="headerNotifMenu" role="menu" aria-labelledby="headerNotifBtn">
+                <div class="notif-header">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="notif-header-title">{{ $isArHeader ? 'الإشعارات والتنبيهات' : 'Notifications & Alerts' }}</span>
+                        <span class="notif-pill-count d-none" id="headerNotifPanelCount">0</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-1">
+                        <button type="button" class="notif-icon-action" id="headerNotifRefreshBtn" title="{{ $isArHeader ? 'تحديث الآن' : 'Refresh' }}">
+                            <i class="fa-solid fa-arrows-rotate" id="headerNotifRefreshIcon"></i>
+                        </button>
+                        <button type="button" class="notif-text-action d-none" id="headerNotifMarkAllBtn">
+                            <i class="fa-solid fa-check-double me-1"></i>{{ $isArHeader ? 'قراءة الكل' : 'Mark all read' }}
+                        </button>
+                    </div>
+                </div>
+
+                <div class="notif-tabs" role="tablist">
+                    <button type="button" class="notif-tab-btn active" data-notif-tab="alerts" role="tab">
+                        <span>{{ $isArHeader ? 'تحتاج إجراء' : 'Action Center' }}</span>
+                        <span class="notif-tab-badge" id="headerNotifAlertsTabCount">0</span>
+                    </button>
+                    <button type="button" class="notif-tab-btn" data-notif-tab="notifications" role="tab">
+                        <span>{{ $isArHeader ? 'الإشعارات' : 'Notifications' }}</span>
+                        <span class="notif-tab-badge" id="headerNotifPersonalTabCount">0</span>
+                    </button>
+                </div>
+
+                <div class="notif-subfilters d-none" id="headerNotifSubfilters">
+                    <button type="button" class="notif-subfilter-btn active" data-notif-filter="all">{{ $isArHeader ? 'الكل' : 'All' }}</button>
+                    <button type="button" class="notif-subfilter-btn" data-notif-filter="unread">{{ $isArHeader ? 'غير مقروء' : 'Unread' }}</button>
+                </div>
+
+                <div class="notif-body" id="headerNotifBody">
+                    <div class="notif-empty-state">
+                        <i class="fa-solid fa-circle-notch fa-spin text-primary fs-4 mb-2"></i>
+                        <div class="small text-muted">{{ $isArHeader ? 'جاري تحميل التنبيهات...' : 'Loading alerts...' }}</div>
+                    </div>
+                </div>
+
+                <div class="notif-footer">
+                    <a href="{{ route('admin.notifications.index') }}" class="notif-footer-link">
+                        <span>{{ $isArHeader ? 'عرض مركز الإشعارات الكامل' : 'View All Notifications' }}</span>
+                        <i class="fa-solid {{ $isArHeader ? 'fa-arrow-left' : 'fa-arrow-right' }}"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
 
         <!-- User Profile Dropdown -->
         <div class="dropdown">

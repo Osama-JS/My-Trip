@@ -226,6 +226,7 @@
             </a>
             <ul class="submenu">
                 <li><a href="{{ route('admin.system.health') }}" class="menu-link"><i class="fa-solid fa-server text-success me-1"></i> {{ app()->getLocale() == 'ar' ? 'مركز العمليات والصحة' : 'Health & Operations Hub' }}</a></li>
+                <li><a href="{{ route('admin.system.live-monitor') }}" class="menu-link"><i class="fa-solid fa-users-viewfinder text-primary me-1"></i> {{ app()->getLocale() == 'ar' ? 'المراقبة الحية للمستخدمين' : 'Live Users Monitor' }}</a></li>
                 <li><a href="{{ route('admin.system.status') }}" class="menu-link"><i class="fa-solid fa-tower-broadcast text-info me-1"></i> {{ app()->getLocale() == 'ar' ? 'حالة النظام والخدمات المباشرة' : 'Live System Status' }}</a></li>
             </ul>
         </li>
