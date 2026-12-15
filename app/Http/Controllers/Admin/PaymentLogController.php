@@ -51,9 +51,13 @@ class PaymentLogController extends Controller implements HasMiddleware
             $query->where('payment_gateway', $request->gateway);
         }
 
-        // Filter by Status
+        // Filter by Status (normalize paid/completed/approved/success)
         if ($request->filled('status')) {
-            $query->where('status', $request->status);
+            if (in_array($request->status, ['paid', 'success', 'completed', 'approved'], true)) {
+                $query->whereIn('status', ['paid', 'success', 'completed', 'approved']);
+            } else {
+                $query->where('status', $request->status);
+            }
         }
 
         $payments = $query->paginate(in_array((int) request('per_page'), [10, 20, 25, 50, 100]) ? (int) request('per_page') : 20)->withQueryString();

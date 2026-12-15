@@ -205,7 +205,7 @@ trait HotelBookingFinalizer
     private function notifyAdminImmediately(HotelBooking $booking, string $errorMsg): void
     {
         try {
-            $adminUrl = route('admin.bookings.hotels.show_detail', $booking->id);
+            $adminUrl = route('admin.bookings.hotels.show', $booking->id);
 
             app(\App\Services\NotificationService::class)->sendToAdmins(
                 '⚠️ تدخل يدوي مطلوب: دفع مكتمل وحجز فندق معلق',

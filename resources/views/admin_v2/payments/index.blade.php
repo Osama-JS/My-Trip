@@ -4,9 +4,10 @@
 
 @section('content')
 @php
-    $totalAmount = \App\Models\Payment::where('status', 'success')->sum('amount');
+    $paidStatuses = ['paid', 'completed', 'approved', 'success'];
+    $totalAmount = \App\Models\Payment::whereIn('status', $paidStatuses)->sum('amount');
     $totalCount = \App\Models\Payment::count();
-    $successCount = \App\Models\Payment::where('status', 'success')->count();
+    $successCount = \App\Models\Payment::whereIn('status', $paidStatuses)->count();
     $failedCount = \App\Models\Payment::whereIn('status', ['failed', 'pending'])->count();
 @endphp
 
@@ -96,9 +97,13 @@
                     </label>
                     <select name="gateway" class="select2 form-select" data-placeholder="{{ app()->getLocale() == 'ar' ? 'جميع البوابات' : 'All Gateways' }}">
                         <option value="">{{ app()->getLocale() == 'ar' ? 'جميع البوابات' : 'All Gateways' }}</option>
-                        <option value="moyasar" {{ request('gateway') === 'moyasar' ? 'selected' : '' }}>Moyasar</option>
+                        <option value="hyperpay" {{ request('gateway') === 'hyperpay' ? 'selected' : '' }}>HyperPay</option>
+                        <option value="tap" {{ request('gateway') === 'tap' ? 'selected' : '' }}>Tap</option>
                         <option value="tabby" {{ request('gateway') === 'tabby' ? 'selected' : '' }}>Tabby</option>
+                        <option value="tamara" {{ request('gateway') === 'tamara' ? 'selected' : '' }}>Tamara</option>
+                        <option value="moyasar" {{ request('gateway') === 'moyasar' ? 'selected' : '' }}>Moyasar</option>
                         <option value="wallet" {{ request('gateway') === 'wallet' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'المحفظة (Wallet)' : 'Wallet' }}</option>
+                        <option value="bank_transfer" {{ request('gateway') === 'bank_transfer' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'تحويل بنكي' : 'Bank Transfer' }}</option>
                     </select>
                 </div>
 
@@ -108,9 +113,10 @@
                     </label>
                     <select name="status" class="select2 form-select" data-placeholder="{{ app()->getLocale() == 'ar' ? 'جميع الحالات' : 'All Statuses' }}">
                         <option value="">{{ app()->getLocale() == 'ar' ? 'جميع الحالات' : 'All Statuses' }}</option>
-                        <option value="success" {{ request('status') === 'success' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'ناجحة (Success)' : 'Success' }}</option>
-                        <option value="failed" {{ request('status') === 'failed' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'فاشلة (Failed)' : 'Failed' }}</option>
+                        <option value="paid" {{ in_array(request('status'), ['paid', 'success']) ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'ناجحة (Paid)' : 'Paid / Success' }}</option>
                         <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'معلقة (Pending)' : 'Pending' }}</option>
+                        <option value="failed" {{ request('status') === 'failed' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'فاشلة (Failed)' : 'Failed' }}</option>
+                        <option value="refunded" {{ request('status') === 'refunded' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'مستردة (Refunded)' : 'Refunded' }}</option>
                     </select>
                 </div>
 
@@ -166,21 +172,37 @@
                                     {{ $payment->transaction_id ?? ('#' . $payment->id) }}
                                 </code>
                             </td>
+                            @php
+                                $customer = $payment->user ?? ($payment->booking->user ?? ($payment->payable->user ?? null));
+                                $payable = $payment->payable;
+                            @endphp
                             <td>
                                 @if($payment->booking)
-                                    <a href="{{ route('admin.bookings.show', $payment->booking->id) }}" class="font-bold text-primary text-decoration-none d-inline-flex align-items-center gap-1">
-                                        <i class="fa-solid fa-link text-xs"></i>
-                                        <span>{{ $payment->booking->booking_reference ?? ('#' . $payment->booking->id) }}</span>
+                                    <a href="{{ route('admin.trip-bookings.show', $payment->booking->id) }}" class="font-bold text-primary text-decoration-none d-inline-flex align-items-center gap-1">
+                                        <i class="fa-solid fa-suitcase-rolling text-xs"></i>
+                                        <span>{{ $payment->booking->booking_reference ?? ('TRP-' . $payment->booking->id) }}</span>
                                     </a>
+                                @elseif($payable instanceof \App\Models\HotelBooking)
+                                    <a href="{{ route('admin.bookings.hotels.show', $payable->id) }}" class="font-bold text-primary text-decoration-none d-inline-flex align-items-center gap-1">
+                                        <i class="fa-solid fa-hotel text-xs"></i>
+                                        <span>{{ $payable->reference_num ?? ('HTL-' . $payable->id) }}</span>
+                                    </a>
+                                @elseif($payable instanceof \App\Models\Booking)
+                                    <a href="{{ route('admin.bookings.show', $payable->id) }}" class="font-bold text-primary text-decoration-none d-inline-flex align-items-center gap-1">
+                                        <i class="fa-solid fa-plane text-xs"></i>
+                                        <span>{{ $payable->booking_reference ?? ('FLT-' . $payable->id) }}</span>
+                                    </a>
+                                @elseif($payment->payable_id)
+                                    <span class="font-bold text-xs">#{{ $payment->payable_id }}</span>
                                 @else
                                     <span class="text-muted text-xs">N/A</span>
                                 @endif
                             </td>
                             <td>
-                                @if($payment->booking && $payment->booking->user)
+                                @if($customer)
                                     <div class="d-flex flex-column">
-                                        <span class="font-bold text-xs" style="color: var(--text-main);">{{ $payment->booking->user->name }}</span>
-                                        <small class="text-muted" style="font-size: 0.7rem;">{{ $payment->booking->user->email }}</small>
+                                        <span class="font-bold text-xs" style="color: var(--text-main);">{{ $customer->full_name ?: $customer->name }}</span>
+                                        <small class="text-muted" style="font-size: 0.7rem;">{{ $customer->email }}</small>
                                     </div>
                                 @else
                                     <span class="text-muted text-xs">---</span>
@@ -191,14 +213,16 @@
                             </td>
                             <td>
                                 <span class="badge-v2 badge-info text-xs text-uppercase font-bold">
-                                    {{ $payment->gateway ?? $payment->payment_gateway ?? 'N/A' }}
+                                    {{ $payment->payment_gateway ?? $payment->gateway ?? 'N/A' }}
                                 </span>
                             </td>
                             <td>
-                                @if($payment->status === 'success')
+                                @if(in_array($payment->status, ['paid', 'completed', 'approved', 'success']))
                                     <span class="badge-v2 badge-success"><i class="fa-solid fa-circle-check"></i> {{ app()->getLocale() == 'ar' ? 'ناجحة' : 'Success' }}</span>
                                 @elseif($payment->status === 'failed')
                                     <span class="badge-v2 badge-danger"><i class="fa-solid fa-circle-xmark"></i> {{ app()->getLocale() == 'ar' ? 'فاشلة' : 'Failed' }}</span>
+                                @elseif($payment->status === 'refunded')
+                                    <span class="badge-v2 badge-info"><i class="fa-solid fa-rotate-left"></i> {{ app()->getLocale() == 'ar' ? 'مستردة' : 'Refunded' }}</span>
                                 @else
                                     <span class="badge-v2 badge-warning"><i class="fa-solid fa-clock"></i> {{ app()->getLocale() == 'ar' ? 'معلقة' : 'Pending' }}</span>
                                 @endif
