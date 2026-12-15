@@ -137,7 +137,8 @@ class WalletController extends Controller
             $query->where('description', 'like', '%' . $request->search . '%');
         }
 
-        $transactions = $query->paginate($request->get('per_page', 15));
+        $perPage = min(max((int) $request->get('per_page', 15), 1), 100);
+        $transactions = $query->paginate($perPage);
 
         return response()->json([
             'error' => false,

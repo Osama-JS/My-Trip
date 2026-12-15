@@ -48,7 +48,7 @@
 <div class="auth-shell">
 
     {{-- Brand Showcase Side --}}
-    <aside class="auth-showcase" style="--auth-bg-image: url('{{ asset('images/auth-bg.jpeg') }}');">
+    <aside class="auth-showcase" style="--auth-bg-image: url('{{ asset('images/auth-bg.webp') }}');">
         <div class="auth-showcase-top">
             <span class="auth-showcase-badge">
                 <i class="fas fa-shield-alt"></i>

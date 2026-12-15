@@ -99,9 +99,6 @@ class TraveloproHotelService
         Log::info("Travelopro Hotel {$actionName} Request", ['url' => $url, 'method' => $method, 'data' => $data]);
 
         try {
-            set_time_limit(0);
-            ini_set('memory_limit', '1G');
-
             $payload = array_merge($this->authPayload(), $data);
 
             if ($method === 'GET') {

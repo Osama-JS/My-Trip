@@ -28,7 +28,8 @@ class FirebaseService
             return false;
         }
 
-        return $this->sendNotification($user->fcm_token, $title, $body, $data);
+        $unreadCount = max(1, $user->unreadNotifications()->count());
+        return $this->sendNotification($user->fcm_token, $title, $body, $data, $unreadCount);
     }
 
     /**
@@ -61,7 +62,7 @@ class FirebaseService
     /**
      * Send notification to a specific FCM token.
      */
-    public function sendNotification(string $token, string $title, string $body, array $data = []): bool
+    public function sendNotification(string $token, string $title, string $body, array $data = [], int $badge = 1): bool
     {
         $accessToken = $this->getAccessToken();
         if (!$accessToken) {
@@ -89,7 +90,7 @@ class FirebaseService
                     'payload' => [
                         'aps' => [
                             'sound' => 'default',
-                            'badge' => 1,
+                            'badge' => $badge,
                         ],
                     ],
                 ],
@@ -97,7 +98,7 @@ class FirebaseService
         ];
 
         try {
-            $response = Http::withToken($accessToken)->post($url, $message);
+            $response = Http::timeout(10)->withToken($accessToken)->post($url, $message);
 
             if ($response->successful()) {
                 return true;
@@ -106,9 +107,10 @@ class FirebaseService
             $errorBody = $response->json();
             $errorCode = $errorBody['error']['details'][0]['errorCode'] ?? '';
 
-            // Handle invalid/expired tokens
+            // Handle invalid/expired tokens and clean them up automatically
             if (in_array($errorCode, ['UNREGISTERED', 'INVALID_ARGUMENT'])) {
-                Log::warning("Firebase: Token invalid/unregistered, should be cleaned up. Token: " . substr($token, 0, 20) . '...');
+                User::where('fcm_token', $token)->update(['fcm_token' => null]);
+                Log::warning("Firebase: Token invalid/unregistered and cleared from user record. Token: " . substr($token, 0, 20) . '...');
             } else {
                 Log::error("Firebase: Send failed [{$response->status()}]", [
                     'error' => $errorBody,
@@ -159,7 +161,7 @@ class FirebaseService
 
             $jwt = "$header.$payload." . base64url_encode($signature);
 
-            $response = Http::asForm()->post($credentials['token_uri'], [
+            $response = Http::timeout(10)->asForm()->post($credentials['token_uri'], [
                 'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
                 'assertion' => $jwt,
             ]);

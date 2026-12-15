@@ -33,25 +33,26 @@ class InsuranceApiController extends Controller
             ], 403);
         }
 
-        $request->validate([
+        $validated = $request->validate([
             'destination_country' => 'nullable|string|max:100',
             'origin_country'      => 'nullable|string|max:100',
             'departure_date'      => 'nullable|date',
             'return_date'         => 'nullable|date',
             'trip_cost'           => 'nullable|numeric|min:0',
-            'passengers_count'    => 'nullable|integer|min:1',
+            'passengers_count'    => 'nullable|integer|min:1|max:20',
             'coverage_type'       => 'nullable|string|in:basic,comprehensive,schengen,vip',
             'booking_type'        => 'nullable|string|in:flight,trip,hotel,standalone',
+            'currency'            => 'nullable|string|max:10',
         ]);
 
         try {
-            $quote = $this->insuranceService->getQuote($request->all());
+            $quote = $this->insuranceService->getQuote($validated);
             return response()->json($quote);
         } catch (\Exception $e) {
             Log::error('API Insurance Quote Error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => $e->getMessage(),
+                'message' => config('app.debug') ? $e->getMessage() : __('Unable to fetch insurance quote at this time.'),
             ], 500);
         }
     }
@@ -87,14 +88,14 @@ class InsuranceApiController extends Controller
             ->firstOrFail();
 
         $invoiceService = app(InvoiceService::class);
-        if (!$policy->pdf_path || !file_exists(storage_path('app/public/' . $policy->pdf_path))) {
+        if (!$policy->pdf_path || !InvoiceService::resolveAbsolutePath($policy->pdf_path)) {
             $pdfPath = $invoiceService->generateInsurancePolicyPdf($policy);
             if ($pdfPath) {
                 $policy->update(['pdf_path' => $pdfPath]);
             }
         }
 
-        $pdfDownloadUrl = $policy->pdf_path ? asset('storage/' . $policy->pdf_path) : null;
+        $pdfDownloadUrl = $policy->pdf_path ? InvoiceService::signedDownloadUrl($policy->pdf_path) : null;
 
         return response()->json([
             'success' => true,

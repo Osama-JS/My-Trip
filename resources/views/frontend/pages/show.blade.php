@@ -37,7 +37,7 @@
             <div class="row justify-content-center">
                 <div class="col-lg-10">
                     <div class="fe-page-content fe-animate p-4 p-md-5 rounded-4 shadow-sm" style="line-height: 2;">
-                        {!! nl2br($content) !!}
+                        {!! nl2br(\App\Helpers\HtmlSanitizer::clean($content)) !!}
                     </div>
                 </div>
             </div>

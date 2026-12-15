@@ -424,16 +424,17 @@ class TripController extends Controller
     )]
     public function book(Request $request): JsonResponse
     {
+        $ticketsRuleCount = max(1, (int) $request->input('tickets_count', 1));
+
         $validator = Validator::make($request->all(), [
             'trip_id' => 'required|exists:trips,id',
             'package_id' => 'nullable|exists:trip_packages,id',
             'season_id' => 'nullable|exists:trip_seasons,id',
             'occupancy_type' => 'nullable|in:single,double,triple,quadruple,quintuple',
             'addons' => 'nullable|array',
-            'addons.*' => 'exists:trip_addons,id',
-            'tickets_count' => 'required|integer|min:1',
+            'tickets_count' => 'required|integer|min:1|max:50',
             'notes' => 'nullable|string|max:500',
-            'passengers' => 'required|array|min:' . $request->tickets_count . '|max:' . $request->tickets_count,
+            'passengers' => 'required|array|min:' . $ticketsRuleCount . '|max:' . $ticketsRuleCount,
             'passengers.*.name' => 'required|string|max:255',
             'passengers.*.phone' => 'nullable|string|max:20',
             'passengers.*.passport_number' => 'nullable|string|max:50',
@@ -468,6 +469,26 @@ class TripController extends Controller
             $passengersCount = count($request->passengers);
             $unitPrice = $trip->price;
 
+            if ($request->filled('package_id')) {
+                $pkgExists = \App\Models\TripPackage::where('id', $request->package_id)
+                    ->where('trip_id', $trip->id)
+                    ->exists();
+                if (!$pkgExists) {
+                    DB::rollBack();
+                    return $this->apiResponse(true, __('Selected package does not belong to this trip.'), null, null, 422);
+                }
+            }
+
+            if ($request->filled('season_id')) {
+                $seasonExists = \App\Models\TripSeason::where('id', $request->season_id)
+                    ->where('trip_id', $trip->id)
+                    ->exists();
+                if (!$seasonExists) {
+                    DB::rollBack();
+                    return $this->apiResponse(true, __('Selected season does not belong to this trip.'), null, null, 422);
+                }
+            }
+
             if ($request->package_id && $request->season_id && $request->occupancy_type) {
                 $priceRecord = \App\Models\TripPackagePrice::where([
                     'package_id' => $request->package_id,
@@ -485,44 +506,55 @@ class TripController extends Controller
             if ($request->has('addons') && is_array($request->addons)) {
                 $addonIds = [];
                 $isLegacy = false;
-                
+
                 // Determine if legacy format (array of IDs) or new format (array of objects)
                 if (count($request->addons) > 0) {
                     if (is_array($request->addons[0])) {
-                        $addonIds = array_column($request->addons, 'id');
+                        $addonIds = array_values(array_unique(array_map('intval', array_column($request->addons, 'id'))));
                     } else {
-                        $addonIds = $request->addons;
+                        $addonIds = array_values(array_unique(array_map('intval', $request->addons)));
                         $isLegacy = true;
                     }
                 }
 
-                $selectedAddons = \App\Models\TripAddon::whereIn('id', $addonIds)->get();
-                foreach ($selectedAddons as $addon) {
-                    $qty = 1;
-                    if (!$isLegacy) {
-                        foreach ($request->addons as $reqAddon) {
-                            if (isset($reqAddon['id']) && $reqAddon['id'] == $addon->id) {
-                                $qty = isset($reqAddon['quantity']) ? (int)$reqAddon['quantity'] : 1;
-                                break;
-                            }
-                        }
-                    } else {
-                        // Legacy fallback
-                        $qty = $passengersCount;
-                        if ($addon->pricing_type === 'fixed_per_booking') {
-                            $qty = 1;
-                        }
+                if (!empty($addonIds)) {
+                    $selectedAddons = \App\Models\TripAddon::where('trip_id', $trip->id)
+                        ->whereIn('id', $addonIds)
+                        ->get();
+
+                    if ($selectedAddons->count() !== count($addonIds)) {
+                        DB::rollBack();
+                        return $this->apiResponse(true, __('One or more selected add-ons do not belong to this trip.'), null, null, 422);
                     }
 
-                    $totalCostForThisAddon = $addon->extra_cost * $qty;
-                    $addonsCostTotal += $totalCostForThisAddon;
-                    $addonsSnapshot[] = [
-                        'id'       => $addon->id,
-                        'name'     => $addon->name,
-                        'price'    => $addon->extra_cost,
-                        'quantity' => $qty,
-                        'total'    => $totalCostForThisAddon,
-                    ];
+                    foreach ($selectedAddons as $addon) {
+                        $qty = 1;
+                        if (!$isLegacy) {
+                            foreach ($request->addons as $reqAddon) {
+                                if (isset($reqAddon['id']) && (int) $reqAddon['id'] === (int) $addon->id) {
+                                    // Strictly enforce positive quantity >= 1 (prevents negative quantity price manipulation)
+                                    $qty = max(1, (int) ($reqAddon['quantity'] ?? 1));
+                                    break;
+                                }
+                            }
+                        } else {
+                            // Legacy fallback
+                            $qty = $passengersCount;
+                            if ($addon->pricing_type === 'fixed_per_booking') {
+                                $qty = 1;
+                            }
+                        }
+
+                        $totalCostForThisAddon = max(0, (float) $addon->extra_cost) * $qty;
+                        $addonsCostTotal += $totalCostForThisAddon;
+                        $addonsSnapshot[] = [
+                            'id'       => $addon->id,
+                            'name'     => $addon->name,
+                            'price'    => $addon->extra_cost,
+                            'quantity' => $qty,
+                            'total'    => $totalCostForThisAddon,
+                        ];
+                    }
                 }
             }
 
@@ -540,8 +572,18 @@ class TripController extends Controller
                 $totalPrice = ($unitPrice * $passengersCount) + $addonsCostTotal;
             }
 
+            // ALWAYS compute insurance server-side when requested (never trust client-supplied insurance_amount)
             $includeInsurance = ($request->get('include_insurance') == '1' || $request->boolean('include_insurance'));
-            $insuranceAmount = $includeInsurance ? floatval($request->get('insurance_amount', 0)) : 0;
+            $insuranceAmount = 0.0;
+            if ($includeInsurance) {
+                try {
+                    $insuranceService = app(\App\Services\SitataInsuranceService::class);
+                    $pricing = $insuranceService->calculatePricing(0, max(1, $passengersCount));
+                    $insuranceAmount = max(0.0, floatval($pricing['selling_price'] ?? 0));
+                } catch (\Exception $e) {
+                    Log::warning('API Trip insurance server pricing failed: ' . $e->getMessage());
+                }
+            }
             $totalPrice += $insuranceAmount;
 
             $booking = TripBooking::create([
@@ -560,12 +602,12 @@ class TripController extends Controller
                 'booking_date' => now(),
             ]);
 
-            // Save passengers
+            // Save passengers (passports stored privately on 'local' disk)
             foreach ($request->passengers as $index => $passengerData) {
                 $passportImagePath = null;
                 if ($request->hasFile("passengers.{$index}.passport_image")) {
                     $file = $request->file("passengers.{$index}.passport_image");
-                    $passportImagePath = $file->store('passports', 'public');
+                    $passportImagePath = $file->store('passports', 'local');
                 }
 
                 $booking->passengers()->create([
@@ -1061,8 +1103,8 @@ class TripController extends Controller
 
         try {
             $path = $invoiceService->generateInvoice($booking);
-            if ($path) {
-                $fileUrl = asset('storage/' . $path);
+            if ($path && \App\Services\InvoiceService::resolveAbsolutePath($path)) {
+                $fileUrl = \App\Services\InvoiceService::signedDownloadUrl($path);
                 return $this->apiResponse(false, __('Invoice retrieved successfully'), ['invoice_url' => $fileUrl]);
             }
         } catch (\Exception $e) {
@@ -1126,7 +1168,7 @@ class TripController extends Controller
             return $this->apiResponse(true, __('Tickets have not been uploaded yet'), null, null, 404);
         }
 
-        $fileUrl = asset('storage/' . $booking->ticket_file_path);
+        $fileUrl = \App\Services\InvoiceService::signedDownloadUrl($booking->ticket_file_path);
 
         return $this->apiResponse(false, __('Ticket retrieved successfully'), ['ticket_url' => $fileUrl]);
     }

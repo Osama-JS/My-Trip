@@ -263,15 +263,16 @@ class InsurancePolicyController extends Controller implements HasMiddleware
         $invoiceService = app(InvoiceService::class);
 
         $pdfPath = $policy->pdf_path;
-        if (!$pdfPath || !file_exists(storage_path('app/public/' . $pdfPath))) {
+        if (!$pdfPath || !InvoiceService::resolveAbsolutePath($pdfPath)) {
             $pdfPath = $invoiceService->generateInsurancePolicyPdf($policy);
             if ($pdfPath) {
                 $policy->update(['pdf_path' => $pdfPath]);
             }
         }
 
-        if ($pdfPath && file_exists(storage_path('app/public/' . $pdfPath))) {
-            return response()->download(storage_path('app/public/' . $pdfPath), 'Insurance_Policy_' . $policy->policy_number . '.pdf');
+        $absPath = InvoiceService::resolveAbsolutePath($pdfPath);
+        if ($absPath) {
+            return response()->download($absPath, 'Insurance_Policy_' . $policy->policy_number . '.pdf');
         }
 
         return redirect()->back()->with('error', __('Could not generate PDF file.'));

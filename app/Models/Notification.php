@@ -30,15 +30,22 @@ class Notification extends Model
     // ─── Notification Type Constants ───────────────────────
 
     // Storable types (saved to database)
-    const TYPE_BOOKING_CONFIRMED   = 'booking_confirmed';
-    const TYPE_BOOKING_CANCELLED   = 'booking_cancelled';
-    const TYPE_PAYMENT_SUCCESS     = 'payment_success';
-    const TYPE_PAYMENT_FAILED      = 'payment_failed';
-    const TYPE_BOOKING_REMINDER    = 'booking_reminder';
-    const TYPE_FAVORITE_TRIP_UPDATE = 'favorite_trip_update';
-    const TYPE_SUPPORT_REPLY       = 'support_reply';
+    const TYPE_BOOKING_CONFIRMED      = 'booking_confirmed';
+    const TYPE_BOOKING_CANCELLED      = 'booking_cancelled';
+    const TYPE_PAYMENT_SUCCESS        = 'payment_success';
+    const TYPE_PAYMENT_FAILED         = 'payment_failed';
+    const TYPE_BOOKING_REMINDER       = 'booking_reminder';
+    const TYPE_BOOKING_EXPIRY_WARNING = 'booking_expiry_warning';
+    const TYPE_FAVORITE_TRIP_UPDATE   = 'favorite_trip_update';
+    const TYPE_SUPPORT_REPLY          = 'support_reply';
+    const TYPE_WALLET_REFUND          = 'wallet_refund';
+    const TYPE_WALLET_TRANSACTION     = 'wallet_transaction';
+    const TYPE_TICKET_UPLOADED        = 'ticket_uploaded';
+    const TYPE_INSURANCE_ISSUED       = 'insurance_issued';
+    const TYPE_ADMIN_ALERT            = 'admin_alert';
+    const TYPE_AGENT_BOOKING          = 'agent_booking';
 
-    // Non-storable types (push only, no database record)
+    // Broadcast / announcement types (also stored so web users receive them)
     const TYPE_NEW_TRIP   = 'new_trip';
     const TYPE_PROMOTION  = 'promotion';
     const TYPE_GENERAL    = 'general';
@@ -52,8 +59,18 @@ class Notification extends Model
         self::TYPE_PAYMENT_SUCCESS,
         self::TYPE_PAYMENT_FAILED,
         self::TYPE_BOOKING_REMINDER,
+        self::TYPE_BOOKING_EXPIRY_WARNING,
         self::TYPE_FAVORITE_TRIP_UPDATE,
         self::TYPE_SUPPORT_REPLY,
+        self::TYPE_WALLET_REFUND,
+        self::TYPE_WALLET_TRANSACTION,
+        self::TYPE_TICKET_UPLOADED,
+        self::TYPE_INSURANCE_ISSUED,
+        self::TYPE_ADMIN_ALERT,
+        self::TYPE_AGENT_BOOKING,
+        self::TYPE_NEW_TRIP,
+        self::TYPE_PROMOTION,
+        self::TYPE_GENERAL,
     ];
 
     // ─── Relationships ─────────────────────────────────────
@@ -96,16 +113,23 @@ class Notification extends Model
     public static function iconForType(string $type): string
     {
         return match ($type) {
-            self::TYPE_BOOKING_CONFIRMED   => 'booking_confirmed',
-            self::TYPE_BOOKING_CANCELLED   => 'booking_cancelled',
-            self::TYPE_PAYMENT_SUCCESS     => 'payment_success',
-            self::TYPE_PAYMENT_FAILED      => 'payment_failed',
-            self::TYPE_BOOKING_REMINDER    => 'booking_reminder',
-            self::TYPE_FAVORITE_TRIP_UPDATE => 'favorite_update',
-            self::TYPE_NEW_TRIP            => 'new_trip',
-            self::TYPE_PROMOTION           => 'promotion',
-            self::TYPE_SUPPORT_REPLY       => 'support',
-            default                        => 'general',
+            self::TYPE_BOOKING_CONFIRMED      => 'booking_confirmed',
+            self::TYPE_BOOKING_CANCELLED      => 'booking_cancelled',
+            self::TYPE_PAYMENT_SUCCESS        => 'payment_success',
+            self::TYPE_PAYMENT_FAILED         => 'payment_failed',
+            self::TYPE_BOOKING_REMINDER       => 'booking_reminder',
+            self::TYPE_BOOKING_EXPIRY_WARNING => 'booking_reminder',
+            self::TYPE_FAVORITE_TRIP_UPDATE   => 'favorite_update',
+            self::TYPE_SUPPORT_REPLY          => 'support',
+            self::TYPE_WALLET_REFUND          => 'wallet',
+            self::TYPE_WALLET_TRANSACTION     => 'wallet',
+            self::TYPE_TICKET_UPLOADED        => 'ticket',
+            self::TYPE_INSURANCE_ISSUED       => 'insurance',
+            self::TYPE_ADMIN_ALERT            => 'admin_alert',
+            self::TYPE_AGENT_BOOKING          => 'booking_confirmed',
+            self::TYPE_NEW_TRIP               => 'new_trip',
+            self::TYPE_PROMOTION              => 'promotion',
+            default                           => 'general',
         };
     }
 

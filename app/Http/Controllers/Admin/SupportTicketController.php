@@ -80,7 +80,7 @@ class SupportTicketController extends Controller implements HasMiddleware
         $attachments = [];
         if ($request->hasFile('attachments')) {
             foreach ($request->file('attachments') as $file) {
-                $path = $file->store('tickets/attachments', 'public');
+                $path = $file->store('tickets/attachments', 'local');
                 $attachments[] = $path;
             }
         }

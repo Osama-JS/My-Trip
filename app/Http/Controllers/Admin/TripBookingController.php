@@ -128,14 +128,14 @@ class TripBookingController extends Controller implements HasMiddleware
 
         DB::beginTransaction();
         try {
-            if ($booking->ticket_file_path && Storage::disk('public')->exists($booking->ticket_file_path)) {
-                Storage::disk('public')->delete($booking->ticket_file_path);
-            }
-            $booking->passengers()->delete();
-            $booking->histories()->delete();
-            $booking->bankTransfers()->delete();
-            $booking->payments()->delete();
+            // Soft-delete booking only; preserve financial payments, bank transfers & history for audit integrity
             $booking->delete();
+
+            \App\Services\AuditService::log('trip_booking.soft_deleted', $booking, [
+                'status' => $booking->status,
+                'booking_state' => $booking->booking_state,
+                'total_price' => $booking->total_price,
+            ]);
 
             DB::commit();
 
@@ -249,12 +249,17 @@ class TripBookingController extends Controller implements HasMiddleware
         ]);
 
         if ($request->hasFile('ticket_file')) {
-            // Delete old ticket if exists
-            if ($booking->ticket_file_path && Storage::disk('public')->exists($booking->ticket_file_path)) {
-                Storage::disk('public')->delete($booking->ticket_file_path);
+            // Delete old ticket if exists (check both private local and legacy public disks)
+            if ($booking->ticket_file_path) {
+                if (Storage::disk('local')->exists($booking->ticket_file_path)) {
+                    Storage::disk('local')->delete($booking->ticket_file_path);
+                }
+                if (Storage::disk('public')->exists($booking->ticket_file_path)) {
+                    Storage::disk('public')->delete($booking->ticket_file_path);
+                }
             }
 
-            $path = $request->file('ticket_file')->store('tickets', 'public');
+            $path = $request->file('ticket_file')->store('tickets', 'local');
 
             $oldState = $booking->booking_state;
             $booking->update([

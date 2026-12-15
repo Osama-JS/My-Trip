@@ -106,7 +106,7 @@ class AuthController extends Controller
         $cleanPhone = ltrim($rawPhone, '0');
         $countryCode = $request->country_code ? ('+' . ltrim($request->country_code, '+')) : null;
 
-        $otp = rand(100000, 999999);
+        $otp = \App\Helpers\OtpSecurity::generate();
 
         $user = User::create([
             'first_name' => $request->first_name,
@@ -218,7 +218,7 @@ class AuthController extends Controller
             return $this->apiResponse(true, __('Your account has been deactivated. Please contact support.'), null, null, 403);
         }
 
-        if (empty($user->otp_code) || empty($user->otp_expires_at) || $user->otp_code !== (string)$request->otp_code || $user->otp_expires_at->isPast()) {
+        if (!\App\Helpers\OtpSecurity::verify($user, (string) $request->otp_code)) {
             return $this->apiResponse(true, __('Invalid or expired OTP code.'), null, null, 422);
         }
 
@@ -297,7 +297,7 @@ class AuthController extends Controller
                 return $this->apiResponse(true, $whitelist->getErrorMessage(), ['email' => [$whitelist->getErrorMessage()]], null, 403);
             }
 
-            $verificationId = (string) rand(100000, 999999);
+            $verificationId = \App\Helpers\OtpSecurity::generate();
 
             if (!$user) {
                 // Create Guest User
@@ -444,12 +444,8 @@ class AuthController extends Controller
                 return $this->apiResponse(true, __('Your account has been deactivated. Please contact support.'), null, null, 403);
             }
 
-            if (empty($user->otp_code) || empty($user->otp_expires_at) || $user->otp_expires_at->isPast()) {
-                return $this->apiResponse(true, __('OTP expired or invalid.'), null, null, 422);
-            }
-
-            if ($user->otp_code !== (string)$request->otp_code) {
-                return $this->apiResponse(true, __('Invalid OTP.'), null, null, 422);
+            if (!\App\Helpers\OtpSecurity::verify($user, (string) $request->otp_code)) {
+                return $this->apiResponse(true, __('Invalid or expired OTP.'), null, null, 422);
             }
         } else {
             $validator = Validator::make($request->all(), [
@@ -493,8 +489,10 @@ class AuthController extends Controller
             $isApproved = $whatsAppService->checkVerification($user->otp_code, (string)$request->otp_code);
 
             if (!$isApproved) {
+                \App\Helpers\OtpSecurity::recordFailure($user);
                 return $this->apiResponse(true, __('Invalid OTP.'), null, null, 422);
             }
+            \App\Helpers\OtpSecurity::clearFailures($user);
         }
 
         // Success
@@ -637,7 +635,7 @@ class AuthController extends Controller
             return $this->apiResponse(true, __('Account is already verified.'), null, null, 403);
         }
 
-        $otp = rand(100000, 999999);
+        $otp = \App\Helpers\OtpSecurity::generate();
         $user->otp_code = $otp;
         $user->otp_expires_at = Carbon::now()->addMinutes(10);
         $user->save();
@@ -966,9 +964,9 @@ class AuthController extends Controller
         $data = $request->only(['first_name', 'last_name', 'city', 'gender', 'date_of_birth', 'address']);
 
         if ($request->hasFile('profile_photo')) {
-            // Delete old photo
-            if ($user->profile_photo) {
-                @unlink(public_path('storage/' . $user->profile_photo));
+            // Delete old photo safely via Storage facade
+            if ($user->profile_photo && \Illuminate\Support\Facades\Storage::disk('public')->exists($user->profile_photo)) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($user->profile_photo);
             }
 
             $path = $request->file('profile_photo')->store('profile_photos', 'public');
@@ -1075,7 +1073,7 @@ class AuthController extends Controller
 
         $user = User::where('email', $request->email)->first();
 
-        $otp = rand(100000, 999999);
+        $otp = \App\Helpers\OtpSecurity::generate();
         $user->otp_code = $otp;
         $user->otp_expires_at = Carbon::now()->addMinutes(15);
         $user->save();
@@ -1158,7 +1156,7 @@ class AuthController extends Controller
             return $this->apiResponse(true, __('Your account has been deactivated. Please contact support.'), null, null, 403);
         }
 
-        if (empty($user->otp_code) || empty($user->otp_expires_at) || $user->otp_code !== (string)$request->otp_code || Carbon::now()->gt($user->otp_expires_at)) {
+        if (!\App\Helpers\OtpSecurity::verify($user, (string) $request->otp_code)) {
             return $this->apiResponse(true, __('Invalid or expired OTP code.'), null, null, 422);
         }
 

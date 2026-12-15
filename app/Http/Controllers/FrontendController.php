@@ -533,9 +533,15 @@ class FrontendController extends Controller
                 $details['rateBasisId'] = $rateRules['roomRates']['perBookingRates'][0]['rateBasisId'];
             }
 
-            // Mark this session+rateBasisId as validated so processHotelBooking knows get_rate_rules was executed
-            $validatedKey = 'hotel_rate_rules_validated_' . md5($details['sessionId'] . '|' . $details['rateBasisId']);
-            session([$validatedKey => now()->timestamp]);
+            // Mark this session+rateBasisId as validated and cache the authoritative server price
+            $rateHash = md5($details['sessionId'] . '|' . $details['rateBasisId']);
+            $validatedKey = 'hotel_rate_rules_validated_' . $rateHash;
+            $priceKey = 'hotel_verified_price_' . $rateHash;
+            session([
+                $validatedKey => now()->timestamp,
+                $priceKey => (float) ($details['total_amount'] ?? 0),
+            ]);
+            \Illuminate\Support\Facades\Cache::put($priceKey, (float) ($details['total_amount'] ?? 0), now()->addMinutes(30));
         }
 
         return view('frontend.hotels.booking', [
@@ -746,13 +752,23 @@ class FrontendController extends Controller
         ];
 
         // ── PRE-PAYMENT AVAILABILITY CHECK (Mandatory get_rate_rules) ──
-        // Verify via Travelopro Room Rate Rules API (get_rate_rules) if not already validated within the last 5 minutes
+        // Verify via Travelopro Room Rate Rules API (get_rate_rules) and lock authoritative server price
+        $authoritativeHotelBase = null;
         if ($request->filled('rateBasisId') && $request->filled('sessionId') && $request->filled('productId') && $request->filled('tokenId')) {
-            $validatedKey = 'hotel_rate_rules_validated_' . md5($request->get('sessionId') . '|' . $request->get('rateBasisId'));
+            $rateHash = md5($request->get('sessionId') . '|' . $request->get('rateBasisId'));
+            $validatedKey = 'hotel_rate_rules_validated_' . $rateHash;
+            $priceKey = 'hotel_verified_price_' . $rateHash;
             $validatedAt = (int) session($validatedKey, 0);
             $needsRevalidation = ($validatedAt <= 0 || (now()->timestamp - $validatedAt) > 300);
 
-            if ($needsRevalidation) {
+            if (!$needsRevalidation) {
+                $cachedPrice = session($priceKey) ?? \Illuminate\Support\Facades\Cache::get($priceKey);
+                if (is_numeric($cachedPrice) && (float) $cachedPrice > 0) {
+                    $authoritativeHotelBase = (float) $cachedPrice;
+                }
+            }
+
+            if ($needsRevalidation || $authoritativeHotelBase === null) {
                 try {
                     $checkRate = $this->hotelService->checkRoomRates([
                         'sessionId'   => $request->get('sessionId'),
@@ -771,7 +787,10 @@ class FrontendController extends Controller
 
                     $latestRate = $this->hotelService->extractRevalidatedPrice($checkRate);
                     if ($latestRate !== null && $latestRate > 0) {
+                        $authoritativeHotelBase = (float) $latestRate;
                         $request->merge(['total_amount' => number_format($latestRate, 2, '.', '')]);
+                        session([$priceKey => $authoritativeHotelBase]);
+                        \Illuminate\Support\Facades\Cache::put($priceKey, $authoritativeHotelBase, now()->addMinutes(30));
                     }
                     session([$validatedKey => now()->timestamp]);
                 } catch (\Throwable $e) {
@@ -787,19 +806,29 @@ class FrontendController extends Controller
         $initialStatus = 'pending';
 
         try {
+            // ALWAYS compute insurance server-side when selected (never trust client-supplied insurance_amount)
             $includeInsurance = ($request->get('include_insurance') == '1');
-            $insuranceAmount = $includeInsurance ? floatval($request->get('insurance_amount', 0)) : 0;
-            if ($includeInsurance && $insuranceAmount <= 0) {
+            $insuranceAmount = 0.0;
+            if ($includeInsurance) {
                 try {
                     $insuranceService = app(\App\Services\SitataInsuranceService::class);
-                    $paxCount = max(1, (int)$request->get('adults', 1) + (int)$request->get('childs', 0));
+                    $paxCount = max(1, (int) $request->get('adults', 1) + (int) $request->get('childs', 0));
                     $pricing = $insuranceService->calculatePricing(0, $paxCount);
-                    $insuranceAmount = floatval($pricing['selling_price'] ?? 0);
+                    $insuranceAmount = max(0.0, floatval($pricing['selling_price'] ?? 0));
                 } catch (\Exception $e) {
-                    Log::warning('Fallback hotel insurance pricing failed: ' . $e->getMessage());
+                    Log::warning('Hotel insurance server pricing failed: ' . $e->getMessage());
+                    return back()->with('error', __('Unable to verify travel insurance price. Please try again.'))->withInput();
                 }
             }
-            $baseTotal = floatval($request->get('total_amount', 0));
+
+            $baseTotal = $authoritativeHotelBase !== null
+                ? $authoritativeHotelBase
+                : floatval($request->get('total_amount', 0));
+
+            if ($baseTotal <= 0) {
+                return back()->with('error', __('Invalid hotel room price. Please search again.'))->withInput();
+            }
+
             $finalTotal = $baseTotal + $insuranceAmount;
 
             $hotelBooking = \App\Models\HotelBooking::create([
@@ -1317,6 +1346,14 @@ class FrontendController extends Controller
             $details['session_id'] = $revalidate['AirRevalidateResponse']['SessionId'];
         }
 
+        // Cache authoritative server-validated flight fare so processFlightBooking cannot be price-tampered
+        if (!empty($details['session_id']) && !empty($details['fare_source_code']) && !empty($details['total_amount'])) {
+            $flightPriceKey = 'flight_verified_price_' . md5($details['session_id'] . '|' . $details['fare_source_code']);
+            $verifiedFlightFare = (float) $details['total_amount'];
+            session([$flightPriceKey => $verifiedFlightFare]);
+            \Illuminate\Support\Facades\Cache::put($flightPriceKey, $verifiedFlightFare, now()->addMinutes(30));
+        }
+
         // Pre-fetch Fare Rules using the NEW revalidated fareSourceCode (matches Travelopro required flow: revalidate -> fare_rules -> extra_services -> booking)
         if (!empty($details['session_id']) && !empty($details['fare_source_code'])) {
             try {
@@ -1650,29 +1687,43 @@ class FrontendController extends Controller
             return back()->with('error', $userFriendlyMsg)->withInput();
         }
 
-        // 1. Calculate insurance amount
+        // 1. ALWAYS calculate insurance amount server-side when selected (never trust client-supplied insurance_amount)
         $includeInsurance = ($request->get('include_insurance') == '1');
-        $insuranceAmount = $includeInsurance ? floatval($request->get('insurance_amount', 0)) : 0;
-        if ($includeInsurance && $insuranceAmount <= 0) {
+        $insuranceAmount = 0.0;
+        if ($includeInsurance) {
             try {
                 $insuranceService = app(\App\Services\SitataInsuranceService::class);
                 $paxCount = max(1, count($request->input('passengers', [])));
                 $pricing = $insuranceService->calculatePricing(0, $paxCount);
-                $insuranceAmount = floatval($pricing['selling_price'] ?? 0);
+                $insuranceAmount = max(0.0, floatval($pricing['selling_price'] ?? 0));
             } catch (\Exception $e) {
-                Log::warning('Fallback flight insurance pricing failed: ' . $e->getMessage());
+                Log::warning('Flight insurance server pricing failed: ' . $e->getMessage());
             }
         }
 
-        // 2. Calculate flight base / provider price and total amount
+        // 2. Lock flight base fare against server-validated cache (prevent client total_amount tampering)
         $submittedTotal = floatval($request->get('total_amount'));
-        
+        $flightSessionId = (string) ($request->get('flight_session_id') ?? $request->get('session_id') ?? '');
+        $fareSourceCode = (string) ($request->get('fare_source_code') ?? '');
+        $verifiedFlightFare = null;
+        if ($flightSessionId !== '' && $fareSourceCode !== '') {
+            $flightPriceKey = 'flight_verified_price_' . md5($flightSessionId . '|' . $fareSourceCode);
+            $cachedFare = session($flightPriceKey) ?? \Illuminate\Support\Facades\Cache::get($flightPriceKey);
+            if (is_numeric($cachedFare) && (float) $cachedFare > 0) {
+                $verifiedFlightFare = (float) $cachedFare;
+            }
+        }
+
         // Calculate Profit Margin
         $margin = floatval(\App\Models\Setting::get('flight_margin', 0));
         $marginType = \App\Models\Setting::get('flight_margin_type', 'percentage');
 
-        $totalAmount = $submittedTotal;
-        $flightFare = max(0, $totalAmount - $insuranceAmount);
+        // Use authoritative fare as a floor (allows optional paid ancillaries/seats above base fare, prevents lowering below verified fare)
+        $submittedFlightFare = max(0, $submittedTotal - $insuranceAmount);
+        $flightFare = $verifiedFlightFare !== null
+            ? max($verifiedFlightFare, $submittedFlightFare)
+            : $submittedFlightFare;
+        $totalAmount = $flightFare + $insuranceAmount;
         $providerPrice = $flightFare;
         
         $profit = 0;
@@ -1796,7 +1847,7 @@ class FrontendController extends Controller
                 $passportImagePath = null;
                 if ($request->hasFile("passengers.{$index}.passport_image")) {
                     $file = $request->file("passengers.{$index}.passport_image");
-                    $passportImagePath = $file->store('passports', 'public');
+                    $passportImagePath = $file->store('passports', 'local');
                 }
 
                 \App\Models\BookingPassenger::create([
@@ -1812,7 +1863,7 @@ class FrontendController extends Controller
                     'nationality'      => $pax['nationality'] ?? null,
                     'passport_issue_country' => $pax['passport_issue_country'] ?? null,
                     'passport_expiry'   => $pax['passport_expiry_date'] ?? null,
-                    'passport_image'   => $passportImagePath ?? ($pax['passport_image'] ?? null),
+                    'passport_image'   => $passportImagePath,
                 ]);
             }
 
@@ -2073,11 +2124,28 @@ class FrontendController extends Controller
 
         $trip = Trip::active()->findOrFail($request->trip_id);
 
-        // Price calculation logic
+        // Enforce strict scoping of package_id, season_id, and addons to THIS trip (prevent cross-trip price manipulation)
         $unitPrice = $trip->price; // Default to legacy price
 
+        if ($request->filled('package_id')) {
+            $packageBelongs = \App\Models\TripPackage::where('id', $request->package_id)
+                ->where('trip_id', $trip->id)
+                ->exists();
+            if (!$packageBelongs) {
+                return back()->withErrors(['package_id' => __('Selected package does not belong to this trip.')])->withInput();
+            }
+        }
+
+        if ($request->filled('season_id')) {
+            $seasonBelongs = \App\Models\TripSeason::where('id', $request->season_id)
+                ->where('trip_id', $trip->id)
+                ->exists();
+            if (!$seasonBelongs) {
+                return back()->withErrors(['season_id' => __('Selected season does not belong to this trip.')])->withInput();
+            }
+        }
+
         if ($request->package_id && $request->season_id && $request->occupancy_type) {
-            // New Tiered Pricing
             $priceRecord = \App\Models\TripPackagePrice::where([
                 'package_id' => $request->package_id,
                 'season_id' => $request->season_id,
@@ -2089,11 +2157,17 @@ class FrontendController extends Controller
             }
         }
 
-        // Handle Add-ons Snapshot and Cost
+        // Handle Add-ons Snapshot and Cost — strictly scoped to THIS trip
         $addonsSnapshot = [];
         $addonsCostPerPax = 0;
-        if ($request->has('addons') && is_array($request->addons)) {
-            $selectedAddons = \App\Models\TripAddon::whereIn('id', $request->addons)->get();
+        if ($request->has('addons') && is_array($request->addons) && count($request->addons) > 0) {
+            $uniqueAddonIds = array_values(array_unique(array_map('intval', $request->addons)));
+            $selectedAddons = \App\Models\TripAddon::where('trip_id', $trip->id)
+                ->whereIn('id', $uniqueAddonIds)
+                ->get();
+            if ($selectedAddons->count() !== count($uniqueAddonIds)) {
+                return back()->withErrors(['addons' => __('One or more selected add-ons do not belong to this trip.')])->withInput();
+            }
             foreach ($selectedAddons as $addon) {
                 $addonsCostPerPax += $addon->extra_cost;
                 $addonsSnapshot[] = [
@@ -2104,7 +2178,9 @@ class FrontendController extends Controller
             }
         }
 
-        $ticketsCount = max(1, (int) $request->tickets_count);
+        // Enforce tickets_count >= number of submitted passengers
+        $passengerCount = count($request->input('passengers', []));
+        $ticketsCount = max(1, (int) $request->tickets_count, $passengerCount);
         $baseCapacity = (int) ($trip->base_capacity ?? 1);
         $extraPassengerPrice = (float) ($trip->extra_passenger_price ?? 0);
 
@@ -2133,7 +2209,7 @@ class FrontendController extends Controller
                 if ($commType === 'percentage') {
                     $platformProfit = ($totalPrice * $commVal) / 100;
                 } else {
-                    $platformProfit = $commVal * $request->tickets_count;
+                    $platformProfit = $commVal * $ticketsCount;
                 }
             }
         } elseif ($trip->percentage_profit_margin > 0) {
@@ -2143,55 +2219,81 @@ class FrontendController extends Controller
         } elseif ($trip->profit > 0) {
             $commType = 'fixed';
             $commVal = floatval($trip->profit);
-            $platformProfit = $commVal * $request->tickets_count;
+            $platformProfit = $commVal * $ticketsCount;
         }
 
         $providerPrice = max(0, $totalPrice - $platformProfit);
 
-        $booking = TripBooking::create([
-            'user_id' => auth()->id(),
-            'trip_id' => $trip->id,
-            'company_id' => $companyId,
-            'package_id' => $request->package_id,
-            'season_id' => $request->season_id,
-            'occupancy' => $request->occupancy_type,
-            'status' => 'pending',
-            'booking_state' => TripBooking::STATE_RECEIVED,
-            'total_price' => $totalPrice,
-            'commission_type' => $commType,
-            'commission_value' => $commVal,
-            'platform_profit' => $platformProfit,
-            'provider_price' => $providerPrice,
-            'booking_date' => $request->booking_date ?? $trip->expiry_date ?? now()->addDay(),
-            'tickets_count' => $request->tickets_count,
-            'notes' => $request->notes,
-            'addons' => $addonsSnapshot,
-        ]);
+        try {
+            $booking = \Illuminate\Support\Facades\DB::transaction(function () use (
+                $trip,
+                $request,
+                $companyId,
+                $totalPrice,
+                $commType,
+                $commVal,
+                $platformProfit,
+                $providerPrice,
+                $ticketsCount,
+                $addonsSnapshot
+            ) {
+                $lockedTrip = Trip::where('id', $trip->id)->lockForUpdate()->firstOrFail();
+                if ($lockedTrip->tickets !== null && $lockedTrip->tickets > 0 && $lockedTrip->tickets < $ticketsCount) {
+                    throw new \RuntimeException('INSUFFICIENT_TRIP_TICKETS');
+                }
 
-        // Process Passengers
-        foreach ($request->passengers as $index => $pax) {
-            $passportImagePath = null;
-            if ($request->hasFile("passengers.{$index}.passport_image")) {
-                $file = $request->file("passengers.{$index}.passport_image");
-                $passportImagePath = $file->store('passports', 'public');
+                $createdBooking = TripBooking::create([
+                    'user_id' => auth()->id(),
+                    'trip_id' => $lockedTrip->id,
+                    'company_id' => $companyId,
+                    'package_id' => $request->package_id,
+                    'season_id' => $request->season_id,
+                    'occupancy' => $request->occupancy_type,
+                    'status' => 'pending',
+                    'booking_state' => TripBooking::STATE_RECEIVED,
+                    'total_price' => $totalPrice,
+                    'commission_type' => $commType,
+                    'commission_value' => $commVal,
+                    'platform_profit' => $platformProfit,
+                    'provider_price' => $providerPrice,
+                    'booking_date' => $request->booking_date ?? $lockedTrip->expiry_date ?? now()->addDay(),
+                    'tickets_count' => $ticketsCount,
+                    'notes' => $request->notes,
+                    'addons' => $addonsSnapshot,
+                ]);
+
+                foreach ($request->passengers as $index => $pax) {
+                    $passportImagePath = null;
+                    if ($request->hasFile("passengers.{$index}.passport_image")) {
+                        $file = $request->file("passengers.{$index}.passport_image");
+                        $passportImagePath = $file->store('passports', 'local');
+                    }
+
+                    $fullName = trim(($pax['first_name'] ?? '') . ' ' . ($pax['last_name'] ?? ''));
+
+                    \App\Models\BookingPassenger::create([
+                        'trip_booking_id' => $createdBooking->id,
+                        'name' => $fullName,
+                        'first_name' => $pax['first_name'] ?? '',
+                        'last_name' => $pax['last_name'] ?? '',
+                        'title' => $pax['title'] ?? 'Mr',
+                        'dob' => $pax['dob'] ?? null,
+                        'passport_issue_country' => $pax['passport_issue_country'] ?? null,
+                        'phone' => $pax['phone'],
+                        'nationality' => $pax['nationality'],
+                        'passport_number' => $pax['passport_number'],
+                        'passport_expiry' => $pax['passport_expiry'],
+                        'passport_image' => $passportImagePath,
+                    ]);
+                }
+
+                return $createdBooking;
+            });
+        } catch (\RuntimeException $e) {
+            if ($e->getMessage() === 'INSUFFICIENT_TRIP_TICKETS') {
+                return back()->withErrors(['tickets_count' => __('Requested number of tickets exceeds available capacity.')])->withInput();
             }
-
-            $fullName = trim(($pax['first_name'] ?? '') . ' ' . ($pax['last_name'] ?? ''));
-
-            \App\Models\BookingPassenger::create([
-                'trip_booking_id' => $booking->id,
-                'name' => $fullName,
-                'first_name' => $pax['first_name'] ?? '',
-                'last_name' => $pax['last_name'] ?? '',
-                'title' => $pax['title'] ?? 'Mr',
-                'dob' => $pax['dob'] ?? null,
-                'passport_issue_country' => $pax['passport_issue_country'] ?? null,
-                'phone' => $pax['phone'],
-                'nationality' => $pax['nationality'],
-                'passport_number' => $pax['passport_number'],
-                'passport_expiry' => $pax['passport_expiry'],
-                'passport_image' => $passportImagePath,
-            ]);
+            throw $e;
         }
 
         // Redirect to the trip-specific payment selection page

@@ -19,6 +19,13 @@ class IsAdmin
             return redirect()->route('login');
         }
 
+        if (in_array(auth()->user()->status, ['inactive', 'banned'], true)) {
+            auth()->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            return redirect()->route('login')->with('error', __('Your account has been deactivated. Please contact support.'));
+        }
+
         if (!auth()->user()->isAdmin()) {
             abort(403, 'Unauthorized action.');
         }

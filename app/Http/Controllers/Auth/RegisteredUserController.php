@@ -21,8 +21,8 @@ class RegisteredUserController extends Controller
      */
     public function create(Request $request)
     {
-        if ($request->filled('return_url')) {
-            session(['url.intended' => $request->query('return_url')]);
+        if ($safeReturn = \App\Helpers\SafeRedirect::sanitize($request->query('return_url'))) {
+            session(['url.intended' => $safeReturn]);
         }
 
         if (\App\Models\Setting::get('auth_maintenance_mode') == '1') {
@@ -72,7 +72,7 @@ class RegisteredUserController extends Controller
         $expiresAt = Carbon::now()->addMinutes(10);
 
         if ($otpMethod === 'email') {
-            $verificationId = (string) rand(100000, 999999);
+            $verificationId = \App\Helpers\OtpSecurity::generate();
         } else {
             $whatsAppService = new WhatsAppService();
             $verificationId = $whatsAppService->startVerification($fullPhone);
@@ -156,13 +156,18 @@ class RegisteredUserController extends Controller
         $otpMethod = \App\Models\Setting::get('otp_method', 'whatsapp');
 
         if ($otpMethod === 'email') {
-            if ($user->otp_code !== $request->otp_code) {
-                return response()->json(['success' => false, 'message' => __('Invalid OTP.')], 422);
+            if (!\App\Helpers\OtpSecurity::verify($user, (string) $request->otp_code)) {
+                return response()->json(['success' => false, 'message' => __('Invalid or expired OTP.')], 422);
             }
             $isApproved = true;
         } else {
             $whatsAppService = new WhatsAppService();
             $isApproved = $whatsAppService->checkVerification($user->otp_code, $request->otp_code);
+            if (!$isApproved) {
+                \App\Helpers\OtpSecurity::recordFailure($user);
+            } else {
+                \App\Helpers\OtpSecurity::clearFailures($user);
+            }
         }
 
         if (!$isApproved) {
@@ -179,13 +184,20 @@ class RegisteredUserController extends Controller
 
         app(\App\Services\WalletService::class)->getOrCreateWallet($user->id);
 
-        Auth::login($user, true);
-
-        if ($request->filled('return_url')) {
-            session(['url.intended' => $request->return_url]);
+        if (!empty($user->email) && !str_ends_with($user->email, '@guest.flyvio.com')) {
+            app(\App\Services\MailService::class)->sendWelcomeEmail($user);
         }
 
-        $redirectUrl = session()->pull('url.intended', route('customer.dashboard'));
+        Auth::login($user, true);
+
+        if ($safeReturn = \App\Helpers\SafeRedirect::sanitize($request->input('return_url'))) {
+            session(['url.intended' => $safeReturn]);
+        }
+
+        $redirectUrl = \App\Helpers\SafeRedirect::sanitize(
+            session()->pull('url.intended'),
+            route('customer.dashboard')
+        );
         return response()->json(['success' => true, 'redirect' => $redirectUrl]);
     }
 }

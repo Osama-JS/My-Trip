@@ -22,8 +22,8 @@ class AuthenticatedSessionController extends Controller
      */
     public function create(Request $request)
     {
-        if ($request->filled('return_url')) {
-            session(['url.intended' => $request->query('return_url')]);
+        if ($safeReturn = \App\Helpers\SafeRedirect::sanitize($request->query('return_url'))) {
+            session(['url.intended' => $safeReturn]);
         }
 
         if (\App\Models\Setting::get('auth_maintenance_mode') == '1') {
@@ -39,8 +39,8 @@ class AuthenticatedSessionController extends Controller
      */
     public function store(LoginRequest $request): RedirectResponse
     {
-        if ($request->filled('return_url')) {
-            session(['url.intended' => $request->return_url]);
+        if ($safeReturn = \App\Helpers\SafeRedirect::sanitize($request->input('return_url'))) {
+            session(['url.intended' => $safeReturn]);
         }
 
         $request->authenticate();
@@ -55,7 +55,10 @@ class AuthenticatedSessionController extends Controller
             return redirect()->route('agent.dashboard');
         }
 
-        $redirectUrl = session()->pull('url.intended', route('customer.dashboard'));
+        $redirectUrl = \App\Helpers\SafeRedirect::sanitize(
+            session()->pull('url.intended'),
+            route('customer.dashboard')
+        );
         return redirect()->to($redirectUrl);
     }
 
@@ -86,7 +89,7 @@ class AuthenticatedSessionController extends Controller
                 return response()->json(['success' => false, 'message' => $whitelist->getErrorMessage()], 422);
             }
 
-            $verificationId = (string) rand(100000, 999999);
+            $verificationId = \App\Helpers\OtpSecurity::generate();
 
             if (!$user) {
                 $user = User::create([
@@ -191,12 +194,8 @@ class AuthenticatedSessionController extends Controller
                 return response()->json(['success' => false, 'message' => __('User not found.')], 404);
             }
 
-            if (!$user->otp_code || !$user->otp_expires_at || $user->otp_expires_at->isPast()) {
-                return response()->json(['success' => false, 'message' => __('OTP expired or invalid.')], 422);
-            }
-
-            if ($user->otp_code !== $request->otp_code) {
-                return response()->json(['success' => false, 'message' => __('Invalid OTP.')], 422);
+            if (!\App\Helpers\OtpSecurity::verify($user, (string) $request->otp_code)) {
+                return response()->json(['success' => false, 'message' => __('Invalid or expired OTP.')], 422);
             }
             $isApproved = true;
         } else {
@@ -226,8 +225,10 @@ class AuthenticatedSessionController extends Controller
             $isApproved = $whatsAppService->checkVerification($user->otp_code, $request->otp_code);
 
             if (!$isApproved) {
+                \App\Helpers\OtpSecurity::recordFailure($user);
                 return response()->json(['success' => false, 'message' => __('Invalid OTP.')], 422);
             }
+            \App\Helpers\OtpSecurity::clearFailures($user);
         }
 
         $user->phone_verified_at = Carbon::now();
@@ -239,11 +240,14 @@ class AuthenticatedSessionController extends Controller
 
         Auth::login($user, true); // Login and remember
 
-        if ($request->filled('return_url')) {
-            session(['url.intended' => $request->return_url]);
+        if ($safeReturn = \App\Helpers\SafeRedirect::sanitize($request->input('return_url'))) {
+            session(['url.intended' => $safeReturn]);
         }
 
-        $redirectUrl = session()->pull('url.intended', route('customer.dashboard'));
+        $redirectUrl = \App\Helpers\SafeRedirect::sanitize(
+            session()->pull('url.intended'),
+            route('customer.dashboard')
+        );
         return response()->json(['success' => true, 'redirect' => $redirectUrl]);
     }
 

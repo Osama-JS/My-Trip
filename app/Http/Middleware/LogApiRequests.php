@@ -16,11 +16,21 @@ class LogApiRequests
     protected array $sensitiveFields = [
         'password',
         'password_confirmation',
+        'user_password',
         'token',
+        'access_token',
+        'refresh_token',
         'secret',
         'card_number',
         'cvv',
         'api_key',
+        'otp_code',
+        'otp',
+        'passport_no',
+        'passport_number',
+        'dob',
+        'date_of_birth',
+        'fcm_token',
     ];
 
     /**
@@ -50,13 +60,16 @@ class LogApiRequests
 
             $requestBody = $this->sanitize($request->except(['password', 'password_confirmation']));
 
-            // Limit response body size (avoid logging huge responses)
+            // Limit response body size (avoid logging huge responses) and recursively mask PII/secrets
             $responseBody = null;
             if ($response instanceof \Illuminate\Http\JsonResponse) {
                 $decoded = $response->getData(true);
-                // Only log if not too large
-                if (is_array($decoded) && json_encode($decoded) !== false) {
-                    $responseBody = strlen(json_encode($decoded)) <= 5000 ? $decoded : '[Response too large to log]';
+                if (is_array($decoded)) {
+                    $sanitizedResponse = $this->sanitize($decoded);
+                    $encoded = json_encode($sanitizedResponse);
+                    if ($encoded !== false) {
+                        $responseBody = strlen($encoded) <= 5000 ? $sanitizedResponse : '[Response too large to log]';
+                    }
                 }
             }
 
@@ -99,15 +112,20 @@ class LogApiRequests
     }
 
     /**
-     * Mask sensitive fields in the payload.
+     * Recursively mask sensitive fields in nested request/response payloads.
      */
     protected function sanitize(array $data): array
     {
-        foreach ($this->sensitiveFields as $field) {
-            if (array_key_exists($field, $data)) {
-                $data[$field] = '***MASKED***';
+        $lowerSensitive = array_flip($this->sensitiveFields);
+
+        foreach ($data as $key => $value) {
+            if (is_string($key) && isset($lowerSensitive[strtolower($key)])) {
+                $data[$key] = '***MASKED***';
+            } elseif (is_array($value)) {
+                $data[$key] = $this->sanitize($value);
             }
         }
+
         return $data;
     }
 

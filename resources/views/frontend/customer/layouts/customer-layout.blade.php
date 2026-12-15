@@ -328,7 +328,7 @@
             box-shadow: 0 25px 50px -12px rgba(0,0,0,0.4);
         }
         
-        .notif-dropdown { width: 360px; max-width: calc(100vw - 24px); }
+        .notif-dropdown { width: 390px; max-width: calc(100vw - 24px); }
         .cdash-lang-dropdown { min-width: 160px; max-width: calc(100vw - 24px); }
         .cdash-user-dropdown { width: 280px; max-width: calc(100vw - 24px); }
 
@@ -488,37 +488,219 @@
 
         @keyframes zoomIn { from { opacity: 0; transform: scale(0.95) translateY(-5px); } to { opacity: 1; transform: scale(1) translateY(0); } }
 
-        .notif-header { 
-            padding: 20px 24px; border-bottom: 1px solid var(--border-color); 
-            background: rgba(0,0,0,0.01);
-            display: flex; justify-content: space-between; align-items: center;
+        .notif-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+            background: linear-gradient(135deg, rgba(37, 99, 235, 0.05) 0%, rgba(15, 23, 42, 0.01) 100%);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
         }
-        .notif-header span { font-weight: 800; font-size: 1rem; color: var(--text-main); }
-        
-        .notif-item { 
-            padding: 16px 24px; border-bottom: 1px solid var(--border-color); 
-            transition: 0.2s; position: relative;
+        body.dark-mode .notif-header {
+            background: linear-gradient(135deg, rgba(37, 99, 235, 0.12) 0%, rgba(15, 23, 42, 0.25) 100%);
+        }
+        .notif-header-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 800;
+            font-size: 0.98rem;
+            color: var(--text-main);
+        }
+        .notif-count-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2px 9px;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 800;
+            background: rgba(239, 68, 68, 0.12);
+            color: #ef4444;
+        }
+        body.dark-mode .notif-count-pill {
+            background: rgba(239, 68, 68, 0.22);
+            color: #fca5a5;
+        }
+        .notif-mark-all-btn {
+            background: none;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 8px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: var(--primary-blue);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: background 0.2s, color 0.2s;
+            font-family: inherit;
+        }
+        .notif-mark-all-btn:hover {
+            background: rgba(37, 99, 235, 0.1);
+        }
+
+        .notif-list {
+            max-height: 390px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(100, 116, 139, 0.25) transparent;
+        }
+        .notif-list::-webkit-scrollbar { width: 5px; }
+        .notif-list::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.25); border-radius: 10px; }
+
+        .notif-item {
+            display: flex;
+            gap: 13px;
+            align-items: flex-start;
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border-color);
+            text-decoration: none !important;
+            color: inherit;
+            transition: background 0.18s ease, transform 0.18s ease;
+            position: relative;
         }
         .notif-item:last-child { border-bottom: none; }
-        .notif-item:hover { background: rgba(37, 99, 235, 0.04); }
-        
-        .notif-icon-box {
-            width: 40px; height: 40px; border-radius: 12px;
-            display: flex; align-items: center; justify-content: center;
-            background: rgba(37, 99, 235, 0.1); color: var(--primary-blue);
-            flex-shrink: 0;
+        .notif-item.is-unread {
+            background: rgba(37, 99, 235, 0.04);
         }
-        
-        .notif-title { font-size: 0.88rem; font-weight: 700; color: var(--text-main); margin-bottom: 3px; line-height: 1.4; }
-        .notif-time { font-size: 0.75rem; color: var(--text-muted); display: flex; align-items: center; gap: 5px; }
+        body.dark-mode .notif-item.is-unread {
+            background: rgba(37, 99, 235, 0.1);
+        }
+        .notif-item:hover {
+            background: rgba(37, 99, 235, 0.08);
+        }
+        body.dark-mode .notif-item:hover {
+            background: rgba(51, 65, 85, 0.55);
+        }
 
-        .notif-footer-btn {
-            display: block; width: 100%; padding: 15px; text-align: center;
-            background: rgba(37, 99, 235, 0.02); color: var(--primary-blue);
-            font-weight: 700; font-size: 0.85rem; border: none; border-top: 1px solid var(--border-color);
-            cursor: pointer; transition: 0.2s;
+        .notif-icon-box {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.95rem;
+            flex-shrink: 0;
+            margin-top: 2px;
         }
-        .notif-footer-btn:hover { background: var(--primary-blue); color: #fff; }
+        .notif-icon-box.tone-success { background: rgba(16, 185, 129, 0.14); color: #10b981; }
+        .notif-icon-box.tone-danger  { background: rgba(239, 68, 68, 0.14); color: #ef4444; }
+        .notif-icon-box.tone-warning { background: rgba(245, 158, 11, 0.15); color: #f59e0b; }
+        .notif-icon-box.tone-purple  { background: rgba(139, 92, 246, 0.14); color: #8b5cf6; }
+        .notif-icon-box.tone-teal    { background: rgba(20, 184, 166, 0.14); color: #14b8a6; }
+        .notif-icon-box.tone-info    { background: rgba(37, 99, 235, 0.12); color: var(--primary-blue); }
+
+        .notif-body {
+            flex: 1;
+            min-width: 0;
+        }
+        .notif-title-row {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 3px;
+        }
+        .notif-title {
+            font-size: 0.86rem;
+            font-weight: 800;
+            color: var(--text-main);
+            line-height: 1.35;
+        }
+        .notif-item:not(.is-unread) .notif-title {
+            font-weight: 600;
+            opacity: 0.85;
+        }
+        .notif-unread-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--primary-blue);
+            flex-shrink: 0;
+            margin-top: 6px;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+        }
+        .notif-excerpt {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            line-height: 1.45;
+            margin-bottom: 6px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .notif-time {
+            font-size: 0.71rem;
+            color: var(--text-muted);
+            opacity: 0.85;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-weight: 600;
+        }
+
+        .notif-empty {
+            padding: 40px 24px;
+            text-align: center;
+        }
+        .notif-empty-icon {
+            width: 58px;
+            height: 58px;
+            border-radius: 50%;
+            margin: 0 auto 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(100, 116, 139, 0.1);
+            color: var(--text-muted);
+            font-size: 1.35rem;
+        }
+        .notif-empty-title {
+            font-size: 0.9rem;
+            font-weight: 800;
+            color: var(--text-main);
+            margin-bottom: 4px;
+        }
+        .notif-empty-sub {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        .notif-footer {
+            border-top: 1px solid var(--border-color);
+            background: rgba(0, 0, 0, 0.015);
+            padding: 10px 14px;
+        }
+        body.dark-mode .notif-footer {
+            background: rgba(15, 23, 42, 0.35);
+        }
+        .notif-footer-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 10px 14px;
+            border-radius: 12px;
+            background: rgba(37, 99, 235, 0.08);
+            color: var(--primary-blue);
+            font-weight: 800;
+            font-size: 0.82rem;
+            text-decoration: none !important;
+            border: none;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s, transform 0.2s;
+        }
+        .notif-footer-btn:hover {
+            background: var(--primary-blue);
+            color: #fff;
+            transform: translateY(-1px);
+        }
 
         /* Animation Classes */
         .fade-in-up { animation: fadeInUp 0.4s ease-out; }
@@ -1341,51 +1523,93 @@
                     </button>
 
                     {{-- Notifications --}}
+                    @php
+                        $unreadNotifCount = auth()->user()->unreadNotifications()->count();
+                        $recentNotifs = auth()->user()->notifications()->limit(6)->get();
+                    @endphp
                     <div class="notification-wrapper position-relative">
-                        <button class="cdash-topbar-btn {{ auth()->user()->unreadNotifications()->count() > 0 ? 'has-notifications' : '' }}" onclick="toggleNotif(event)" title="{{ __('Notifications') }}">
+                        <button class="cdash-topbar-btn {{ $unreadNotifCount > 0 ? 'has-notifications' : '' }}" onclick="toggleNotif(event)" title="{{ __('Notifications') }}">
                             <i class="fas fa-bell"></i>
-                            @if(auth()->user()->unreadNotifications()->count() > 0)
-                                <span class="notif-badge">{{ auth()->user()->unreadNotifications()->count() }}</span>
+                            @if($unreadNotifCount > 0)
+                                <span class="notif-badge">{{ $unreadNotifCount > 99 ? '99+' : $unreadNotifCount }}</span>
                             @endif
                         </button>
 
                         <div class="notif-dropdown shadow" id="notifDropdown">
                             <div class="notif-header">
-                                <span>{{ __('Notifications') }}</span>
-                                <a href="{{ route('customer.notifications.index') }}" class="small text-primary text-decoration-none">{{ __('View all') }}</a>
-                            </div>
-                            
-                            <div class="notif-list" style="max-height: 380px; overflow-y: auto;">
-                                @if(auth()->user()->unreadNotifications()->count() > 0)
-                                    @foreach(auth()->user()->unreadNotifications()->limit(5)->get() as $notif)
-                                        <div class="notif-item d-flex gap-3 align-items-start">
-                                            <div class="notif-icon-box">
-                                                <i class="fas fa-bell" style="font-size: 0.9rem;"></i>
-                                            </div>
-                                            <div class="flex-grow-1">
-                                                <div class="notif-title">{{ $notif->title }}</div>
-                                                <div class="notif-time">
-                                                    <i class="far fa-clock"></i> {{ $notif->created_at->diffForHumans() }}
-                                                </div>
-                                            </div>
-                                        </div>
-                                    @endforeach
-                                @else
-                                    <div class="p-5 text-center">
-                                        <i class="fas fa-bell-slash d-block mb-3 font-size-xxl text-muted opacity-25"></i>
-                                        <div class="small text-muted">{{ __('No unread notifications') }}</div>
-                                    </div>
+                                <div class="notif-header-title">
+                                    <span>{{ __('Notifications') }}</span>
+                                    @if($unreadNotifCount > 0)
+                                        <span class="notif-count-pill">{{ $unreadNotifCount }} {{ __('جديد') }}</span>
+                                    @endif
+                                </div>
+                                @if($unreadNotifCount > 0)
+                                    <form action="{{ route('customer.notifications.read-all') }}" method="POST" class="m-0">
+                                        @csrf
+                                        <button type="submit" class="notif-mark-all-btn">
+                                            <i class="fas fa-check-double"></i>
+                                            <span>{{ __('تحديد الكل كمقروء') }}</span>
+                                        </button>
+                                    </form>
                                 @endif
                             </div>
 
-                            @if(auth()->user()->unreadNotifications()->count() > 0)
-                                <form action="{{ route('customer.notifications.read-all') }}" method="POST">
-                                    @csrf
-                                    <button type="submit" class="notif-footer-btn">
-                                        <i class="fas fa-check-double me-1"></i> {{ __('Mark all as read') }}
-                                    </button>
-                                </form>
-                            @endif
+                            <div class="notif-list">
+                                @forelse($recentNotifs as $notif)
+                                    @php
+                                        [$notifIcon, $notifTone] = match($notif->type) {
+                                            'booking_confirmed'      => ['fa-check-circle', 'tone-success'],
+                                            'payment_success'        => ['fa-credit-card', 'tone-success'],
+                                            'booking_cancelled',
+                                            'payment_failed'         => ['fa-times-circle', 'tone-danger'],
+                                            'booking_reminder',
+                                            'booking_expiry_warning' => ['fa-clock', 'tone-warning'],
+                                            'wallet_refund',
+                                            'wallet_transaction'     => ['fa-wallet', 'tone-purple'],
+                                            'ticket_uploaded'        => ['fa-ticket-alt', 'tone-teal'],
+                                            'insurance_issued'       => ['fa-shield-alt', 'tone-teal'],
+                                            'support_reply'          => ['fa-headset', 'tone-info'],
+                                            'promotion', 'new_trip'  => ['fa-gift', 'tone-warning'],
+                                            default                  => ['fa-bell', 'tone-info'],
+                                        };
+                                    @endphp
+                                    <a href="{{ route('customer.notifications.index') }}" class="notif-item {{ !$notif->is_read ? 'is-unread' : '' }}">
+                                        <div class="notif-icon-box {{ $notifTone }}">
+                                            <i class="fas {{ $notifIcon }}"></i>
+                                        </div>
+                                        <div class="notif-body">
+                                            <div class="notif-title-row">
+                                                <div class="notif-title">{{ $notif->title }}</div>
+                                                @if(!$notif->is_read)
+                                                    <span class="notif-unread-dot" title="{{ __('Unread') }}"></span>
+                                                @endif
+                                            </div>
+                                            @if(!empty($notif->content))
+                                                <div class="notif-excerpt">{{ $notif->content }}</div>
+                                            @endif
+                                            <div class="notif-time">
+                                                <i class="far fa-clock"></i>
+                                                <span>{{ $notif->created_at->diffForHumans() }}</span>
+                                            </div>
+                                        </div>
+                                    </a>
+                                @empty
+                                    <div class="notif-empty">
+                                        <div class="notif-empty-icon">
+                                            <i class="far fa-bell-slash"></i>
+                                        </div>
+                                        <div class="notif-empty-title">{{ __('لا توجد إشعارات حالياً') }}</div>
+                                        <div class="notif-empty-sub">{{ __('ستظهر هنا تنبيهات حجوزاتك ومدفوعاتك فور وصولها.') }}</div>
+                                    </div>
+                                @endforelse
+                            </div>
+
+                            <div class="notif-footer">
+                                <a href="{{ route('customer.notifications.index') }}" class="notif-footer-btn">
+                                    <span>{{ __('عرض جميع الإشعارات') }}</span>
+                                    <i class="fas fa-arrow-{{ app()->getLocale() === 'ar' ? 'left' : 'right' }}"></i>
+                                </a>
+                            </div>
                         </div>
                     </div>
 

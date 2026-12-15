@@ -88,7 +88,7 @@ class SupportTicketController extends Controller
         $attachments = [];
         if ($request->hasFile('attachments')) {
             foreach ($request->file('attachments') as $file) {
-                $path = $file->store('tickets/attachments', 'public');
+                $path = $file->store('tickets/attachments', 'local');
                 $attachments[] = $path;
             }
         }
@@ -99,6 +99,19 @@ class SupportTicketController extends Controller
             'message' => $request->message,
             'attachments' => $attachments,
         ]);
+
+        try {
+            app(\App\Services\NotificationService::class)->sendToAdmins(
+                __('تذكرة دعم فني جديدة #:id', ['id' => $ticket->id]),
+                __('قام العميل :name بفتح تذكرة دعم جديدة: :subject', [
+                    'name' => auth()->user()->full_name ?? auth()->user()->email,
+                    'subject' => $ticket->subject,
+                ]),
+                ['ticket_id' => $ticket->id, 'priority' => $ticket->priority, 'category' => $ticket->category]
+            );
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("Failed to notify admins of new ticket #{$ticket->id}: " . $e->getMessage());
+        }
 
         return redirect()->route('customer.support.show', $ticket->id)->with('success', __('Ticket created successfully.'));
     }
@@ -125,7 +138,7 @@ class SupportTicketController extends Controller
         $attachments = [];
         if ($request->hasFile('attachments')) {
             foreach ($request->file('attachments') as $file) {
-                $path = $file->store('tickets/attachments', 'public');
+                $path = $file->store('tickets/attachments', 'local');
                 $attachments[] = $path;
             }
         }
@@ -141,6 +154,19 @@ class SupportTicketController extends Controller
         // Usually, we keep it as pending or mark as open for admin to see new reply
         if ($ticket->status === 'pending') {
             $ticket->update(['status' => 'open']);
+        }
+
+        try {
+            app(\App\Services\NotificationService::class)->sendToAdmins(
+                __('رد جديد على تذكرة دعم #:id', ['id' => $ticket->id]),
+                __('أضاف العميل :name رداً جديداً على التذكرة: :subject', [
+                    'name' => auth()->user()->full_name ?? auth()->user()->email,
+                    'subject' => $ticket->subject,
+                ]),
+                ['ticket_id' => $ticket->id]
+            );
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("Failed to notify admins of ticket reply #{$ticket->id}: " . $e->getMessage());
         }
 
         return back()->with('success', __('Reply sent successfully.'));

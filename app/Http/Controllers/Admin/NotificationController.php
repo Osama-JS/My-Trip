@@ -311,7 +311,7 @@ class NotificationController extends Controller implements HasMiddleware
 
         $users = User::where(function ($q) use ($query) {
             $q->where('first_name', 'like', "%{$query}%")
-              ->where('last_name', 'like', "%{$query}%")
+              ->orWhere('last_name', 'like', "%{$query}%")
               ->orWhere('email', 'like', "%{$query}%")
               ->orWhere('phone', 'like', "%{$query}%");
         })
@@ -377,9 +377,9 @@ class NotificationController extends Controller implements HasMiddleware
 
         try {
             if ($request->target === 'all') {
-                // Broadcast to all users with FCM tokens
+                // Broadcast to all active users (DB in-app + FCM push if available)
                 $this->notificationService->sendToAll($type, $title, $body, $data);
-                $sentCount = User::whereNotNull('fcm_token')->where('fcm_token', '!=', '')->count();
+                $sentCount = User::where('status', 'active')->count();
 
                 Log::info("Admin broadcast notification sent to {$sentCount} users", [
                     'type' => $type,
@@ -453,8 +453,14 @@ class NotificationController extends Controller implements HasMiddleware
             Notification::TYPE_PAYMENT_SUCCESS      => ['fa-solid fa-credit-card', 'success'],
             Notification::TYPE_PAYMENT_FAILED       => ['fa-solid fa-triangle-exclamation', 'danger'],
             Notification::TYPE_BOOKING_REMINDER     => ['fa-solid fa-clock', 'warning'],
+            'booking_expiry_warning'                => ['fa-solid fa-hourglass-half', 'warning'],
             Notification::TYPE_FAVORITE_TRIP_UPDATE => ['fa-solid fa-heart', 'info'],
             Notification::TYPE_SUPPORT_REPLY        => ['fa-solid fa-headset', 'primary'],
+            'wallet_refund', 'wallet_transaction'   => ['fa-solid fa-wallet', 'success'],
+            'ticket_uploaded'                       => ['fa-solid fa-ticket', 'info'],
+            'insurance_issued'                      => ['fa-solid fa-shield-halved', 'success'],
+            'admin_alert'                           => ['fa-solid fa-bell-concierge', 'danger'],
+            'agent_booking'                         => ['fa-solid fa-briefcase', 'primary'],
             Notification::TYPE_NEW_TRIP             => ['fa-solid fa-plane-departure', 'primary'],
             Notification::TYPE_PROMOTION            => ['fa-solid fa-tag', 'warning'],
             default                                 => ['fa-solid fa-bell', 'primary'],
@@ -473,17 +479,24 @@ class NotificationController extends Controller implements HasMiddleware
     private function getTypeLabel(string $type): string
     {
         return match ($type) {
-            'booking_confirmed'    => __('Booking Confirmed'),
-            'booking_cancelled'    => __('Booking Cancelled'),
-            'payment_success'      => __('Payment Success'),
-            'payment_failed'       => __('Payment Failed'),
-            'booking_reminder'     => __('Booking Reminder'),
-            'favorite_trip_update' => __('Favorite Update'),
-            'support_reply'        => __('Support Reply'),
-            'new_trip'             => __('New Trip'),
-            'promotion'            => __('Promotion'),
-            'general'              => __('General'),
-            default                => $type,
+            'booking_confirmed'      => __('Booking Confirmed'),
+            'booking_cancelled'      => __('Booking Cancelled'),
+            'payment_success'        => __('Payment Success'),
+            'payment_failed'         => __('Payment Failed'),
+            'booking_reminder'       => __('Booking Reminder'),
+            'booking_expiry_warning' => __('Booking Expiry Warning'),
+            'favorite_trip_update'   => __('Favorite Update'),
+            'support_reply'          => __('Support Reply'),
+            'wallet_refund'          => __('Wallet Refund'),
+            'wallet_transaction'     => __('Wallet Transaction'),
+            'ticket_uploaded'        => __('Ticket Uploaded'),
+            'insurance_issued'       => __('Insurance Issued'),
+            'admin_alert'            => __('Admin Alert'),
+            'agent_booking'          => __('Agent Booking'),
+            'new_trip'               => __('New Trip'),
+            'promotion'              => __('Promotion'),
+            'general'                => __('General'),
+            default                  => $type,
         };
     }
 }

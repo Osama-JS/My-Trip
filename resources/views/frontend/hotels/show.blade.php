@@ -151,7 +151,7 @@
                             {{ __('About This Hotel') }}
                         </h2>
                         <div class="fe-description-content" style="font-size: 1.05rem; line-height: 1.8; color: var(--gray-600);">
-                            {!! $description ?: __('No description available for this hotel.') !!}
+                            {!! \App\Helpers\HtmlSanitizer::clean($description) ?: e(__('No description available for this hotel.')) !!}
                         </div>
                     </div>
 

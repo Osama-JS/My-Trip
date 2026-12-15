@@ -124,16 +124,17 @@ class CustomerPaymentController extends Controller
 
         $payment = $booking->payments()->latest()->first();
 
-        if ($payment && $payment->invoice_path && Storage::disk('public')->exists($payment->invoice_path)) {
-            $path = Storage::disk('public')->path($payment->invoice_path);
-            return response()->download($path, 'invoice-' . $booking->id . '.pdf');
+        $existingPath = $payment ? \App\Services\InvoiceService::resolveAbsolutePath($payment->invoice_path) : null;
+        if ($existingPath) {
+            return response()->download($existingPath, 'invoice-' . $booking->id . '.pdf');
         }
 
         $invoicePath = $this->invoiceService->generateInvoice($booking);
-        if (!$invoicePath) {
+        $resolved = $invoicePath ? \App\Services\InvoiceService::resolveAbsolutePath($invoicePath) : null;
+        if (!$resolved) {
             return back()->with('error', __('تعذّر توليد الفاتورة.'));
         }
 
-        return response()->download(Storage::disk('public')->path($invoicePath), 'invoice-' . $booking->id . '.pdf');
+        return response()->download($resolved, 'invoice-' . $booking->id . '.pdf');
     }
 }

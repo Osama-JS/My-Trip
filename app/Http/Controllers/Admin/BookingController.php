@@ -701,7 +701,10 @@ class BookingController extends Controller implements HasMiddleware
         }
 
         $booking->update(['invoice_path' => $voucherPath]);
-        $filePath = \Illuminate\Support\Facades\Storage::disk('public')->path($voucherPath);
+        $filePath = \App\Services\InvoiceService::resolveAbsolutePath($voucherPath);
+        if (!$filePath) {
+            return back()->with('error', __('تعذّر توليد القسيمة. الرجاء المحاولة لاحقاً.'));
+        }
         $filename = 'hotel-voucher-' . ($booking->supplier_confirmation_num ?? $booking->reference_num ?? $booking->id) . '.pdf';
         return response()->download($filePath, $filename);
     }
@@ -858,6 +861,13 @@ class BookingController extends Controller implements HasMiddleware
         }
 
         Log::info("FORCE CONFIRM HotelBooking #{$id} by admin #" . auth()->id() . ". Ref: " . $request->supplier_ref);
+
+        \App\Services\AuditService::log('hotel_booking.force_confirmed', $booking, [
+            'status' => 'paid_or_pending',
+        ], [
+            'status' => 'confirmed',
+            'supplier_confirmation_num' => $request->supplier_ref,
+        ]);
 
         return response()->json(['success' => true, 'message' => 'ØªÙ… ØªØ£ÙƒÙŠØ¯ Ø§Ù„Ø­Ø¬Ø² ÙŠØ¯ÙˆÙŠØ§Ù‹ ÙˆØ¥Ø´Ø¹Ø§Ø± Ø§Ù„Ø¹Ù…ÙŠÙ„.']);
     }

@@ -44,15 +44,20 @@
                         <input type="text" name="search" class="form-control" placeholder="{{ __('Search Trans ID / Booking #') }}" value="{{ request('search') }}" style="min-width:200px;">
                         <select name="status" class="form-select" style="min-width:140px;">
                             <option value="">{{ __('All Statuses') }}</option>
-                            <option value="success" {{ request('status') === 'success' ? 'selected' : '' }}>{{ __('Success') }}</option>
+                            <option value="paid" {{ in_array(request('status'), ['paid', 'success']) ? 'selected' : '' }}>{{ __('Success') }}</option>
                             <option value="failed" {{ request('status') === 'failed' ? 'selected' : '' }}>{{ __('Failed') }}</option>
                             <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>{{ __('Pending') }}</option>
+                            <option value="refunded" {{ request('status') === 'refunded' ? 'selected' : '' }}>{{ __('Refunded') }}</option>
                         </select>
                         <select name="gateway" class="form-select" style="min-width:140px;">
                             <option value="">{{ __('All Gateways') }}</option>
+                            <option value="hyperpay" {{ request('gateway') === 'hyperpay' ? 'selected' : '' }}>HyperPay</option>
+                            <option value="tap" {{ request('gateway') === 'tap' ? 'selected' : '' }}>Tap</option>
                             <option value="tabby" {{ request('gateway') === 'tabby' ? 'selected' : '' }}>{{ __('Tabby') }}</option>
+                            <option value="tamara" {{ request('gateway') === 'tamara' ? 'selected' : '' }}>Tamara</option>
                             <option value="moyasar" {{ request('gateway') === 'moyasar' ? 'selected' : '' }}>{{ __('Moyasar') }}</option>
                             <option value="wallet" {{ request('gateway') === 'wallet' ? 'selected' : '' }}>{{ __('Wallet') }}</option>
+                            <option value="bank_transfer" {{ request('gateway') === 'bank_transfer' ? 'selected' : '' }}>{{ __('Bank Transfer') }}</option>
                         </select>
                         <button type="submit" class="btn btn-primary rounded-pill px-4" style="height:38px; font-weight:600; font-size:13px; background:var(--dash-navy); border-color:var(--dash-navy);">{{ __('Filter') }}</button>
                     </form>
@@ -77,18 +82,24 @@
                                         <td><code style="background:#f8fafc; padding:3px 8px; border-radius:6px; font-size:12px;">{{ $payment->transaction_id ?? 'N/A' }}</code></td>
                                         <td>
                                             @if($payment->booking)
-                                                <span class="fw-bold">{{ $payment->booking->booking_reference }}</span>
+                                                <span class="fw-bold">{{ $payment->booking->booking_reference ?? ('TRP-' . $payment->booking->id) }}</span>
+                                            @elseif($payment->payable instanceof \App\Models\HotelBooking)
+                                                <span class="fw-bold">{{ $payment->payable->reference_num ?? ('HTL-' . $payment->payable->id) }}</span>
+                                            @elseif($payment->payable instanceof \App\Models\Booking)
+                                                <span class="fw-bold">{{ $payment->payable->booking_reference ?? ('FLT-' . $payment->payable->id) }}</span>
                                             @else
                                                 <span style="color:var(--dash-muted);">{{ __('N/A') }}</span>
                                             @endif
                                         </td>
                                         <td><strong>{{ number_format($payment->amount, 2) }} {{ $payment->currency }}</strong></td>
-                                        <td><span class="badge-gw">{{ ucfirst($payment->gateway) }}</span></td>
+                                        <td><span class="badge-gw">{{ strtoupper($payment->payment_gateway ?? $payment->gateway ?? 'N/A') }}</span></td>
                                         <td>
-                                            @if($payment->status === 'success')
+                                            @if(in_array($payment->status, ['paid', 'completed', 'approved', 'success']))
                                                 <span class="badge-state badge-state--green">{{ __('Success') }}</span>
                                             @elseif($payment->status === 'failed')
                                                 <span class="badge-state badge-state--red">{{ __('Failed') }}</span>
+                                            @elseif($payment->status === 'refunded')
+                                                <span class="badge-state badge-state--default">{{ __('Refunded') }}</span>
                                             @else
                                                 <span class="badge-state badge-state--amber">{{ __('Pending') }}</span>
                                             @endif

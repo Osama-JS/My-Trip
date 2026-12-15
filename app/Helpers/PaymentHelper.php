@@ -85,13 +85,17 @@ class PaymentHelper
             $isEnabled = Setting::get("payment_{$method['key']}_enabled", '1') == '1';
             
             if ($isEnabled) {
-                // Attach URL if booking ID is provided (needed by the mobile app API responses)
+                // Attach signed temporary URL if booking ID is provided (protects against checkout IDOR while supporting Mobile WebView)
                 if ($bookingId) {
-                    $method['url'] = route('payments.web.checkout', [
-                        'booking_id' => $bookingId, 
-                        'method' => $method['key'], 
-                        'type' => $bookingType
-                    ]);
+                    $method['url'] = \Illuminate\Support\Facades\URL::temporarySignedRoute(
+                        'payments.web.checkout',
+                        now()->addHours(2),
+                        [
+                            'booking_id' => $bookingId,
+                            'method' => $method['key'],
+                            'type' => $bookingType,
+                        ]
+                    );
                 }
                 
                 $enabledMethods[] = $method;

@@ -63,8 +63,8 @@ class HotelBookingConfirmedMail extends Mailable implements ShouldQueue
     {
         $attachments = [];
 
-        if ($this->voucherRelativePath && Storage::disk('public')->exists($this->voucherRelativePath)) {
-            $fullPath = Storage::disk('public')->path($this->voucherRelativePath);
+        $fullPath = \App\Services\InvoiceService::resolveAbsolutePath($this->voucherRelativePath);
+        if ($fullPath) {
             $fileName = 'Hotel-Voucher-' . ($this->booking->reference_num ?: $this->booking->id) . '.pdf';
 
             $attachments[] = Attachment::fromPath($fullPath)

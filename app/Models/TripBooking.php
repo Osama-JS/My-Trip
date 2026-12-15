@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\MorphOne;
 
 class TripBooking extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     // Booking states
     public const STATE_AWAITING_PAYMENT = 'awaiting_payment';
@@ -55,7 +56,9 @@ class TripBooking extends Model
      */
     public function getTicketUrlAttribute()
     {
-        return $this->ticket_file_path ? asset('storage/' . $this->ticket_file_path) : null;
+        return $this->ticket_file_path
+            ? route('private.files.show', ['path' => ltrim($this->ticket_file_path, '/')])
+            : null;
     }
 
     protected $casts = [

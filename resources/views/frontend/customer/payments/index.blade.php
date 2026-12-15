@@ -532,11 +532,11 @@
                     <label>{{ __('Gateway') }}</label>
                     <select name="gateway" class="input-field-custom select2">
                         <option value="">{{ __('All Gateways') }}</option>
-                        <option value="card" {{ request('gateway') === 'card' ? 'selected' : '' }}>{{ __('Credit Card') }}</option>
+                        <option value="hyperpay" {{ request('gateway') === 'hyperpay' ? 'selected' : '' }}>{{ __('HyperPay (Card / Mada)') }}</option>
+                        <option value="tap" {{ request('gateway') === 'tap' ? 'selected' : '' }}>{{ __('Tap') }}</option>
                         <option value="tamara" {{ request('gateway') === 'tamara' ? 'selected' : '' }}>{{ __('Tamara') }}</option>
                         <option value="tabby" {{ request('gateway') === 'tabby' ? 'selected' : '' }}>{{ __('Tabby') }}</option>
                         <option value="bank_transfer" {{ request('gateway') === 'bank_transfer' ? 'selected' : '' }}>{{ __('Bank Transfer') }}</option>
-                        <option value="wallet" {{ request('gateway') === 'wallet' ? 'selected' : '' }}>{{ __('Wallet') }}</option>
                     </select>
                 </div>
                 <div class="form-group-custom date-range-grid">
@@ -634,6 +634,10 @@
                             @elseif($payment->payable instanceof \App\Models\HotelBooking)
                                 <a href="{{ route('customer.bookings.hotels.voucher', $payment->payable_id) }}" class="dl-btn-custom" title="{{ __('Download Voucher') }}">
                                     <i class="fas fa-file-pdf"></i> {{ __('Voucher') }}
+                                </a>
+                            @elseif($payment->payable instanceof \App\Models\Booking)
+                                <a href="{{ route('customer.bookings.invoice', ['id' => $payment->payable_id, 'type' => 'flight']) }}" class="dl-btn-custom" title="{{ __('Download Invoice') }}">
+                                    <i class="fas fa-file-pdf"></i> {{ __('Invoice') }}
                                 </a>
                             @endif
                         @endif

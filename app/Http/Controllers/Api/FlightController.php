@@ -362,6 +362,20 @@ class FlightController extends Controller
             $result['fare_source_code'] = $revalidatedFareSourceCode;
         }
 
+        // Cache authoritative server-validated flight fare for book() anti-tampering floor
+        $validatedItin = $apiResult['FareItineraries']['FareItinerary'] ?? ($apiResult['FareItineraries'][0] ?? null);
+        $validatedTotal = $validatedItin['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount']
+            ?? ($apiResult['FareItineraries']['FareItinerary'][0]['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount'] ?? null);
+        $cacheSessionId = $result['SessionId'] ?? ($result['AirRevalidateResponse']['SessionId'] ?? $request->session_id);
+        $cacheFareCode = $revalidatedFareSourceCode ?: $request->fare_source_code;
+        if (is_numeric($validatedTotal) && (float) $validatedTotal > 0 && !empty($cacheSessionId) && !empty($cacheFareCode)) {
+            \Illuminate\Support\Facades\Cache::put(
+                'flight_verified_price_' . md5($cacheSessionId . '|' . $cacheFareCode),
+                (float) $validatedTotal,
+                now()->addMinutes(30)
+            );
+        }
+
         // Inject Inbound Fare Source Code if present (for Domestic Round-Trip)
         $resultInbound = $result['AirRevalidateResponse']['AirRevalidateResultInbound'] ?? null;
         if ($resultInbound) {
@@ -797,10 +811,38 @@ class FlightController extends Controller
             }
 
             $uniqueId = $bookingData['BookFlightResult']['UniqueID'] ?? $bookingData['BookFlightResult']['uniqueID'] ?? $bookingData['CreateBookingResult']['UniqueID'] ?? null;
-            $totalAmount = $request->input('total_amount') 
-                            ?? $bookingData['BookFlightResult']['TotalAmount'] 
-                            ?? $bookingData['CreateBookingResult']['TotalAmount'] 
-                            ?? 0;
+
+            // ALWAYS compute insurance server-side when requested (never trust client insurance_amount)
+            $includeInsurance = ($request->get('include_insurance') == '1' || $request->boolean('include_insurance'));
+            $insuranceAmount = 0.0;
+            if ($includeInsurance) {
+                try {
+                    $insuranceService = app(\App\Services\SitataInsuranceService::class);
+                    $paxCount = max(1, count($request->input('passengers', [])));
+                    $pricing = $insuranceService->calculatePricing(0, $paxCount);
+                    $insuranceAmount = max(0.0, floatval($pricing['selling_price'] ?? 0));
+                } catch (\Exception $e) {
+                    Log::warning('API Flight insurance server pricing failed: ' . $e->getMessage());
+                }
+            }
+
+            // Lock flight base fare against Travelopro response & cached revalidated fare (prevent downward total_amount tampering)
+            $supplierFare = floatval($bookingData['BookFlightResult']['TotalAmount']
+                ?? $bookingData['CreateBookingResult']['TotalAmount']
+                ?? 0);
+            $flightSessionId = (string) ($request->flight_session_id ?? $request->session_id ?? '');
+            $fareSourceCode = (string) ($request->fare_source_code ?? '');
+            $cachedFare = 0.0;
+            if ($flightSessionId !== '' && $fareSourceCode !== '') {
+                $cachedVal = \Illuminate\Support\Facades\Cache::get('flight_verified_price_' . md5($flightSessionId . '|' . $fareSourceCode));
+                if (is_numeric($cachedVal) && (float) $cachedVal > 0) {
+                    $cachedFare = (float) $cachedVal;
+                }
+            }
+            $submittedBase = max(0.0, floatval($request->input('total_amount', 0)) - $insuranceAmount);
+            $authoritativeFloor = max($supplierFare, $cachedFare);
+            $flightFare = $authoritativeFloor > 0 ? max($authoritativeFloor, $submittedBase) : $submittedBase;
+            $totalAmount = $flightFare + $insuranceAmount;
 
             Log::info('Extracted Booking Identity', ['uniqueId' => $uniqueId, 'totalAmount' => $totalAmount]);
 
@@ -808,22 +850,19 @@ class FlightController extends Controller
             $margin = floatval(\App\Models\Setting::get('flight_margin', 0));
             $marginType = \App\Models\Setting::get('flight_margin_type', 'percentage');
             $profit = 0;
-            $providerPrice = $totalAmount;
+            $providerPrice = $flightFare;
             if ($margin > 0) {
                 if ($marginType === 'fixed') {
                     $profit = $margin;
-                    $providerPrice = $totalAmount - $profit;
+                    $providerPrice = max(0, $flightFare - $profit);
                 } else {
-                    $providerPrice = $totalAmount / (1 + ($margin / 100));
-                    $profit = $totalAmount - $providerPrice;
+                    $providerPrice = $flightFare / (1 + ($margin / 100));
+                    $profit = $flightFare - $providerPrice;
                 }
             }
 
             if ($uniqueId) {
                 $itinerary = $bookingResult['Itineraries']['Itinerary'][0] ?? null;
-                $insuranceAmount = ($request->get('include_insurance') == '1' || $request->filled('insurance_amount')) 
-                    ? floatval($request->get('insurance_amount', 0)) 
-                    : 0;
 
                 $booking = Booking::create([
                     'user_id' => Auth::id(),
@@ -972,15 +1011,17 @@ class FlightController extends Controller
                     $uploadedImage = $request->file("passengers.{$index}.passport_image") ?? ($pax['passport_image'] ?? null);
 
                     if ($uploadedImage instanceof \Illuminate\Http\UploadedFile) {
-                        $imagePath = $uploadedImage->store('passports', 'public');
-                    } elseif (is_string($uploadedImage) && preg_match('/^data:image\/(\w+);base64,/', $uploadedImage)) {
-                        $imageParts = explode(';base64,', $uploadedImage);
-                        $imageBase64 = base64_decode($imageParts[1]);
-                        $fileName = uniqid() . '.png';
-                        $imagePath = 'passports/' . $fileName;
-                        \Illuminate\Support\Facades\Storage::disk('public')->put($imagePath, $imageBase64);
-                    } elseif (is_string($uploadedImage) && !empty($uploadedImage)) {
-                        $imagePath = $uploadedImage;
+                        $imagePath = $uploadedImage->store('passports', 'local');
+                    } elseif (is_string($uploadedImage) && preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,/i', $uploadedImage, $mimeMatch)) {
+                        $imageParts = explode(';base64,', $uploadedImage, 2);
+                        $imageBase64 = base64_decode($imageParts[1], true);
+                        // Validate decoded binary size (<= 5MB) and actual image magic bytes before storing privately
+                        if ($imageBase64 !== false && strlen($imageBase64) <= 5 * 1024 * 1024 && @getimagesizefromstring($imageBase64) !== false) {
+                            $ext = strtolower($mimeMatch[1]) === 'jpeg' ? 'jpg' : strtolower($mimeMatch[1]);
+                            $fileName = \Illuminate\Support\Str::uuid() . '.' . $ext;
+                            $imagePath = 'passports/' . $fileName;
+                            \Illuminate\Support\Facades\Storage::disk('local')->put($imagePath, $imageBase64);
+                        }
                     }
 
                     $passenger = $booking->passengers()->create([
@@ -1080,6 +1121,22 @@ class FlightController extends Controller
             )
         ]
     )]
+    /**
+     * Resolve a flight booking owned by the authenticated user (or Admin).
+     */
+    protected function findOwnedFlightBooking(string $uniqueId): ?Booking
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return null;
+        }
+        $query = Booking::where('booking_reference', $uniqueId);
+        if (($user->user_type ?? null) !== 'admin') {
+            $query->where('user_id', $user->id);
+        }
+        return $query->first();
+    }
+
     public function orderTicket(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -1090,11 +1147,11 @@ class FlightController extends Controller
             return $this->apiResponse(true, __('Validation failed.'), $validator->errors(), null, 422);
         }
 
-        // 1. Verify Payment Status
-        $booking = Booking::where('booking_reference', $request->uniqueId)->first();
+        // 1. Verify Ownership & Payment Status
+        $booking = $this->findOwnedFlightBooking($request->uniqueId);
 
         if (!$booking) {
-            return $this->apiResponse(true, __('Booking not found.'), null, null, 404);
+            return $this->apiResponse(true, __('Booking not found or unauthorized.'), null, null, 403);
         }
 
         // Bypass check to allow testing IF needed, otherwise enforce strict check
@@ -1132,8 +1189,9 @@ class FlightController extends Controller
 
                 // Generate Invoice & Send Confirmation Email
                 $voucherPath = $this->invoiceService->generateInvoice($booking);
-                if ($voucherPath && \Illuminate\Support\Facades\Storage::disk('public')->exists($voucherPath)) {
-                    $invoiceContent = base64_encode(\Illuminate\Support\Facades\Storage::disk('public')->get($voucherPath));
+                $absVoucherPath = \App\Services\InvoiceService::resolveAbsolutePath($voucherPath ?: null);
+                if ($absVoucherPath) {
+                    $invoiceContent = base64_encode(file_get_contents($absVoucherPath));
                     Log::info('Invoice Generated Successfully', ['booking_id' => $booking->id]);
                 }
                 $this->sendFlightConfirmationEmail($booking, $voucherPath);
@@ -1213,10 +1271,10 @@ class FlightController extends Controller
             return $this->apiResponse(true, __('Validation failed.'), $validator->errors(), null, 422);
         }
 
-        $booking = Booking::where('booking_reference', $request->uniqueId)->first();
+        $booking = $this->findOwnedFlightBooking($request->uniqueId);
 
         if (!$booking) {
-            return $this->apiResponse(true, __('Booking not found.'), null, null, 404);
+            return $this->apiResponse(true, __('Booking not found or unauthorized.'), null, null, 403);
         }
 
         $result = $this->traveloproService->getTripDetails($request->uniqueId, $booking->id);
@@ -1321,6 +1379,11 @@ class FlightController extends Controller
         if ($validator->fails())
             return $this->apiResponse(true, __('Validation failed.'), $validator->errors(), null, 422);
 
+        $booking = $this->findOwnedFlightBooking($request->uniqueId);
+        if (!$booking) {
+            return $this->apiResponse(true, __('Booking not found or unauthorized.'), null, null, 403);
+        }
+
         $result = $this->traveloproService->addBookingNotes($request->all());
 
         if (isset($result['status']) && $result['status'] === 'error') {
@@ -1362,8 +1425,12 @@ class FlightController extends Controller
         if ($validator->fails())
             return $this->apiResponse(true, __('Validation failed.'), $validator->errors(), null, 422);
 
-        $booking = Booking::where('booking_reference', $request->uniqueId)->first();
-        $result = $this->traveloproService->cancelBooking($request->all(), $booking ? $booking->id : null);
+        $booking = $this->findOwnedFlightBooking($request->uniqueId);
+        if (!$booking) {
+            return $this->apiResponse(true, __('Booking not found or unauthorized.'), null, null, 403);
+        }
+
+        $result = $this->traveloproService->cancelBooking($request->all(), $booking->id);
 
         if (isset($result['status']) && $result['status'] === 'error') {
             return $this->apiResponse(true, $result['message'], $result['details'] ?? null, null, 500);
@@ -1371,13 +1438,10 @@ class FlightController extends Controller
 
         // Update local DB
         try {
-            $booking = Booking::where('booking_reference', $request->uniqueId)->first();
-            if ($booking) {
-                $booking->update([
-                    'status' => 'cancelled',
-                    'updated_at' => now()
-                ]);
-            }
+            $booking->update([
+                'status' => 'cancelled',
+                'updated_at' => now()
+            ]);
         } catch (\Exception $e) {
             Log::error('Failed to update booking status on cancel', ['error' => $e->getMessage()]);
         }
@@ -1683,6 +1747,10 @@ class FlightController extends Controller
         if ($validator->fails())
             return $this->apiResponse(true, __('Validation failed.'), $validator->errors(), null, 422);
 
+        if (!$this->findOwnedFlightBooking($request->uniqueId)) {
+            return $this->apiResponse(true, __('Booking not found or unauthorized.'), null, null, 403);
+        }
+
         $result = $this->traveloproService->refundQuote($request->all());
 
         if (isset($result['status']) && $result['status'] === 'error') {
@@ -1738,6 +1806,10 @@ class FlightController extends Controller
 
         if ($validator->fails())
             return $this->apiResponse(true, __('Validation failed.'), $validator->errors(), null, 422);
+
+        if (!$this->findOwnedFlightBooking($request->uniqueId)) {
+            return $this->apiResponse(true, __('Booking not found or unauthorized.'), null, null, 403);
+        }
 
         $result = $this->traveloproService->refundTicket($request->all());
 
@@ -1806,6 +1878,10 @@ class FlightController extends Controller
         if ($validator->fails())
             return $this->apiResponse(true, __('Validation failed.'), $validator->errors(), null, 422);
 
+        if (!$this->findOwnedFlightBooking($request->uniqueId)) {
+            return $this->apiResponse(true, __('Booking not found or unauthorized.'), null, null, 403);
+        }
+
         $result = $this->traveloproService->reissueQuote($request->all());
 
         if (isset($result['status']) && $result['status'] === 'error') {
@@ -1850,6 +1926,10 @@ class FlightController extends Controller
 
         if ($validator->fails())
             return $this->apiResponse(true, __('Validation failed.'), $validator->errors(), null, 422);
+
+        if (!$this->findOwnedFlightBooking($request->uniqueId)) {
+            return $this->apiResponse(true, __('Booking not found or unauthorized.'), null, null, 403);
+        }
 
         $result = $this->traveloproService->reissueTicket($request->all());
 
@@ -1905,6 +1985,10 @@ class FlightController extends Controller
 
         if ($validator->fails())
             return $this->apiResponse(true, __('Validation failed.'), $validator->errors(), null, 422);
+
+        if (!$this->findOwnedFlightBooking($request->uniqueId)) {
+            return $this->apiResponse(true, __('Booking not found or unauthorized.'), null, null, 403);
+        }
 
         $result = $this->traveloproService->voidQuote($request->all());
 
@@ -1962,6 +2046,10 @@ class FlightController extends Controller
         if ($validator->fails())
             return $this->apiResponse(true, __('Validation failed.'), $validator->errors(), null, 422);
 
+        if (!$this->findOwnedFlightBooking($request->uniqueId)) {
+            return $this->apiResponse(true, __('Booking not found or unauthorized.'), null, null, 403);
+        }
+
         $result = $this->traveloproService->voidTicket($request->all());
 
         if (isset($result['status']) && $result['status'] === 'error') {
@@ -2004,6 +2092,10 @@ class FlightController extends Controller
         if ($validator->fails())
             return $this->apiResponse(true, __('Validation failed.'), $validator->errors(), null, 422);
 
+        if (!$this->findOwnedFlightBooking($request->uniqueId)) {
+            return $this->apiResponse(true, __('Booking not found or unauthorized.'), null, null, 403);
+        }
+
         $result = $this->traveloproService->searchPostTicketStatus($request->all());
 
         if (isset($result['status']) && $result['status'] === 'error') {
@@ -2024,6 +2116,10 @@ class FlightController extends Controller
 
         if ($validator->fails())
             return $this->apiResponse(true, __('Validation failed.'), $validator->errors(), null, 422);
+
+        if (!$this->findOwnedFlightBooking($request->UniqueID)) {
+            return $this->apiResponse(true, __('Booking not found or unauthorized.'), null, null, 403);
+        }
 
         $result = $this->traveloproService->getPostTicketStatus($request->all());
 
