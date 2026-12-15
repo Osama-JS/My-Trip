@@ -233,7 +233,9 @@ document.addEventListener('DOMContentLoaded', function() {
     $('#resetFilterBtn').on('click', function() {
         $('#filterStatus').val('').trigger('change');
         $('#filterAirline').val('').trigger('change');
-        $('#filterDateRange').val('');
+        const fp = document.querySelector('#filterDateRange')?._flatpickr;
+        if (fp) fp.clear();
+        else $('#filterDateRange').val('');
         $('#quickTableSearch').val('');
         flightTable.search('');
         flightTable.reload(true);

@@ -721,7 +721,13 @@ $(document).ready(function() {
     usersTable = $('#users-table').DataTable({
             processing: true,
             serverSide: false,
-            ajax: usersDataUrl,
+            ajax: {
+                url: "{{ route('admin.users.data') }}",
+                data: function (d) {
+                    d.status = $('#filter-status').val();
+                    d.verification = $('#filter-verification').val();
+                }
+            },
             columns: [
                 { data: 'photo' },
                 { data: 'info' },
@@ -754,28 +760,12 @@ $(document).ready(function() {
 
         // Roles select initialization removed temporarily to use native select
 
-        // Instant filter search logic helper
-        function performFilterSearch() {
-            // Status
-            let statusVal = $('#filter-status').val();
-            let statusSearch = statusVal ? (statusVal === 'active' ? '{{ __("Active") }}' : '{{ __("Inactive") }}') : '';
-            usersTable.column(3).search(statusSearch);
-
-            // Verification
-            let verVal = $('#filter-verification').val();
-            let verSearch = verVal ? (verVal === 'verified' ? '{{ __("Verified") }}' : '{{ __("Unverified") }}') : '';
-            usersTable.column(4).search(verSearch);
-
-            // Text search
-            let textVal = $('#custom-search').val();
-            usersTable.search(textVal);
-
-            // Redraw
-            usersTable.draw();
-        }
-
-        $('#filter-status, #filter-verification').on('change', performFilterSearch);
-        $('#custom-search').on('keyup', performFilterSearch);
+        $('#filter-status, #filter-verification').on('change', function () {
+            usersTable.ajax.reload();
+        });
+        $('#custom-search').on('keyup', function () {
+            usersTable.search($(this).val()).draw();
+        });
 
         // Add User Form submit
         $('#addUserForm').on('submit', function (e) {

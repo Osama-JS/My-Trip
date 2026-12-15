@@ -28,10 +28,16 @@ class BankTransferController extends Controller implements HasMiddleware
         return view('admin.bank_transfers.index');
     }
 
-    public function getData()
+    public function getData(Request $request)
     {
         try {
-            $transfers = BankTransfer::with(['user', 'booking.trip'])->latest()->get();
+            $query = BankTransfer::with(['user', 'booking.trip']);
+
+            if ($request->filled('status') && in_array($request->status, ['pending', 'approved', 'rejected'], true)) {
+                $query->where('status', $request->status);
+            }
+
+            $transfers = $query->latest()->get();
 
             $data = $transfers->map(function ($row) {
                 $statusBadge = $row->status === 'approved'

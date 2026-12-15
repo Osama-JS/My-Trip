@@ -248,35 +248,50 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Dynamic city loader for from_country_id
-    $('#from_country_id').on('change', function() {
-        const countryId = $(this).val();
-        const citySelect = $('#from_city_id');
-        citySelect.empty().append('<option value="">{{ app()->getLocale() == "ar" ? "اختر المدينة..." : "Select City..." }}</option>');
-        if (countryId) {
-            $.get(`/admin/cities/by-country/${countryId}`, function(cities) {
-                cities.forEach(function(city) {
-                    citySelect.append(`<option value="${city.id}">${city.name}</option>`);
-                });
-                citySelect.trigger('change');
-            });
+    const cityPlaceholder = @json(app()->getLocale() == 'ar' ? 'اختر المدينة...' : 'Select City...');
+    const citiesByCountryUrl = @json(route('admin.cities.by-country', ':id'));
+
+    function loadCities(countryId, targetSelectId, selectedCityId = null) {
+        const citySelect = $('#' + targetSelectId);
+        citySelect.empty().append($('<option>', { value: '', text: cityPlaceholder }));
+
+        if (!countryId) {
+            citySelect.trigger('change');
+            return;
         }
+
+        $.get(citiesByCountryUrl.replace(':id', countryId), function(cities) {
+            if (Array.isArray(cities)) {
+                cities.forEach(function(city) {
+                    const isSelected = selectedCityId !== null && String(city.id) === String(selectedCityId);
+                    citySelect.append($('<option>', {
+                        value: city.id,
+                        text: city.name || city.title_ar || city.title_en,
+                        selected: isSelected
+                    }));
+                });
+            }
+            citySelect.trigger('change');
+        });
+    }
+
+    $('#from_country_id').on('change', function() {
+        loadCities($(this).val(), 'from_city_id');
     });
 
-    // Dynamic city loader for to_country_id
     $('#to_country_id').on('change', function() {
-        const countryId = $(this).val();
-        const citySelect = $('#to_city_id');
-        citySelect.empty().append('<option value="">{{ app()->getLocale() == "ar" ? "اختر المدينة..." : "Select City..." }}</option>');
-        if (countryId) {
-            $.get(`/admin/cities/by-country/${countryId}`, function(cities) {
-                cities.forEach(function(city) {
-                    citySelect.append(`<option value="${city.id}">${city.name}</option>`);
-                });
-                citySelect.trigger('change');
-            });
-        }
+        loadCities($(this).val(), 'to_city_id');
     });
+
+    const initialFromCountry = $('#from_country_id').val();
+    if (initialFromCountry) {
+        loadCities(initialFromCountry, 'from_city_id', @json(old('from_city_id')));
+    }
+
+    const initialToCountry = $('#to_country_id').val();
+    if (initialToCountry) {
+        loadCities(initialToCountry, 'to_city_id', @json(old('to_city_id')));
+    }
 });
 </script>
 @endpush

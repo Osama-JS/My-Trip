@@ -362,7 +362,7 @@ class SystemHealthService
         return [
             'is_down'       => $isDown,
             'secret'        => $downData['secret'] ?? Setting::get('auth_maintenance_secret', null),
-            'message'       => $downData['message'] ?? null,
+            'message'       => $downData['message'] ?? Setting::get('system_maintenance_message', null),
             'retry'         => $downData['retry'] ?? null,
             'allowed_ips'   => $downData['allowed'] ?? [],
             'activated_at'  => isset($downData['time']) ? date('Y-m-d H:i:s', $downData['time']) : null,

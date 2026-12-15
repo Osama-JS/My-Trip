@@ -420,7 +420,13 @@
     document.addEventListener('DOMContentLoaded', function() {
         usersTable = new V2Table('#users-table', {
             ajax: {
-                url: "{{ route('admin.users.data') }}"
+                url: "{{ route('admin.users.data') }}",
+                data: function() {
+                    return {
+                        status: $('#filter-status').val(),
+                        verification: $('#filter-verification').val()
+                    };
+                }
             },
             searchInput: '#custom-search',
             perPage: 15,
@@ -464,10 +470,7 @@
 
         // Filter button handlers
         $('#applyUserFilter').on('click', function() {
-            let statusVal = $('#filter-status').val();
-            let verVal = $('#filter-verification').val();
-            let combined = (statusVal + ' ' + verVal).trim();
-            usersTable.search(combined);
+            usersTable.reload(true);
             Notify.info('{{ app()->getLocale() == "ar" ? "تم تطبيق الفلترة" : "Filters applied" }}');
         });
 
@@ -476,6 +479,7 @@
             $('#filter-verification').val('').trigger('change');
             $('#custom-search').val('');
             usersTable.search('');
+            usersTable.reload(true);
             Notify.success('{{ app()->getLocale() == "ar" ? "تمت إعادة ضبط الفلاتر" : "Filters reset" }}');
         });
 

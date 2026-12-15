@@ -76,10 +76,10 @@
                             default => 'bg-secondary text-white'
                         };
                     @endphp
-                    <span class="badge {{ $statusClass }} py-2 px-3 rounded-pill d-inline-flex align-items-center gap-2">
+                    <span class="badge {{ $statusClass }} py-2 px-3 rounded-pill d-inline-flex align-items-center gap-2" id="hero-status-badge">
                         <span class="pulse-dot-v2 bg-white"></span>
                         <i class="{{ $health['overview']['icon'] ?? 'fas fa-heartbeat' }}"></i>
-                        {{ $health['overview']['label'] ?? 'Healthy' }}
+                        <span id="hero-status-label">{{ $health['overview']['label'] ?? 'Healthy' }}</span>
                     </span>
                     <span class="badge bg-white bg-opacity-25 text-white">
                         <i class="fa-solid fa-server me-1"></i> Laravel v{{ $health['environment']['laravel_version'] ?? '11' }}
@@ -92,7 +92,7 @@
                     </span>
                 </div>
                 <h2 class="text-white fw-bold mb-1" style="font-size: 1.5rem;">{{ __('System Health & Maintenance Hub') }}</h2>
-                <p class="text-light text-opacity-75 mb-0" style="font-size: 0.88rem;">
+                <p class="text-light text-opacity-75 mb-0" style="font-size: 0.88rem;" id="hero-status-message">
                     {{ $health['overview']['message'] ?? '' }}
                 </p>
             </div>
@@ -122,17 +122,17 @@
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
                         <small class="text-muted d-block mb-1">{{ __('Storage Space (Disk)') }}</small>
-                        <h4 class="fw-bold mb-1 text-main">{{ $health['server']['disk_used'] ?? '0' }} / {{ $health['server']['disk_total'] ?? '0' }}</h4>
+                        <h4 class="fw-bold mb-1 text-main" id="metric-disk-usage">{{ $health['server']['disk_used'] ?? '0' }} / {{ $health['server']['disk_total'] ?? '0' }}</h4>
                     </div>
-                    <span class="badge {{ ($health['server']['disk_used_pct'] ?? 0) > 85 ? 'bg-danger' : 'bg-primary' }} rounded-pill">
+                    <span class="badge {{ ($health['server']['disk_used_pct'] ?? 0) > 85 ? 'bg-danger' : 'bg-primary' }} rounded-pill" id="metric-disk-pct">
                         {{ $health['server']['disk_used_pct'] ?? '0' }}% {{ __('Used') }}
                     </span>
                 </div>
                 <div class="progress mt-3" style="height: 6px; border-radius: 3px;">
-                    <div class="progress-bar {{ ($health['server']['disk_used_pct'] ?? 0) > 85 ? 'bg-danger' : 'bg-primary' }}" style="width: {{ $health['server']['disk_used_pct'] ?? 0 }}%"></div>
+                    <div class="progress-bar {{ ($health['server']['disk_used_pct'] ?? 0) > 85 ? 'bg-danger' : 'bg-primary' }}" id="metric-disk-bar" style="width: {{ $health['server']['disk_used_pct'] ?? 0 }}%"></div>
                 </div>
                 <small class="text-muted d-block mt-2">
-                    <i class="fa-solid fa-circle-check text-success me-1"></i> {{ $health['server']['disk_free'] ?? '0' }} {{ __('Free space available') }}
+                    <i class="fa-solid fa-circle-check text-success me-1"></i> <span id="metric-disk-free">{{ $health['server']['disk_free'] ?? '0' }}</span> {{ __('Free space available') }}
                 </small>
             </div>
         </div>
@@ -143,15 +143,15 @@
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
                         <small class="text-muted d-block mb-1">{{ __('Database Latency') }}</small>
-                        <h4 class="fw-bold mb-1 text-main">{{ $health['database']['latency_ms'] ?? 0 }} <span class="fs-6 text-muted">ms</span></h4>
+                        <h4 class="fw-bold mb-1 text-main" id="metric-db-latency">{{ $health['database']['latency_ms'] ?? 0 }} <span class="fs-6 text-muted">ms</span></h4>
                     </div>
-                    <span class="badge {{ ($health['database']['connected'] ?? false) ? 'bg-success' : 'bg-danger' }} rounded-pill">
+                    <span class="badge {{ ($health['database']['connected'] ?? false) ? 'bg-success' : 'bg-danger' }} rounded-pill" id="metric-db-status">
                         {{ ($health['database']['connected'] ?? false) ? __('Connected') : __('Disconnected') }}
                     </span>
                 </div>
                 <div class="d-flex justify-content-between text-muted small mt-3 pt-2 border-top" style="border-color: var(--border-light) !important;">
-                    <span><i class="fa-solid fa-table me-1"></i> {{ $health['database']['tables_count'] ?? 0 }} {{ __('Tables') }}</span>
-                    <span><i class="fa-solid fa-weight-hanging me-1"></i> {{ $health['database']['size'] ?? '0 MB' }}</span>
+                    <span><i class="fa-solid fa-table me-1"></i> <span id="metric-db-tables">{{ $health['database']['tables_count'] ?? 0 }}</span> {{ __('Tables') }}</span>
+                    <span><i class="fa-solid fa-weight-hanging me-1"></i> <span id="metric-db-size">{{ $health['database']['size'] ?? '0 MB' }}</span></span>
                 </div>
                 <small class="text-muted d-block mt-1">
                     {{ __('Driver:') }} <strong>{{ strtoupper($health['database']['driver'] ?? 'MYSQL') }}</strong>
@@ -165,14 +165,14 @@
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
                         <small class="text-muted d-block mb-1">{{ __('PHP Memory Usage') }}</small>
-                        <h4 class="fw-bold mb-1 text-main">{{ $health['server']['memory_used'] ?? '0 MB' }}</h4>
+                        <h4 class="fw-bold mb-1 text-main" id="metric-memory-used">{{ $health['server']['memory_used'] ?? '0 MB' }}</h4>
                     </div>
                     <span class="badge bg-purple text-dark rounded-pill" style="background: rgba(168,85,247,0.15); color: #7e22ce;">
                         {{ __('Limit:') }} {{ $health['server']['memory_limit'] ?? '256M' }}
                     </span>
                 </div>
                 <div class="d-flex justify-content-between text-muted small mt-3 pt-2 border-top" style="border-color: var(--border-light) !important;">
-                    <span>{{ __('Peak:') }} <strong>{{ $health['server']['memory_peak'] ?? '0 MB' }}</strong></span>
+                    <span>{{ __('Peak:') }} <strong id="metric-memory-peak">{{ $health['server']['memory_peak'] ?? '0 MB' }}</strong></span>
                     <span>{{ $health['server']['timezone'] ?? 'UTC' }}</span>
                 </div>
                 <small class="text-muted d-block mt-1">
@@ -187,16 +187,16 @@
                 <div class="d-flex justify-content-between align-items-start">
                     <div>
                         <small class="text-muted d-block mb-1">{{ __('Queue & Error Status') }}</small>
-                        <h4 class="fw-bold mb-1 text-main {{ ($health['queue']['failed_count'] ?? 0) > 0 ? 'text-danger' : '' }}">
+                        <h4 class="fw-bold mb-1 text-main {{ ($health['queue']['failed_count'] ?? 0) > 0 ? 'text-danger' : '' }}" id="metric-failed-jobs">
                             {{ $health['queue']['failed_count'] ?? 0 }} <span class="fs-6 text-muted">{{ __('Failed') }}</span>
                         </h4>
                     </div>
-                    <span class="badge {{ ($health['logs_summary']['error_count'] ?? 0) > 0 ? 'bg-danger' : 'bg-success' }} rounded-pill">
+                    <span class="badge {{ ($health['logs_summary']['error_count'] ?? 0) > 0 ? 'bg-danger' : 'bg-success' }} rounded-pill" id="metric-log-errors">
                         {{ $health['logs_summary']['error_count'] ?? 0 }} {{ __('Log Errors') }}
                     </span>
                 </div>
                 <div class="d-flex justify-content-between text-muted small mt-3 pt-2 border-top" style="border-color: var(--border-light) !important;">
-                    <span>{{ __('Log Size:') }} <strong>{{ $health['logs_summary']['size'] ?? '0 KB' }}</strong></span>
+                    <span>{{ __('Log Size:') }} <strong id="metric-log-size">{{ $health['logs_summary']['size'] ?? '0 KB' }}</strong></span>
                     <span>{{ __('Driver:') }} {{ $health['queue']['driver'] ?? 'sync' }}</span>
                 </div>
                 <small class="text-muted d-block mt-1">
@@ -228,7 +228,9 @@
             <button class="nav-link font-bold py-2 px-3 border-0" data-bs-toggle="tab" data-bs-target="#tab-logs" type="button" role="tab" style="color: var(--text-muted);">
                 <i class="fa-solid fa-file-code me-2"></i> {{ __('Live Error Logs') }}
                 @if(($health['logs_summary']['error_count'] ?? 0) > 0)
-                    <span class="badge bg-danger rounded-pill ms-1">{{ $health['logs_summary']['error_count'] }}</span>
+                    <span class="badge bg-danger rounded-pill ms-1" id="tab-logs-error-badge">{{ $health['logs_summary']['error_count'] }}</span>
+                @else
+                    <span class="badge bg-danger rounded-pill ms-1 d-none" id="tab-logs-error-badge">0</span>
                 @endif
             </button>
         </li>
@@ -253,7 +255,7 @@
         <div class="tab-pane fade show active" id="tab-overview" role="tabpanel">
             <div class="row g-4">
                 <div class="col-lg-8">
-                    <div class="admin-card p-4">
+                    <div class="admin-card p-4 mb-4">
                         <h6 style="font-weight: 800; color: var(--text-main); margin-bottom: 1.25rem;">
                             <i class="fa-solid fa-network-wired text-primary me-2"></i> {{ __('Critical Platform Services') }}
                         </h6>
@@ -360,6 +362,56 @@
                             </table>
                         </div>
                     </div>
+
+                    <!-- Failed Queue Jobs Card -->
+                    <div class="admin-card p-4" id="failed-jobs-card">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                            <h6 style="font-weight: 800; color: var(--text-main); margin: 0;">
+                                <i class="fa-solid fa-layer-group text-danger me-2"></i> {{ __('Failed Queue Jobs') }}
+                                <span class="badge {{ count($failedJobs) > 0 ? 'bg-danger' : 'bg-success' }} rounded-pill ms-1" id="failed-jobs-count-badge">{{ count($failedJobs) }}</span>
+                            </h6>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-outline-primary btn-sm font-bold" id="btn-retry-failed-jobs" {{ count($failedJobs) === 0 ? 'disabled' : '' }}>
+                                    <i class="fa-solid fa-arrows-rotate me-1"></i> {{ __('Retry All') }}
+                                </button>
+                                <button type="button" class="btn btn-outline-danger btn-sm font-bold" id="btn-flush-failed-jobs" {{ count($failedJobs) === 0 ? 'disabled' : '' }}>
+                                    <i class="fa-solid fa-trash me-1"></i> {{ __('Flush All') }}
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive" id="failed-jobs-table-wrap">
+                            @if(count($failedJobs) > 0)
+                                <table class="table align-middle mb-0" style="width: 100%; font-size: 0.82rem;">
+                                    <thead>
+                                        <tr>
+                                            <th>{{ __('UUID / Queue') }}</th>
+                                            <th>{{ __('Exception') }}</th>
+                                            <th>{{ __('Failed At') }}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach($failedJobs as $job)
+                                            <tr>
+                                                <td>
+                                                    <span class="font-monospace d-block text-main">{{ \Illuminate\Support\Str::limit($job->uuid ?? ('#' . $job->id), 18) }}</span>
+                                                    <small class="text-muted">{{ $job->connection ?? '' }} / {{ $job->queue ?? 'default' }}</small>
+                                                </td>
+                                                <td class="text-danger text-break" style="max-width: 340px;">
+                                                    {{ \Illuminate\Support\Str::limit($job->exception ?? '', 120) }}
+                                                </td>
+                                                <td class="text-muted text-nowrap">{{ $job->failed_at ?? '' }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            @else
+                                <div class="text-center py-3 text-muted small">
+                                    <i class="fa-solid fa-circle-check text-success me-1"></i> {{ __('No failed background jobs recorded.') }}
+                                </div>
+                            @endif
+                        </div>
+                    </div>
                 </div>
 
                 <div class="col-lg-4">
@@ -431,6 +483,9 @@
                         @if($health['maintenance']['is_down'] ?? false)
                             <div class="p-3 mb-3 rounded-3" style="background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.2);">
                                 <strong class="text-main d-block mb-1">{{ __('Site is currently in Maintenance Mode') }}</strong>
+                                @if(!empty($health['maintenance']['message']))
+                                    <p class="text-muted small mb-2">{{ $health['maintenance']['message'] }}</p>
+                                @endif
                                 @if(!empty($health['maintenance']['secret']))
                                     <div class="input-group my-2">
                                         <input type="text" class="form-control form-control-sm" id="bypass-url-input" value="{{ url('/' . $health['maintenance']['secret']) }}" readonly>
@@ -539,7 +594,7 @@
                         <h6 style="font-weight: 800; color: var(--text-main); margin: 0;">
                             <i class="fa-solid fa-file-lines text-danger me-2"></i> {{ __('Application Logs Explorer') }} (laravel.log)
                         </h6>
-                        <small class="text-muted">{{ __('File Size:') }} {{ $health['logs_summary']['size'] ?? '0 KB' }}</small>
+                        <small class="text-muted">{{ __('File Size:') }} <span id="logs-file-size">{{ $health['logs_summary']['size'] ?? '0 KB' }}</span></small>
                     </div>
 
                     <div class="d-flex align-items-center gap-2">
@@ -655,6 +710,56 @@
                             </table>
                         </div>
                     </div>
+
+                    <!-- Failed Queue Jobs Card -->
+                    <div class="admin-card p-4" id="failed-jobs-card">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                            <h6 style="font-weight: 800; color: var(--text-main); margin: 0;">
+                                <i class="fa-solid fa-layer-group text-danger me-2"></i> {{ __('Failed Queue Jobs') }}
+                                <span class="badge {{ count($failedJobs) > 0 ? 'bg-danger' : 'bg-success' }} rounded-pill ms-1" id="failed-jobs-count-badge">{{ count($failedJobs) }}</span>
+                            </h6>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-outline-primary btn-sm font-bold" id="btn-retry-failed-jobs" {{ count($failedJobs) === 0 ? 'disabled' : '' }}>
+                                    <i class="fa-solid fa-arrows-rotate me-1"></i> {{ __('Retry All') }}
+                                </button>
+                                <button type="button" class="btn btn-outline-danger btn-sm font-bold" id="btn-flush-failed-jobs" {{ count($failedJobs) === 0 ? 'disabled' : '' }}>
+                                    <i class="fa-solid fa-trash me-1"></i> {{ __('Flush All') }}
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive" id="failed-jobs-table-wrap">
+                            @if(count($failedJobs) > 0)
+                                <table class="table align-middle mb-0" style="width: 100%; font-size: 0.82rem;">
+                                    <thead>
+                                        <tr>
+                                            <th>{{ __('UUID / Queue') }}</th>
+                                            <th>{{ __('Exception') }}</th>
+                                            <th>{{ __('Failed At') }}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach($failedJobs as $job)
+                                            <tr>
+                                                <td>
+                                                    <span class="font-monospace d-block text-main">{{ \Illuminate\Support\Str::limit($job->uuid ?? ('#' . $job->id), 18) }}</span>
+                                                    <small class="text-muted">{{ $job->connection ?? '' }} / {{ $job->queue ?? 'default' }}</small>
+                                                </td>
+                                                <td class="text-danger text-break" style="max-width: 340px;">
+                                                    {{ \Illuminate\Support\Str::limit($job->exception ?? '', 120) }}
+                                                </td>
+                                                <td class="text-muted text-nowrap">{{ $job->failed_at ?? '' }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            @else
+                                <div class="text-center py-3 text-muted small">
+                                    <i class="fa-solid fa-circle-check text-success me-1"></i> {{ __('No failed background jobs recorded.') }}
+                                </div>
+                            @endif
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -667,7 +772,12 @@
                         <h6 style="font-weight: 800; color: var(--text-main); margin: 0;">
                             <i class="fa-solid fa-network-wired text-primary me-2"></i> {{ __('Suppliers & Third-Party APIs Benchmark') }}
                         </h6>
-                        <small class="text-muted">{{ __('Live latency probes and status across flight/hotel suppliers and gateways.') }}</small>
+                        <small class="text-muted">
+                            {{ __('Live latency probes and status across flight/hotel suppliers and gateways.') }}
+                            <span class="ms-2">
+                                <i class="fa-regular fa-clock me-1"></i>{{ __('Last Probed:') }} <strong id="benchmark-last-probed">{{ $benchmarks['summary']['last_probed_at'] ?? __('Not probed yet') }}</strong>
+                            </span>
+                        </small>
                     </div>
 
                     <button type="button" class="btn btn-primary px-4 font-bold" id="btn-run-benchmark" style="background: var(--primary); border: none;">
@@ -677,29 +787,59 @@
             </div>
 
             <div class="row g-4">
-                <div class="col-lg-6">
-                    <div class="admin-card p-4">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <strong class="text-main"><i class="fa-solid fa-plane text-primary me-2"></i> {{ $benchmarks['flights']['name'] ?? 'Flight API' }}</strong>
-                            <span class="badge bg-success-subtle text-success rounded-pill px-3 py-1 font-bold" id="badge-flights">
-                                {{ $benchmarks['flights']['badge']['label'] ?? 'Online' }}
-                            </span>
+                @php
+                    $primaryBenchCards = [
+                        'flights'   => ['icon' => 'fa-solid fa-plane', 'fallbackName' => 'Flight API'],
+                        'hotels'    => ['icon' => 'fa-solid fa-hotel', 'fallbackName' => 'Hotel API'],
+                        'insurance' => ['icon' => 'fa-solid fa-shield-halved', 'fallbackName' => 'Insurance API'],
+                        'messaging' => ['icon' => 'fa-brands fa-whatsapp', 'fallbackName' => 'Messaging API'],
+                    ];
+                @endphp
+                @foreach($primaryBenchCards as $bKey => $bMeta)
+                    @php $bItem = $benchmarks[$bKey] ?? []; @endphp
+                    <div class="col-lg-6">
+                        <div class="admin-card p-4 h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-3 gap-2">
+                                <strong class="text-main"><i class="{{ $bMeta['icon'] }} text-primary me-2"></i> {{ $bItem['name'] ?? $bMeta['fallbackName'] }}</strong>
+                                <span class="badge {{ $bItem['badge']['class'] ?? 'bg-secondary-subtle text-secondary' }} rounded-pill px-3 py-1 font-bold" id="badge-{{ $bKey }}">
+                                    {{ $bItem['badge']['label'] ?? __('Ready to Probe') }}
+                                </span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h3 class="fw-bold mb-0 text-main" id="latency-{{ $bKey }}">{{ $bItem['latency_ms'] ?? 0 }} <span class="fs-6 text-muted">ms</span></h3>
+                                <span class="badge bg-dark" id="http-{{ $bKey }}">{{ !empty($bItem['http_code']) ? $bItem['http_code'] : 'N/A' }}</span>
+                            </div>
+                            <small class="text-muted d-block font-monospace text-truncate mb-1" dir="ltr">{{ $bItem['endpoint'] ?? '' }}</small>
+                            <small class="text-muted d-block text-break" id="msg-{{ $bKey }}">{{ $bItem['message'] ?? '' }}</small>
                         </div>
-                        <h3 class="fw-bold mb-1 text-main" id="latency-flights">{{ $benchmarks['flights']['latency_ms'] ?? 0 }} <span class="fs-6 text-muted">ms</span></h3>
-                        <small class="text-muted d-block font-monospace text-truncate" id="msg-flights">{{ $benchmarks['flights']['message'] ?? '' }}</small>
                     </div>
-                </div>
+                @endforeach
 
-                <div class="col-lg-6">
+                <div class="col-12">
                     <div class="admin-card p-4">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <strong class="text-main"><i class="fa-solid fa-hotel text-primary me-2"></i> {{ $benchmarks['hotels']['name'] ?? 'Hotel API' }}</strong>
-                            <span class="badge bg-success-subtle text-success rounded-pill px-3 py-1 font-bold" id="badge-hotels">
-                                {{ $benchmarks['hotels']['badge']['label'] ?? 'Online' }}
-                            </span>
+                        <h6 style="font-weight: 800; color: var(--text-main); margin-bottom: 1rem;">
+                            <i class="fa-solid fa-credit-card text-success me-2"></i> {{ __('Payment Gateway Endpoints & Connectivity') }}
+                        </h6>
+                        <div class="row g-3">
+                            @foreach(($benchmarks['payments'] ?? []) as $pKey => $pItem)
+                                <div class="col-lg-4 col-md-6">
+                                    <div class="p-3 border rounded-3 h-100" style="background: var(--bg-body); border-color: var(--border-light) !important;">
+                                        <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
+                                            <strong class="text-main small"><i class="{{ $pItem['icon'] ?? 'fas fa-credit-card' }} text-primary me-1"></i> {{ $pItem['name'] ?? ucfirst($pKey) }}</strong>
+                                            <span class="badge {{ $pItem['badge']['class'] ?? 'bg-secondary-subtle text-secondary' }} rounded-pill px-2 py-1" id="badge-payment-{{ $pKey }}">
+                                                {{ $pItem['badge']['label'] ?? __('Ready to Probe') }}
+                                            </span>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <h5 class="fw-bold mb-0 text-main" id="latency-payment-{{ $pKey }}">{{ $pItem['latency_ms'] ?? 0 }} <span class="fs-6 text-muted">ms</span></h5>
+                                            <span class="badge bg-dark" id="http-payment-{{ $pKey }}">{{ !empty($pItem['http_code']) ? $pItem['http_code'] : 'N/A' }}</span>
+                                        </div>
+                                        <small class="text-muted d-block font-monospace text-truncate mb-1" dir="ltr">{{ $pItem['endpoint'] ?? '' }}</small>
+                                        <small class="text-muted d-block text-break" id="msg-payment-{{ $pKey }}">{{ $pItem['message'] ?? '' }}</small>
+                                    </div>
+                                </div>
+                            @endforeach
                         </div>
-                        <h3 class="fw-bold mb-1 text-main" id="latency-hotels">{{ $benchmarks['hotels']['latency_ms'] ?? 0 }} <span class="fs-6 text-muted">ms</span></h3>
-                        <small class="text-muted d-block font-monospace text-truncate" id="msg-hotels">{{ $benchmarks['hotels']['message'] ?? '' }}</small>
                     </div>
                 </div>
             </div>
@@ -711,132 +851,563 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
 
-    $('#healthTabs button').on('click', function() {
+    $('#healthTabs button').on('click', function () {
         $('#healthTabs button').css({ 'border-bottom': 'none', 'color': 'var(--text-muted)' });
         $(this).css({ 'border-bottom': '2px solid var(--primary)', 'color': 'var(--text-main)' });
     });
 
+    function escapeHtml(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    function notifySuccess(msg) {
+        if (window.Notify) Notify.success(msg);
+        else if (window.Swal) Swal.fire('{{ __("Success") }}', msg, 'success');
+    }
+
+    function notifyError(msg) {
+        if (window.Notify) Notify.error(msg);
+        else if (window.Swal) Swal.fire('{{ __("Error") }}', msg, 'error');
+    }
+
+    async function confirmAction(title, text, confirmText) {
+        if (!window.Swal) return window.confirm(text);
+        const res = await Swal.fire({
+            title: title,
+            text: text,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: confirmText || '{{ __("Confirm") }}',
+            cancelButtonText: '{{ __("Cancel") }}'
+        });
+        return Boolean(res && (res.isConfirmed || res.value));
+    }
+
+    async function safeFetchJson(url, options = {}) {
+        const headers = Object.assign({
+            'X-CSRF-TOKEN': csrfToken,
+            'Accept': 'application/json'
+        }, options.headers || {});
+
+        const response = await fetch(url, Object.assign({}, options, { headers }));
+        const rawText = await response.text();
+        let data = null;
+        try {
+            data = rawText ? JSON.parse(rawText) : {};
+        } catch (e) {
+            throw new Error('HTTP ' + response.status + ': {{ __("Unexpected server response.") }}');
+        }
+
+        if (!response.ok || (data && data.success === false)) {
+            const validationErrors = data && data.errors ? Object.values(data.errors).flat().join(' ') : '';
+            throw new Error((data && data.message) || validationErrors || ('HTTP ' + response.status));
+        }
+
+        return data;
+    }
+
     function logToTerminal(command, output, isError = false) {
         const term = document.getElementById('terminal-output');
+        if (!term) return;
         const color = isError ? 'text-danger' : 'text-success';
-        const timestamp = new Date().toLocaleTimeString();
+        const timestamp = escapeHtml(new Date().toLocaleTimeString());
+        const safeCmd = escapeHtml(command);
+        const safeOut = escapeHtml(output).replace(/\n/g, '<br>');
         const html = `
             <div class="mt-2 border-top border-secondary pt-1">
-                <span class="text-info">[${timestamp}]</span> <span class="${color}">$ php artisan ${command}</span><br>
-                <span class="text-light">${output.replace(/\n/g, '<br>')}</span>
+                <span class="text-info">[${timestamp}]</span> <span class="${color}">$ php artisan ${safeCmd}</span><br>
+                <span class="text-light">${safeOut}</span>
             </div>
         `;
         term.innerHTML = html + term.innerHTML;
     }
 
-    // Execute Maintenance / Cache Action
+    // 1. Execute Maintenance / Cache Action
     document.querySelectorAll('.action-trigger').forEach(el => {
-        el.addEventListener('click', function (e) {
+        el.addEventListener('click', async function (e) {
             e.preventDefault();
             const action = this.getAttribute('data-action');
             if (!action) return;
 
-            fetch("{{ route('admin.system.actions.cache') }}", {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken,
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify({ action: action })
-            })
-            .then(res => res.json())
-            .then(data => {
-                if (data.success) {
-                    if (window.Notify) Notify.success(data.message);
-                    else Swal.fire('{{ __("Success") }}', data.message, 'success');
-                    logToTerminal(action, data.message, false);
-                } else {
-                    if (window.Notify) Notify.error(data.message);
-                    else Swal.fire('{{ __("Error") }}', data.message, 'error');
-                    logToTerminal(action, data.message, true);
+            this.disabled = true;
+            try {
+                const data = await safeFetchJson("{{ route('admin.system.actions.cache') }}", {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: action })
+                });
+                notifySuccess(data.message);
+                logToTerminal(action, data.message, false);
+                if (action === 'queue-retry' || action === 'storage-link') {
+                    setTimeout(() => location.reload(), 900);
                 }
-            });
+            } catch (err) {
+                notifyError(err.message);
+                logToTerminal(action, err.message, true);
+            } finally {
+                this.disabled = false;
+            }
         });
     });
 
-    // Refresh live metrics
+    // 2. Refresh live metrics
     const btnRefresh = document.getElementById('btn-refresh-health');
     if (btnRefresh) {
-        btnRefresh.addEventListener('click', function () {
+        btnRefresh.addEventListener('click', async function () {
             const spinner = document.getElementById('refresh-spinner');
-            spinner.classList.add('fa-spin');
-            
-            fetch("{{ route('admin.system.data') }}")
-                .then(r => r.json())
-                .then(res => {
-                    spinner.classList.remove('fa-spin');
-                    if (res.success) {
-                        if (window.Notify) Notify.success("{{ __('System metrics updated!') }}");
-                        document.getElementById('live-server-time').innerText = res.data.server.server_time;
+            if (spinner) spinner.classList.add('fa-spin');
+            btnRefresh.disabled = true;
+
+            try {
+                const res = await safeFetchJson("{{ route('admin.system.data') }}");
+                const d = res.data || {};
+
+                if (d.server) {
+                    const liveTime = document.getElementById('live-server-time');
+                    if (liveTime) liveTime.textContent = d.server.server_time || '';
+
+                    const diskUsage = document.getElementById('metric-disk-usage');
+                    if (diskUsage) diskUsage.textContent = (d.server.disk_used || '0') + ' / ' + (d.server.disk_total || '0');
+
+                    const diskPct = document.getElementById('metric-disk-pct');
+                    if (diskPct) {
+                        const pct = Number(d.server.disk_used_pct || 0);
+                        diskPct.textContent = pct + '% {{ __("Used") }}';
+                        diskPct.className = 'badge rounded-pill ' + (pct > 85 ? 'bg-danger' : 'bg-primary');
                     }
-                })
-                .catch(() => spinner.classList.remove('fa-spin'));
+
+                    const diskBar = document.getElementById('metric-disk-bar');
+                    if (diskBar) {
+                        const pct = Number(d.server.disk_used_pct || 0);
+                        diskBar.style.width = pct + '%';
+                        diskBar.className = 'progress-bar ' + (pct > 85 ? 'bg-danger' : 'bg-primary');
+                    }
+
+                    const diskFree = document.getElementById('metric-disk-free');
+                    if (diskFree) diskFree.textContent = d.server.disk_free || '0';
+
+                    const memUsed = document.getElementById('metric-memory-used');
+                    if (memUsed) memUsed.textContent = d.server.memory_used || '0 MB';
+
+                    const memPeak = document.getElementById('metric-memory-peak');
+                    if (memPeak) memPeak.textContent = d.server.memory_peak || '0 MB';
+                }
+
+                if (d.database) {
+                    const dbLat = document.getElementById('metric-db-latency');
+                    if (dbLat) dbLat.innerHTML = escapeHtml(d.database.latency_ms ?? 0) + ' <span class="fs-6 text-muted">ms</span>';
+
+                    const dbStat = document.getElementById('metric-db-status');
+                    if (dbStat) {
+                        dbStat.className = 'badge rounded-pill ' + (d.database.connected ? 'bg-success' : 'bg-danger');
+                        dbStat.textContent = d.database.connected ? '{{ __("Connected") }}' : '{{ __("Disconnected") }}';
+                    }
+
+                    const dbTables = document.getElementById('metric-db-tables');
+                    if (dbTables) dbTables.textContent = d.database.tables_count ?? 0;
+
+                    const dbSize = document.getElementById('metric-db-size');
+                    if (dbSize) dbSize.textContent = d.database.size || '0 MB';
+                }
+
+                if (d.queue) {
+                    const failedEl = document.getElementById('metric-failed-jobs');
+                    if (failedEl) {
+                        const fc = Number(d.queue.failed_count || 0);
+                        failedEl.className = 'fw-bold mb-1 text-main ' + (fc > 0 ? 'text-danger' : '');
+                        failedEl.innerHTML = escapeHtml(fc) + ' <span class="fs-6 text-muted">{{ __("Failed") }}</span>';
+                    }
+                }
+
+                if (d.logs_summary) {
+                    const ec = Number(d.logs_summary.error_count || 0);
+                    const logErrEl = document.getElementById('metric-log-errors');
+                    if (logErrEl) {
+                        logErrEl.className = 'badge rounded-pill ' + (ec > 0 ? 'bg-danger' : 'bg-success');
+                        logErrEl.textContent = ec + ' {{ __("Log Errors") }}';
+                    }
+                    const logSizeEl = document.getElementById('metric-log-size');
+                    if (logSizeEl) logSizeEl.textContent = d.logs_summary.size || '0 KB';
+
+                    const logsFileSize = document.getElementById('logs-file-size');
+                    if (logsFileSize) logsFileSize.textContent = d.logs_summary.size || '0 KB';
+
+                    const tabBadge = document.getElementById('tab-logs-error-badge');
+                    if (tabBadge) {
+                        tabBadge.textContent = ec;
+                        tabBadge.classList.toggle('d-none', ec <= 0);
+                    }
+                }
+
+                if (d.overview) {
+                    const heroLabel = document.getElementById('hero-status-label');
+                    if (heroLabel && d.overview.label) heroLabel.textContent = d.overview.label;
+                    const heroMsg = document.getElementById('hero-status-message');
+                    if (heroMsg && d.overview.message) heroMsg.textContent = d.overview.message;
+                }
+
+                notifySuccess("{{ __('System metrics updated!') }}");
+            } catch (err) {
+                notifyError(err.message);
+            } finally {
+                if (spinner) spinner.classList.remove('fa-spin');
+                btnRefresh.disabled = false;
+            }
         });
     }
 
-    // Create DB backup
+    // 3. Maintenance Mode Controls
+    const btnGenSecret = document.getElementById('btn-gen-secret');
+    if (btnGenSecret) {
+        btnGenSecret.addEventListener('click', function () {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+            let token = '';
+            for (let i = 0; i < 16; i++) {
+                token += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            const input = document.getElementById('maintenance-secret-input');
+            if (input) input.value = token;
+        });
+    }
+
+    const btnCopyBypass = document.getElementById('btn-copy-bypass');
+    if (btnCopyBypass) {
+        btnCopyBypass.addEventListener('click', async function () {
+            const input = document.getElementById('bypass-url-input');
+            if (!input) return;
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(input.value);
+                } else {
+                    input.select();
+                    document.execCommand('copy');
+                }
+                notifySuccess('{{ __("Bypass URL copied to clipboard!") }}');
+            } catch (err) {
+                input.select();
+                document.execCommand('copy');
+                notifySuccess('{{ __("Bypass URL copied to clipboard!") }}');
+            }
+        });
+    }
+
+    const formEnableMaint = document.getElementById('form-enable-maintenance');
+    if (formEnableMaint) {
+        formEnableMaint.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const ok = await confirmAction(
+                '{{ __("Enable Maintenance Mode?") }}',
+                '{{ __("Public visitors will see a 503 maintenance screen until disabled.") }}',
+                '{{ __("Enable") }}'
+            );
+            if (!ok) return;
+
+            const submitBtn = formEnableMaint.querySelector('button[type="submit"]');
+            if (submitBtn) submitBtn.disabled = true;
+
+            try {
+                const fd = new FormData(formEnableMaint);
+                const payload = {
+                    status: 'down',
+                    message: fd.get('message') || '',
+                    secret: fd.get('secret') || '',
+                    retry: fd.get('retry') || 60
+                };
+                const data = await safeFetchJson("{{ route('admin.system.actions.maintenance') }}", {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                notifySuccess(data.message + (data.bypass_url ? ' (' + data.bypass_url + ')' : ''));
+                logToTerminal('down --secret=***', data.message, false);
+                setTimeout(() => location.reload(), 1000);
+            } catch (err) {
+                notifyError(err.message);
+                if (submitBtn) submitBtn.disabled = false;
+            }
+        });
+    }
+
+    const btnDisableMaint = document.getElementById('btn-disable-maintenance');
+    if (btnDisableMaint) {
+        btnDisableMaint.addEventListener('click', async function () {
+            btnDisableMaint.disabled = true;
+            try {
+                const data = await safeFetchJson("{{ route('admin.system.actions.maintenance') }}", {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: 'up' })
+                });
+                notifySuccess(data.message);
+                logToTerminal('up', data.message, false);
+                setTimeout(() => location.reload(), 900);
+            } catch (err) {
+                notifyError(err.message);
+                btnDisableMaint.disabled = false;
+            }
+        });
+    }
+
+    // 4. Live Error Logs Filter & Wipe
+    function renderLogsList(logs) {
+        const container = document.getElementById('logs-container');
+        if (!container) return;
+
+        if (!Array.isArray(logs) || logs.length === 0) {
+            container.innerHTML = `
+                <div class="text-center py-5 text-muted">
+                    <i class="fa-regular fa-file-code fs-1 mb-2 d-block text-success"></i>
+                    <strong class="d-block">{{ __('Log file is clean and empty.') }}</strong>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = logs.map(log => `
+            <div class="log-item-v2 level-${escapeHtml(log.level || 'INFO')}">
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-1">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge ${escapeHtml(log.badge || 'bg-danger')} px-2 py-1">${escapeHtml(log.level || 'ERROR')}</span>
+                        <small class="text-muted"><i class="fa-regular fa-clock me-1"></i>${escapeHtml(log.timestamp || '')}</small>
+                    </div>
+                </div>
+                <div class="font-bold text-main mt-1 small text-break">${escapeHtml(log.message || '')}</div>
+            </div>
+        `).join('');
+    }
+
+    const logLevelFilter = document.getElementById('log-level-filter');
+    if (logLevelFilter) {
+        logLevelFilter.addEventListener('change', async function () {
+            const level = this.value || '';
+            const url = "{{ route('admin.system.logs') }}" + (level ? ('?level=' + encodeURIComponent(level)) : '');
+            try {
+                const data = await safeFetchJson(url);
+                renderLogsList(data.logs || []);
+            } catch (err) {
+                notifyError(err.message);
+            }
+        });
+    }
+
+    const btnClearLogs = document.getElementById('btn-clear-logs');
+    if (btnClearLogs) {
+        btnClearLogs.addEventListener('click', async function () {
+            const ok = await confirmAction(
+                '{{ __("Wipe Log File?") }}',
+                '{{ __("This will permanently erase all entries in laravel.log.") }}',
+                '{{ __("Wipe Logs") }}'
+            );
+            if (!ok) return;
+
+            btnClearLogs.disabled = true;
+            try {
+                const data = await safeFetchJson("{{ route('admin.system.logs.clear') }}", {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({})
+                });
+                notifySuccess(data.message);
+                renderLogsList([]);
+                const logErrEl = document.getElementById('metric-log-errors');
+                if (logErrEl) {
+                    logErrEl.className = 'badge bg-success rounded-pill';
+                    logErrEl.textContent = '0 {{ __("Log Errors") }}';
+                }
+                const logSizeEl = document.getElementById('metric-log-size');
+                if (logSizeEl) logSizeEl.textContent = '0 KB';
+                const logsFileSize = document.getElementById('logs-file-size');
+                if (logsFileSize) logsFileSize.textContent = '0 KB';
+                const tabBadge = document.getElementById('tab-logs-error-badge');
+                if (tabBadge) {
+                    tabBadge.textContent = '0';
+                    tabBadge.classList.add('d-none');
+                }
+            } catch (err) {
+                notifyError(err.message);
+            } finally {
+                btnClearLogs.disabled = false;
+            }
+        });
+    }
+
+    // 5. Failed Jobs Buttons (Overview Tab)
+    const btnRetryJobs = document.getElementById('btn-retry-failed-jobs');
+    if (btnRetryJobs) {
+        btnRetryJobs.addEventListener('click', async function () {
+            btnRetryJobs.disabled = true;
+            try {
+                const data = await safeFetchJson("{{ route('admin.system.jobs.retry') }}", {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({})
+                });
+                notifySuccess(data.message);
+                setTimeout(() => location.reload(), 900);
+            } catch (err) {
+                notifyError(err.message);
+                btnRetryJobs.disabled = false;
+            }
+        });
+    }
+
+    const btnFlushJobs = document.getElementById('btn-flush-failed-jobs');
+    if (btnFlushJobs) {
+        btnFlushJobs.addEventListener('click', async function () {
+            const ok = await confirmAction(
+                '{{ __("Flush All Failed Jobs?") }}',
+                '{{ __("All failed job records will be permanently deleted.") }}',
+                '{{ __("Flush") }}'
+            );
+            if (!ok) return;
+
+            btnFlushJobs.disabled = true;
+            try {
+                const data = await safeFetchJson("{{ route('admin.system.jobs.flush') }}", {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({})
+                });
+                notifySuccess(data.message);
+                setTimeout(() => location.reload(), 900);
+            } catch (err) {
+                notifyError(err.message);
+                btnFlushJobs.disabled = false;
+            }
+        });
+    }
+
+    // 6. Backups Hub (DB + Storage ZIP + Delete)
+    async function triggerBackupCreate(type, btn, iconId) {
+        if (!btn) return;
+        const icon = document.getElementById(iconId);
+        btn.disabled = true;
+        if (icon) icon.classList.add('fa-spin');
+
+        try {
+            const data = await safeFetchJson("{{ route('admin.system.backups.create') }}", {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ type: type })
+            });
+            notifySuccess(data.message);
+            setTimeout(() => location.reload(), 900);
+        } catch (err) {
+            notifyError(err.message);
+            btn.disabled = false;
+            if (icon) icon.classList.remove('fa-spin');
+        }
+    }
+
     const btnCreateDb = document.getElementById('btn-create-db-backup');
     if (btnCreateDb) {
-        btnCreateDb.addEventListener('click', function () {
-            btnCreateDb.disabled = true;
-            fetch("{{ route('admin.system.backups.create') }}", {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken,
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify({ type: 'database' })
-            })
-            .then(r => r.json())
-            .then(data => {
-                btnCreateDb.disabled = false;
-                if (data.success) {
-                    if (window.Notify) Notify.success(data.message);
-                    setTimeout(() => location.reload(), 1000);
-                } else {
-                    if (window.Notify) Notify.error(data.message);
-                }
-            });
+        btnCreateDb.addEventListener('click', () => triggerBackupCreate('database', btnCreateDb, 'icon-db-backup'));
+    }
+
+    const btnCreateStorage = document.getElementById('btn-create-storage-backup');
+    if (btnCreateStorage) {
+        btnCreateStorage.addEventListener('click', () => triggerBackupCreate('storage', btnCreateStorage, 'icon-storage-backup'));
+    }
+
+    const backupsTab = document.getElementById('tab-backups');
+    if (backupsTab) {
+        backupsTab.addEventListener('click', async function (e) {
+            const delBtn = e.target.closest('.btn-delete-backup');
+            if (!delBtn) return;
+
+            const filename = delBtn.getAttribute('data-filename');
+            const rowId = delBtn.getAttribute('data-row');
+            if (!filename) return;
+
+            const ok = await confirmAction(
+                '{{ __("Delete Backup?") }}',
+                '{{ __("This backup file will be permanently removed from disk.") }}',
+                '{{ __("Delete") }}'
+            );
+            if (!ok) return;
+
+            delBtn.disabled = true;
+            const deleteUrl = "{{ route('admin.system.backups.delete', ':filename') }}".replace(':filename', encodeURIComponent(filename));
+            try {
+                const data = await safeFetchJson(deleteUrl, { method: 'DELETE' });
+                notifySuccess(data.message);
+                const row = rowId ? document.getElementById(rowId) : null;
+                if (row) row.remove();
+            } catch (err) {
+                notifyError(err.message);
+                delBtn.disabled = false;
+            }
         });
     }
 
-    // Benchmark Run
+    // 7. Benchmark Run (All 7 Services)
+    function updateBenchmarkCard(prefix, item) {
+        if (!item) return;
+        const badgeEl = document.getElementById('badge-' + prefix);
+        if (badgeEl && item.badge) {
+            badgeEl.className = 'badge rounded-pill px-3 py-1 font-bold ' + (item.badge.class || 'bg-secondary-subtle text-secondary');
+            badgeEl.textContent = item.badge.label || '';
+        }
+        const latEl = document.getElementById('latency-' + prefix);
+        if (latEl) {
+            latEl.innerHTML = escapeHtml(item.latency_ms ?? 0) + ' <span class="fs-6 text-muted">ms</span>';
+        }
+        const httpEl = document.getElementById('http-' + prefix);
+        if (httpEl) {
+            httpEl.textContent = item.http_code ? String(item.http_code) : 'N/A';
+        }
+        const msgEl = document.getElementById('msg-' + prefix);
+        if (msgEl) {
+            msgEl.textContent = item.message || '';
+        }
+    }
+
     const btnBench = document.getElementById('btn-run-benchmark');
     if (btnBench) {
-        btnBench.addEventListener('click', function () {
+        btnBench.addEventListener('click', async function () {
+            const icon = document.getElementById('icon-run-benchmark');
             btnBench.disabled = true;
-            fetch("{{ route('admin.system.benchmark.run') }}", {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken,
-                    'Accept': 'application/json'
+            if (icon) icon.classList.add('fa-spin');
+
+            try {
+                const res = await safeFetchJson("{{ route('admin.system.benchmark.run') }}", {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({})
+                });
+                notifySuccess(res.message);
+                const b = res.benchmarks || {};
+
+                updateBenchmarkCard('flights', b.flights);
+                updateBenchmarkCard('hotels', b.hotels);
+                updateBenchmarkCard('insurance', b.insurance);
+                updateBenchmarkCard('messaging', b.messaging);
+
+                if (b.payments) {
+                    Object.keys(b.payments).forEach(pKey => {
+                        updateBenchmarkCard('payment-' + pKey, b.payments[pKey]);
+                    });
                 }
-            })
-            .then(r => r.json())
-            .then(res => {
+
+                const lastProbed = document.getElementById('benchmark-last-probed');
+                if (lastProbed && b.summary && b.summary.last_probed_at) {
+                    lastProbed.textContent = b.summary.last_probed_at;
+                }
+            } catch (err) {
+                notifyError(err.message);
+            } finally {
                 btnBench.disabled = false;
-                if (res.success) {
-                    if (window.Notify) Notify.success(res.message);
-                    const b = res.benchmarks;
-                    if (b.flights) {
-                        document.getElementById('latency-flights').innerHTML = b.flights.latency_ms + ' <span class="fs-6 text-muted">ms</span>';
-                    }
-                    if (b.hotels) {
-                        document.getElementById('latency-hotels').innerHTML = b.hotels.latency_ms + ' <span class="fs-6 text-muted">ms</span>';
-                    }
-                }
-            })
-            .catch(() => { btnBench.disabled = false; });
+                if (icon) icon.classList.remove('fa-spin');
+            }
         });
     }
 });

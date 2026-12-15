@@ -9,6 +9,7 @@ use App\Services\ThirdPartyBenchmarkService;
 use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -46,7 +47,7 @@ class SystemHealthController extends Controller implements HasMiddleware
         $logs = $this->healthService->getParsedLogs(30, $request->get('log_level'));
         $backups = $this->backupService->getBackupsList();
         $backupStats = $this->backupService->getBackupStats();
-        $benchmarks = $this->benchmarkService->benchmarkAll();
+        $benchmarks = Cache::get('system_health_benchmarks') ?: $this->benchmarkService->getInitialBenchmarks();
 
         $failedJobs = [];
         try {
@@ -82,6 +83,7 @@ class SystemHealthController extends Controller implements HasMiddleware
     {
         try {
             $benchmarks = $this->benchmarkService->benchmarkAll();
+            Cache::put('system_health_benchmarks', $benchmarks, now()->addMinutes(15));
 
             return response()->json([
                 'success'    => true,
@@ -128,8 +130,19 @@ class SystemHealthController extends Controller implements HasMiddleware
                     break;
 
                 case 'cache-route':
-                    Artisan::call('route:cache');
-                    $output = Artisan::output() ?: __('Routes cached successfully.');
+                    try {
+                        Artisan::call('route:cache');
+                        $output = Artisan::output() ?: __('Routes cached successfully.');
+                    } catch (\Throwable $routeException) {
+                        if (str_contains($routeException->getMessage(), 'Closure') || str_contains($routeException->getMessage(), 'Unable to prepare route')) {
+                            return response()->json([
+                                'success' => false,
+                                'message' => __('Route caching cannot run because routes/web.php contains Closure routes. Use Cache Config or Clear Views instead.'),
+                                'action'  => $action,
+                            ], 422);
+                        }
+                        throw $routeException;
+                    }
                     break;
 
                 case 'clear-view':
@@ -138,8 +151,19 @@ class SystemHealthController extends Controller implements HasMiddleware
                     break;
 
                 case 'optimize':
-                    Artisan::call('optimize');
-                    $output = Artisan::output() ?: __('Application optimized successfully (Config, Routes, and Views cached).');
+                    Artisan::call('config:cache');
+                    $configOut = trim(Artisan::output());
+                    Artisan::call('view:cache');
+                    $viewOut = trim(Artisan::output());
+                    $routeNote = '';
+                    try {
+                        Artisan::call('route:cache');
+                        $routeNote = trim(Artisan::output());
+                    } catch (\Throwable $routeException) {
+                        $routeNote = __('Route cache skipped (Closure routes detected).');
+                    }
+                    $output = collect([$configOut, $viewOut, $routeNote])->filter()->implode("\n")
+                        ?: __('Application optimized (Config and Views cached).');
                     break;
 
                 case 'optimize-clear':
@@ -150,6 +174,11 @@ class SystemHealthController extends Controller implements HasMiddleware
                 case 'storage-link':
                     Artisan::call('storage:link');
                     $output = Artisan::output() ?: __('Public storage link created/verified successfully.');
+                    break;
+
+                case 'queue-retry':
+                    Artisan::call('queue:retry', ['id' => ['all']]);
+                    $output = Artisan::output() ?: __('All failed jobs queued for retry.');
                     break;
 
                 default:
@@ -200,22 +229,25 @@ class SystemHealthController extends Controller implements HasMiddleware
 
                 Artisan::call('down', $params);
 
-                // Save secret in settings for easy admin retrieval
+                // Save secret & message in settings for easy admin retrieval
                 Setting::set('auth_maintenance_mode', '1');
                 Setting::set('auth_maintenance_secret', $secret);
+                Setting::set('system_maintenance_message', $message);
 
                 $bypassUrl = url('/' . $secret);
 
                 return response()->json([
-                    'success'    => true,
-                    'is_down'    => true,
-                    'secret'     => $secret,
-                    'bypass_url' => $bypassUrl,
-                    'message'    => __('Maintenance mode activated successfully.'),
+                    'success'        => true,
+                    'is_down'        => true,
+                    'secret'         => $secret,
+                    'bypass_url'     => $bypassUrl,
+                    'custom_message' => $message,
+                    'message'        => __('Maintenance mode activated successfully.'),
                 ]);
             } else {
                 Artisan::call('up');
                 Setting::set('auth_maintenance_mode', '0');
+                Setting::set('system_maintenance_message', '');
 
                 return response()->json([
                     'success' => true,

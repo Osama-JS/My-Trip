@@ -47,7 +47,7 @@ class AgentBookingController extends Controller
             $query->whereDate('created_at', $request->date);
         }
 
-        $bookings = $query->latest()->paginate(10);
+        $bookings = $query->latest()->paginate(10)->withQueryString();
 
         $trips = \App\Models\Trip::where('company_id', $company->id)->get();
         $states = [

@@ -217,7 +217,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
     $('#resetHotelFilterBtn').on('click', function() {
         $('#hotelFilterStatus').val('').trigger('change');
-        $('#hotelDateRange').val('');
+        const fp = document.querySelector('#hotelDateRange')?._flatpickr;
+        if (fp) fp.clear();
+        else $('#hotelDateRange').val('');
         $('#hotelFilterKeyword').val('');
         $('#quickHotelSearch').val('');
         hotelTable.search('');

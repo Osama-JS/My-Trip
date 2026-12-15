@@ -378,7 +378,13 @@
     document.addEventListener('DOMContentLoaded', function() {
         subscribersTable = new V2Table('#subscribers-table', {
             ajax: {
-                url: "{{ route('admin.subscribers.data') }}"
+                url: "{{ route('admin.subscribers.data') }}",
+                data: function() {
+                    return {
+                        status: $('#filter-status').val(),
+                        verification: $('#filter-verification').val()
+                    };
+                }
             },
             searchInput: '#custom-search',
             perPage: 15,
@@ -425,10 +431,7 @@
         });
 
         $('#applySubscriberFilter').on('click', function() {
-            let statusVal = $('#filter-status').val();
-            let verVal = $('#filter-verification').val();
-            let combined = (statusVal + ' ' + verVal).trim();
-            subscribersTable.search(combined);
+            subscribersTable.reload(true);
             Notify.info('{{ app()->getLocale() == "ar" ? "تم تطبيق الفلترة" : "Filters applied" }}');
         });
 
@@ -437,6 +440,7 @@
             $('#filter-verification').val('').trigger('change');
             $('#custom-search').val('');
             subscribersTable.search('');
+            subscribersTable.reload(true);
             Notify.success('{{ app()->getLocale() == "ar" ? "تمت إعادة ضبط الفلاتر" : "Filters reset" }}');
         });
 

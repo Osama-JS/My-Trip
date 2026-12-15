@@ -37,7 +37,17 @@ class CompanyController extends Controller implements HasMiddleware
 
     public function getData(Request $request)
     {
-        $companies = Company::all();
+        $query = Company::query();
+
+        if ($request->filled('status')) {
+            if (in_array($request->status, ['active', '1', 1, true], true)) {
+                $query->where('active', true);
+            } elseif (in_array($request->status, ['inactive', '0', 0, false], true)) {
+                $query->where('active', false);
+            }
+        }
+
+        $companies = $query->latest()->get();
         $user = auth()->user();
         $canManage = $user && $user->can('manage companies');
 

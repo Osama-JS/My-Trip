@@ -422,7 +422,12 @@
         CompanysTable = $('#Companys-table').DataTable({
             processing: true,
             serverSide: false,
-            ajax: "{{ parse_url(route('admin.companies.data'), PHP_URL_PATH) }}",
+            ajax: {
+                url: "{{ route('admin.companies.data') }}",
+                data: function (d) {
+                    d.status = $('#filter-status').val();
+                }
+            },
             columns: [
                 { data: 'logo', orderable: false, searchable: false },
                 { data: 'info' },
@@ -487,23 +492,12 @@
             updateCommissionBadge('edit');
         });
 
-        // Instant filter search logic helper
-        function performFilterSearch() {
-            // Status
-            let statusVal = $('#filter-status').val();
-            let statusSearch = statusVal ? (statusVal === 'active' ? '{{ __("Active") }}' : '{{ __("Inactive") }}') : '';
-            CompanysTable.column(4).search(statusSearch);
-
-            // Text search
-            let textVal = $('#custom-search').val();
-            CompanysTable.search(textVal);
-
-            // Redraw
-            CompanysTable.draw();
-        }
-
-        $('#filter-status').on('change', performFilterSearch);
-        $('#custom-search').on('keyup', performFilterSearch);
+        $('#filter-status').on('change', function () {
+            CompanysTable.ajax.reload();
+        });
+        $('#custom-search').on('keyup', function () {
+            CompanysTable.search($(this).val()).draw();
+        });
 
         $('#addCompanyForm').on('submit', function (e) {
             e.preventDefault();

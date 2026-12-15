@@ -172,7 +172,12 @@
         var table = $('#bank-transfers-table').DataTable({
             processing: true,
             serverSide: false,
-            ajax: "{{ parse_url(route('admin.bank-transfers.data'), PHP_URL_PATH) }}",
+            ajax: {
+                url: "{{ route('admin.bank-transfers.data') }}",
+                data: function (d) {
+                    d.status = $('#filter-status').val();
+                }
+            },
             columns: [
                 { data: 'id' },
                 { data: 'user' },
@@ -200,23 +205,12 @@
             order: [[0, 'desc']]
         });
 
-        // Instant filter search logic helper
-        function performFilterSearch() {
-            // Status
-            let statusVal = $('#filter-status').val();
-            let statusSearch = statusVal ? (statusVal === 'pending' ? '{{ __("Pending") }}' : (statusVal === 'approved' ? '{{ __("Approved") }}' : '{{ __("Rejected") }}')) : '';
-            table.column(6).search(statusSearch);
-
-            // Text search
-            let textVal = $('#custom-search').val();
-            table.search(textVal);
-
-            // Redraw
-            table.draw();
-        }
-
-        $('#filter-status').on('change', performFilterSearch);
-        $('#custom-search').on('keyup', performFilterSearch);
+        $('#filter-status').on('change', function () {
+            table.ajax.reload();
+        });
+        $('#custom-search').on('keyup', function () {
+            table.search($(this).val()).draw();
+        });
     });
 </script>
 @endpush

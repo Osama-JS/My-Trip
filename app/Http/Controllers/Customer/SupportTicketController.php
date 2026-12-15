@@ -49,7 +49,7 @@ class SupportTicketController extends Controller
             $query->whereDate('created_at', '<=', $dateTo);
         }
 
-        $tickets = $query->latest('updated_at')->paginate(10);
+        $tickets = $query->latest('updated_at')->paginate(10)->withQueryString();
 
         // Fetch counts for stats boxes
         $stats = [

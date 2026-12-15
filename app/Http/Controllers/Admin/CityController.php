@@ -15,7 +15,8 @@ class CityController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:manage locations|manage cities'),
+            new Middleware('permission:manage locations|manage cities', except: ['byCountry']),
+            new Middleware('permission:manage locations|manage cities|manage trips', only: ['byCountry']),
         ];
     }
      /**

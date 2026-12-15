@@ -326,7 +326,9 @@ function resetAccountForm() {
 }
 
 function editAccount(id) {
-    $.get(`/admin/bank-accounts/${id}/edit`, function(data) {
+    const editUrl = "{{ route('admin.bank-accounts.edit', ':id') }}".replace(':id', id);
+    const updateUrl = "{{ route('admin.bank-accounts.update', ':id') }}".replace(':id', id);
+    $.get(editUrl, function(data) {
         const acc = data.account || data;
         $('#edit_bank_name').val(acc.bank_name);
         $('#edit_beneficiary_name').val(acc.beneficiary_name || acc.account_name);
@@ -343,7 +345,7 @@ function editAccount(id) {
             $('#current_logo_preview').empty();
         }
 
-        $('#editAccountForm').attr('action', `/admin/bank-accounts/${id}`);
+        $('#editAccountForm').attr('action', updateUrl);
         $('#editAccountModal').modal('show');
     }).fail(function() {
         Notify.error('{{ app()->getLocale() == "ar" ? "تعذر جلب بيانات الحساب" : "Failed to load account data" }}');
@@ -351,7 +353,8 @@ function editAccount(id) {
 }
 
 function toggleAccountStatus(id) {
-    $.post(`/admin/bank-accounts/${id}/toggle-active`, { _token: '{{ csrf_token() }}' }, function(res) {
+    const toggleUrl = "{{ route('admin.bank-accounts.toggle-active', ':id') }}".replace(':id', id);
+    $.post(toggleUrl, { _token: '{{ csrf_token() }}' }, function(res) {
         bankAccountsTable.reload();
         Notify.success('{{ app()->getLocale() == "ar" ? "تم تحديث حالة الحساب" : "Account status updated" }}');
     }).fail(function() {
@@ -366,8 +369,9 @@ function deleteAccount(id) {
         confirmButtonText: '{{ app()->getLocale() == "ar" ? "نعم، احذف" : "Yes, Delete" }}'
     }).then(result => {
         if (result.isConfirmed) {
+            const deleteUrl = "{{ route('admin.bank-accounts.destroy', ':id') }}".replace(':id', id);
             $.ajax({
-                url: `/admin/bank-accounts/${id}`,
+                url: deleteUrl,
                 method: 'DELETE',
                 data: { _token: '{{ csrf_token() }}' },
                 success: function() {

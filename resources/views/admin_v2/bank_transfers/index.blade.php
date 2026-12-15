@@ -138,7 +138,12 @@
     document.addEventListener('DOMContentLoaded', function() {
         bankTransfersTable = new V2Table('#bank-transfers-table', {
             ajax: {
-                url: "{{ parse_url(route('admin.bank-transfers.data'), PHP_URL_PATH) }}"
+                url: "{{ parse_url(route('admin.bank-transfers.data'), PHP_URL_PATH) }}",
+                data: function() {
+                    return {
+                        status: $('#filter-status').val()
+                    };
+                }
             },
             searchInput: '#custom-search',
             perPage: 15,
@@ -158,8 +163,7 @@
         });
 
         $('#filter-status').on('change', function() {
-            let val = $(this).val();
-            bankTransfersTable.search(val);
+            bankTransfersTable.reload(true);
         });
 
         $('#refreshTransfersBtn').on('click', function() {

@@ -394,14 +394,31 @@
         applyFilterAndRender() {
             let data = [...this.rawData];
 
-            // 1. Search filter
+            // 1. Search filter (strip HTML tags and exclude non-searchable columns/internal keys)
             if (this.searchTerm) {
                 const term = this.searchTerm;
+                const nonSearchableKeys = new Set();
+                if (Array.isArray(this.options.columns)) {
+                    this.options.columns.forEach((col, idx) => {
+                        if (col && col.searchable === false) {
+                            const colKey = col.key || col.data || `col_${idx}`;
+                            nonSearchableKeys.add(colKey);
+                        }
+                    });
+                }
+
                 data = data.filter(item => {
-                    return Object.values(item).some(val => {
+                    return Object.entries(item).some(([key, val]) => {
+                        if (key === '_domRow' || key === '_index' || key.startsWith('_html_')) return false;
+                        if (nonSearchableKeys.has(key)) return false;
                         if (val === null || val === undefined) return false;
-                        if (typeof val === 'object' && val._domRow) return false;
-                        return String(val).toLowerCase().includes(term);
+                        if (typeof val === 'object') return false;
+                        const plainText = String(val)
+                            .replace(/<[^>]*>/g, ' ')
+                            .replace(/\s+/g, ' ')
+                            .trim()
+                            .toLowerCase();
+                        return plainText.includes(term);
                     });
                 });
             }
@@ -650,11 +667,18 @@
         if (openMenu) {
             openMenu.menu.classList.remove('open');
             openMenu.btn.classList.remove('active');
+            if (openMenu.origParent && openMenu.menu.parentNode === document.body) {
+                openMenu.origParent.appendChild(openMenu.menu);
+            }
             openMenu = null;
         }
     }
 
     function positionMenu(btn, menu) {
+        var origParent = menu.parentNode;
+        if (origParent !== document.body) {
+            document.body.appendChild(menu);
+        }
         menu.style.visibility = 'hidden';
         menu.classList.add('open');
         var r = btn.getBoundingClientRect();
@@ -666,10 +690,11 @@
         menu.style.left = left + 'px';
         menu.style.top = top + 'px';
         menu.style.visibility = '';
+        return origParent;
     }
 
     function compactCell(td) {
-        if (!td || td.dataset.v2Compact || td.querySelector('[data-v2-compact]')) return;
+        if (!td || td.dataset.v2Compact || td.querySelector('[data-v2-compact], .v2-actions-more-wrap')) return;
         var isAr = document.documentElement.lang === 'ar' || document.documentElement.dir === 'rtl';
 
         // CASE 1: Cell contains a Bootstrap dropdown (.dropdown or .dropdown-menu)
@@ -744,18 +769,6 @@
                     wrap.appendChild(moreBtn);
                     wrap.appendChild(menu);
                     container.appendChild(wrap);
-
-                    moreBtn.addEventListener('click', function(e) {
-                        e.stopPropagation();
-                        if (openMenu && openMenu.menu === menu) { closeActionMenu(); return; }
-                        closeActionMenu();
-                        positionMenu(moreBtn, menu);
-                        moreBtn.classList.add('active');
-                        openMenu = { menu: menu, btn: moreBtn };
-                    });
-                    menu.addEventListener('click', function(e) {
-                        if (e.target.closest('a,button')) setTimeout(closeActionMenu, 0);
-                    });
                 }
 
                 td.innerHTML = '';
@@ -837,18 +850,6 @@
         wrap.appendChild(menu);
         container.appendChild(wrap);
         container.classList.add('v2-actions-inline');
-
-        btn.addEventListener('click', function(e) {
-            e.stopPropagation();
-            if (openMenu && openMenu.menu === menu) { closeActionMenu(); return; }
-            closeActionMenu();
-            positionMenu(btn, menu);
-            btn.classList.add('active');
-            openMenu = { menu: menu, btn: btn };
-        });
-        menu.addEventListener('click', function(e) {
-            if (e.target.closest('a,button')) setTimeout(closeActionMenu, 0);
-        });
     }
 
     window.v2CompactActions = function(root) {
@@ -869,12 +870,22 @@
             e.stopPropagation();
             var wrap = btn.closest('.v2-actions-more-wrap');
             var menu = wrap ? wrap.querySelector('.v2-actions-menu') : null;
+            if (!menu && openMenu && openMenu.btn === btn) {
+                closeActionMenu();
+                return;
+            }
             if (!menu) return;
             if (openMenu && openMenu.menu === menu) { closeActionMenu(); return; }
             closeActionMenu();
-            positionMenu(btn, menu);
+            var origParent = positionMenu(btn, menu);
             btn.classList.add('active');
-            openMenu = { menu: menu, btn: btn };
+            openMenu = { menu: menu, btn: btn, origParent: origParent };
+            return;
+        }
+        if (openMenu && e.target.closest('.v2-actions-menu')) {
+            if (e.target.closest('a,button')) {
+                setTimeout(closeActionMenu, 0);
+            }
             return;
         }
         closeActionMenu();
