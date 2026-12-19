@@ -61,6 +61,8 @@ class AppSettingController extends Controller
             'dev_mode_banner_status' => (bool) Setting::get('dev_mode_banner_status', '0'),
             'dev_mode_banner_text' => app()->getLocale() == 'ar' ? Setting::get('dev_mode_banner_text_ar', 'الموقع قيد التطوير والتجربة') : Setting::get('dev_mode_banner_text_en', 'The site is under development and testing'),
             'insurance_enabled' => Setting::get('insurance_enabled', '1') === '1',
+            'booking_operations_lock' => \App\Http\Middleware\CheckBookingOperationsLock::isLocked(),
+            'booking_operations_lock_message' => \App\Http\Middleware\CheckBookingOperationsLock::getMessage(),
             'email_whitelist_enabled' => $whitelist->isEnabled(),
             'email_whitelist_enforce_on_login' => $whitelist->isLoginEnforced(),
             'allowed_email_domains' => $whitelist->getAllowedDomains(),

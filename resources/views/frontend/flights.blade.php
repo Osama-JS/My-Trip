@@ -817,11 +817,25 @@
 
             // Fetch partial results
             fetch(`{{ route('flights.results') }}?${params.toString()}`, {
-                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json, text/html'
+                }
             })
-            .then(res => {
+            .then(async res => {
                 clearTimers();
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                if (!res.ok) {
+                    const contentType = res.headers.get('content-type') || '';
+                    if (res.status === 503 && contentType.includes('application/json')) {
+                        const data = await res.json().catch(() => null);
+                        if (data && data.code === 'OPERATIONS_LOCKED') {
+                            const lockErr = new Error(data.message || '{{ app()->getLocale() == 'ar' ? 'النظام في وضع الصيانة حالياً، عمليات البحث والحجز والدفع متوقفة مؤقتاً.' : 'System is currently under maintenance.' }}');
+                            lockErr.isOperationsLocked = true;
+                            throw lockErr;
+                        }
+                    }
+                    throw new Error(`HTTP ${res.status}`);
+                }
                 return res.text();
             })
             .then(html => {
@@ -960,6 +974,17 @@
         }
 
         function getErrorHTML(err) {
+            if (err && err.isOperationsLocked) {
+                const safeDiv = document.createElement('div');
+                safeDiv.textContent = err.message;
+                const safeMsg = safeDiv.innerHTML;
+                return `<div class="fr-no-results" style="border: 1px solid rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.06);">
+                    <div class="fr-no-results-icon" style="color: #d97706;"><i class="fas fa-shield-alt"></i></div>
+                    <h3>{{ app()->getLocale() == 'ar' ? 'النظام في وضع الصيانة حالياً' : 'System Under Maintenance' }}</h3>
+                    <p style="color:#475569; font-weight:600; max-width:520px; margin:8px auto 0; line-height:1.7;">${safeMsg}</p>
+                </div>`;
+            }
+
             const isTimeout = err && (err.message.includes('504') || err.message.includes('timeout') || err.message.includes('Failed to fetch'));
             const title = isTimeout ? '{{ __('No Flights Found') }}' : '{{ __('Search Error') }}';
             const icon = isTimeout ? 'fa-plane-slash' : 'fa-exclamation-triangle';

@@ -33,6 +33,7 @@ return Application::configure(basePath: dirname(__DIR__))
            'isAdmin' => \App\Http\Middleware\IsAdmin::class,
             'isCustomer' => \App\Http\Middleware\IsCustomer::class,
             'isAgent' => \App\Http\Middleware\IsAgent::class,
+            'operations.lock' => \App\Http\Middleware\CheckBookingOperationsLock::class,
             'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
             'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
             'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,

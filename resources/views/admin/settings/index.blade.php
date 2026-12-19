@@ -487,6 +487,41 @@
                                 </div>
                             </div>
 
+                            <div class="form-section-title mt-4">{{ __('Operations Security Lock (Search, Booking & Payment)') }}</div>
+                            @php
+                                $opsLocked = \App\Models\Setting::get('booking_operations_lock', '0') === '1';
+                            @endphp
+                            <div class="row align-items-start">
+                                <div class="col-md-4 mb-4 form-group">
+                                    <label class="d-block mb-3">{{ __('Security Lock Status') }}</label>
+                                    <div class="maintenance-options">
+                                        <div class="maintenance-option">
+                                            <input type="radio" name="booking_operations_lock" id="ops_lock_off" value="0" {{ !$opsLocked ? 'checked' : '' }}>
+                                            <label for="ops_lock_off">
+                                                <i class="fa fa-lock-open text-success"></i>
+                                                <span>{{ __('Unlocked') }}</span>
+                                            </label>
+                                        </div>
+                                        <div class="maintenance-option">
+                                            <input type="radio" name="booking_operations_lock" id="ops_lock_on" value="1" {{ $opsLocked ? 'checked' : '' }}>
+                                            <label for="ops_lock_on">
+                                                <i class="fa fa-shield-alt text-danger"></i>
+                                                <span>{{ __('Locked') }}</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <small class="text-muted mt-2 d-block">{{ __('Applies to everyone immediately. Dashboards, visitor pages, cancellations, and in-flight payment verifications remain open.') }}</small>
+                                </div>
+                                <div class="col-md-4 mb-4 form-group">
+                                    <label>{{ __('Maintenance Message (Arabic)') }}</label>
+                                    <textarea class="form-control" name="booking_operations_lock_message_ar" rows="2">{{ \App\Models\Setting::get('booking_operations_lock_message_ar', \App\Http\Middleware\CheckBookingOperationsLock::DEFAULT_MESSAGE_AR) }}</textarea>
+                                </div>
+                                <div class="col-md-4 mb-4 form-group">
+                                    <label>{{ __('Maintenance Message (English)') }}</label>
+                                    <textarea class="form-control" name="booking_operations_lock_message_en" rows="2">{{ \App\Models\Setting::get('booking_operations_lock_message_en', \App\Http\Middleware\CheckBookingOperationsLock::DEFAULT_MESSAGE_EN) }}</textarea>
+                                </div>
+                            </div>
+
                             <div class="form-section-title mt-4">{{ __('Login & Register Page Status') }}</div>
                             <div class="row align-items-start">
                                 <div class="col-md-8 mb-4 form-group">

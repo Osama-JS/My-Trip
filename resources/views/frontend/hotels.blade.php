@@ -1383,10 +1383,26 @@ $(document).ready(function() {
                 // Initialize Filtering System
                 initHotelFilters();
             },
-            error: function() {
+            error: function(xhr) {
                 layoutEl.removeClass('has-sidebar');
                 $('#hotelFilterSidebar').hide();
                 $('#hotelsMobileBar').hide();
+
+                const resJson = xhr && xhr.responseJSON ? xhr.responseJSON : null;
+                if (xhr && xhr.status === 503 && resJson && resJson.code === 'OPERATIONS_LOCKED') {
+                    const safeMsg = $('<div>').text(resJson.message || '{{ app()->getLocale() == 'ar' ? 'النظام في وضع الصيانة حالياً، عمليات البحث والحجز والدفع متوقفة مؤقتاً.' : 'System is currently under maintenance.' }}').html();
+                    $('#hotelResults').html(`
+                        <div class="fe-hotel-empty-card" style="border: 1px solid rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.06);">
+                            <div class="fe-hotel-empty-icon" style="color:#d97706;background:rgba(245,158,11,0.14);">
+                                <i class="fas fa-shield-alt"></i>
+                            </div>
+                            <h3>{{ app()->getLocale() == 'ar' ? 'النظام في وضع الصيانة حالياً' : 'System Under Maintenance' }}</h3>
+                            <p style="font-weight:600; max-width:520px; margin:8px auto 0; line-height:1.7;">${safeMsg}</p>
+                        </div>
+                    `);
+                    return;
+                }
+
                 $('#hotelResults').html(`
                     <div class="fe-hotel-empty-card">
                         <div class="fe-hotel-empty-icon" style="color:var(--danger);background:rgba(239,68,68,0.12);">

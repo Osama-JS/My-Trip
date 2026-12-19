@@ -45,6 +45,9 @@ class SettingController extends Controller implements HasMiddleware
                 'maintenance_mode' => 'nullable|in:0,1',
                 'auth_maintenance_mode' => 'nullable|in:0,1',
                 'auth_maintenance_secret' => 'nullable|string|max:100',
+                'booking_operations_lock' => 'nullable|in:0,1',
+                'booking_operations_lock_message_ar' => 'nullable|string|max:1000',
+                'booking_operations_lock_message_en' => 'nullable|string|max:1000',
                 'flight_margin'      => 'nullable|numeric|min:0',
                 'flight_margin_type' => 'nullable|in:percentage,fixed',
                 'hotel_margin'       => 'nullable|numeric|min:0',
@@ -95,9 +98,21 @@ class SettingController extends Controller implements HasMiddleware
                 $data['email_whitelist_domains'] = json_encode($parsed['domains']);
             }
 
+            $prevLock = Setting::get('booking_operations_lock', '0');
+
             // Update text settings
             foreach ($data as $key => $value) {
                 Setting::set($key, $value);
+            }
+
+            if (array_key_exists('booking_operations_lock', $data) && (string) $data['booking_operations_lock'] !== (string) $prevLock) {
+                \App\Services\AuditService::log('settings.booking_operations_lock_changed', null, [
+                    'booking_operations_lock' => (string) $prevLock,
+                ], [
+                    'booking_operations_lock' => (string) $data['booking_operations_lock'],
+                    'message_ar' => $data['booking_operations_lock_message_ar'] ?? Setting::get('booking_operations_lock_message_ar'),
+                    'message_en' => $data['booking_operations_lock_message_en'] ?? Setting::get('booking_operations_lock_message_en'),
+                ]);
             }
 
             // Handle File Uploads

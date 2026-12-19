@@ -29,40 +29,40 @@ Route::get('/trips', [FrontendController::class, 'trips'])->name('trips.index');
 Route::get('/trips/{id}', [FrontendController::class, 'tripDetails'])->name('trips.show');
 // Flight Routes
 Route::get('/flights', [FrontendController::class, 'flights'])->name('flights');
-Route::get('/flights/results', [FrontendController::class, 'flightResults'])->middleware('throttle:supplier-search')->name('flights.results');
-Route::get('/flights/revalidate', [FrontendController::class, 'flightRevalidate'])->middleware('throttle:supplier-search')->name('flights.revalidate');
-Route::post('/flights/fare-rules', [FrontendController::class, 'getFareRules'])->middleware('throttle:supplier-search')->name('flights.fare-rules');
-Route::get('/flights/booking', [FrontendController::class, 'flightBookingForm'])->middleware('throttle:supplier-search')->name('flights.booking.form');
-Route::post('/flights/book', [FrontendController::class, 'processFlightBooking'])->middleware('throttle:payment-action')->name('flights.book.process');
-Route::get('/flights/book/resume', [FrontendController::class, 'resumeFlightBooking'])->name('flights.book.process.resume')->middleware('auth');
-Route::get('/flights/payment/{booking_id}', [FrontendController::class, 'flightSelectPayment'])->name('flights.payment.select')->middleware('auth');
+Route::get('/flights/results', [FrontendController::class, 'flightResults'])->middleware(['operations.lock', 'throttle:supplier-search'])->name('flights.results');
+Route::get('/flights/revalidate', [FrontendController::class, 'flightRevalidate'])->middleware(['operations.lock', 'throttle:supplier-search'])->name('flights.revalidate');
+Route::post('/flights/fare-rules', [FrontendController::class, 'getFareRules'])->middleware(['operations.lock', 'throttle:supplier-search'])->name('flights.fare-rules');
+Route::get('/flights/booking', [FrontendController::class, 'flightBookingForm'])->middleware(['operations.lock', 'throttle:supplier-search'])->name('flights.booking.form');
+Route::post('/flights/book', [FrontendController::class, 'processFlightBooking'])->middleware(['operations.lock', 'throttle:payment-action'])->name('flights.book.process');
+Route::get('/flights/book/resume', [FrontendController::class, 'resumeFlightBooking'])->middleware(['auth', 'operations.lock'])->name('flights.book.process.resume');
+Route::get('/flights/payment/{booking_id}', [FrontendController::class, 'flightSelectPayment'])->middleware(['auth', 'operations.lock'])->name('flights.payment.select');
 Route::get('/airports/search', [FrontendController::class, 'searchAirports'])->name('airports.search');
 
 Route::post('/ocr/passport', [\App\Http\Controllers\OcrController::class, 'scanPassport'])->middleware(['auth', 'throttle:ocr-ai'])->name('ocr.passport');
 
 // Hotel Routes
 Route::get('/hotels', [FrontendController::class, 'hotels'])->name('hotels');
-Route::get('/hotels/results', [FrontendController::class, 'hotelResults'])->middleware('throttle:supplier-search')->name('hotels.results');
-Route::get('/hotels/load-more', [FrontendController::class, 'hotelLoadMore'])->middleware('throttle:supplier-search')->name('hotels.load_more');
-Route::get('/hotels/room-rates', [FrontendController::class, 'hotelRoomRates'])->middleware('throttle:supplier-search')->name('hotels.room_rates');
-Route::get('/hotels/detail/{hotelId}', [FrontendController::class, 'hotelDetails'])->middleware('throttle:supplier-search')->name('hotels.details');
-Route::get('/hotels/revalidate', [FrontendController::class, 'hotelRevalidate'])->middleware('throttle:supplier-search')->name('hotels.revalidate');
-Route::get('/hotels/booking', [FrontendController::class, 'hotelBookingForm'])->middleware('throttle:supplier-search')->name('hotels.booking.form');
-Route::post('/hotels/book', [FrontendController::class, 'processHotelBooking'])->middleware('throttle:payment-action')->name('hotels.book.process');
-Route::get('/hotels/book/resume', [FrontendController::class, 'resumeHotelBooking'])->name('hotels.book.process.resume')->middleware('auth');
-Route::get('/hotels/payment/{booking_id}', [FrontendController::class, 'hotelSelectPayment'])->name('hotels.payment.select')->middleware('auth');
-Route::get('/trips/payment/{booking_id}', [FrontendController::class, 'tripSelectPayment'])->name('trips.payment.select')->middleware('auth');
+Route::get('/hotels/results', [FrontendController::class, 'hotelResults'])->middleware(['operations.lock', 'throttle:supplier-search'])->name('hotels.results');
+Route::get('/hotels/load-more', [FrontendController::class, 'hotelLoadMore'])->middleware(['operations.lock', 'throttle:supplier-search'])->name('hotels.load_more');
+Route::get('/hotels/room-rates', [FrontendController::class, 'hotelRoomRates'])->middleware(['operations.lock', 'throttle:supplier-search'])->name('hotels.room_rates');
+Route::get('/hotels/detail/{hotelId}', [FrontendController::class, 'hotelDetails'])->middleware(['operations.lock', 'throttle:supplier-search'])->name('hotels.details');
+Route::get('/hotels/revalidate', [FrontendController::class, 'hotelRevalidate'])->middleware(['operations.lock', 'throttle:supplier-search'])->name('hotels.revalidate');
+Route::get('/hotels/booking', [FrontendController::class, 'hotelBookingForm'])->middleware(['operations.lock', 'throttle:supplier-search'])->name('hotels.booking.form');
+Route::post('/hotels/book', [FrontendController::class, 'processHotelBooking'])->middleware(['operations.lock', 'throttle:payment-action'])->name('hotels.book.process');
+Route::get('/hotels/book/resume', [FrontendController::class, 'resumeHotelBooking'])->middleware(['auth', 'operations.lock'])->name('hotels.book.process.resume');
+Route::get('/hotels/payment/{booking_id}', [FrontendController::class, 'hotelSelectPayment'])->middleware(['auth', 'operations.lock'])->name('hotels.payment.select');
+Route::get('/trips/payment/{booking_id}', [FrontendController::class, 'tripSelectPayment'])->middleware(['auth', 'operations.lock'])->name('trips.payment.select');
 Route::get('/hotels/cities/search', [FrontendController::class, 'searchHotelCities'])->name('hotels.cities.search');
 
 Route::get('/destinations', [FrontendController::class, 'destinations'])->name('destinations');
 Route::get('/about', [FrontendController::class, 'about'])->name('about');
-Route::get('/search', [FrontendController::class, 'search'])->name('search');
-Route::get('/book-trip/form', [FrontendController::class, 'tripBookingForm'])->name('trips.booking.form');
-Route::post('/book-trip', [FrontendController::class, 'bookTrip'])->name('book.trip');
-Route::get('/book-trip/resume', [FrontendController::class, 'resumeTripBooking'])->name('trips.book.process.resume')->middleware('auth');
+Route::get('/search', [FrontendController::class, 'search'])->middleware('operations.lock')->name('search');
+Route::get('/book-trip/form', [FrontendController::class, 'tripBookingForm'])->middleware('operations.lock')->name('trips.booking.form');
+Route::post('/book-trip', [FrontendController::class, 'bookTrip'])->middleware(['operations.lock', 'throttle:payment-action'])->name('book.trip');
+Route::get('/book-trip/resume', [FrontendController::class, 'resumeTripBooking'])->middleware(['auth', 'operations.lock'])->name('trips.book.process.resume');
 
 // Public Insurance Quote API
-Route::post('/insurance/quote', [\App\Http\Controllers\InsuranceController::class, 'getQuote'])->middleware('throttle:supplier-search')->name('insurance.quote');
+Route::post('/insurance/quote', [\App\Http\Controllers\InsuranceController::class, 'getQuote'])->middleware(['operations.lock', 'throttle:supplier-search'])->name('insurance.quote');
 
 // Guest Profile Completion & Protected Private Files
 Route::middleware('auth')->group(function () {
@@ -89,9 +89,9 @@ Route::get('/status/data', [\App\Http\Controllers\PublicStatusController::class,
 // WEB VIEW PAYMENT ROUTES
 // =============================================================================
 Route::group(['prefix' => 'payments', 'as' => 'payments.web.', 'middleware' => ['throttle:payment-action']], function () {
-    Route::get('/checkout/{booking_id}/{method}', [PaymentWebController::class, 'checkout'])->name('checkout');
-    Route::post('/initiate', [PaymentWebController::class, 'initiateRedirect'])->name('initiate');
-    Route::post('/bank-transfer', [PaymentWebController::class, 'submitBankTransfer'])->name('bank_transfer');
+    Route::get('/checkout/{booking_id}/{method}', [PaymentWebController::class, 'checkout'])->middleware('operations.lock')->name('checkout');
+    Route::post('/initiate', [PaymentWebController::class, 'initiateRedirect'])->middleware('operations.lock')->name('initiate');
+    Route::post('/bank-transfer', [PaymentWebController::class, 'submitBankTransfer'])->middleware('operations.lock')->name('bank_transfer');
     // Public verify endpoint — called from callback_processing.blade.php (no Sanctum token needed)
     Route::post('/verify', [PaymentWebController::class, 'webVerify'])->name('verify');
     Route::get('/success', [PaymentWebController::class, 'success'])->name('success');

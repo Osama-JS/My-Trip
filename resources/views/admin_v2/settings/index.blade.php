@@ -141,6 +141,50 @@
                                     </select>
                                 </div>
                             </div>
+
+                            <!-- Booking Operations Security Lock -->
+                            @php
+                                $opsLocked = \App\Models\Setting::get('booking_operations_lock', '0') === '1';
+                            @endphp
+                            <div class="mt-4 p-4 rounded-xl border" style="background: {{ $opsLocked ? 'rgba(239, 68, 68, 0.06)' : 'var(--bg-input)' }}; border-color: {{ $opsLocked ? 'rgba(239, 68, 68, 0.35)' : 'var(--border-light)' }} !important;">
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                                    <div>
+                                        <h6 class="font-bold mb-1" style="color: var(--text-main);">
+                                            <i class="fa-solid fa-shield-halved {{ $opsLocked ? 'text-danger' : 'text-primary' }} me-1"></i>
+                                            {{ app()->getLocale() == 'ar' ? 'قفل أمان العمليات (البحث والحجز والدفع)' : 'Operations Security Lock (Search, Booking & Payment)' }}
+                                        </h6>
+                                        <small class="text-muted text-xs d-block">
+                                            {{ app()->getLocale() == 'ar'
+                                                ? 'يُطبّق على الجميع فوراً: يوقف البحث والحجز والدفع للطيران والفنادق والبكجات، بينما تظل لوحات التحكم وصفحات الزوار والإلغاءات واستكمال المدفوعات الجارية متاحة.'
+                                                : 'Applies to everyone immediately: pauses search, booking, and new payments for flights, hotels, and packages while keeping dashboards, visitor pages, cancellations, and in-flight payment verifications open.' }}
+                                        </small>
+                                    </div>
+                                    <span class="badge-v2 {{ $opsLocked ? 'badge-danger' : 'badge-success' }}">
+                                        <i class="fa-solid {{ $opsLocked ? 'fa-lock' : 'fa-lock-open' }}"></i>
+                                        {{ $opsLocked
+                                            ? (app()->getLocale() == 'ar' ? 'القفل مفعّل' : 'Lock Active')
+                                            : (app()->getLocale() == 'ar' ? 'العمليات مفتوحة' : 'Operations Open') }}
+                                    </span>
+                                </div>
+
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'حالة قفل الأمان' : 'Security Lock Status' }}</label>
+                                        <select name="booking_operations_lock" class="form-select select2-init">
+                                            <option value="0" {{ !$opsLocked ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'مفتوح (تشغيل البحث والحجز والدفع)' : 'Unlocked (Allow Operations)' }}</option>
+                                            <option value="1" {{ $opsLocked ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'مقفل (إيقاف فوري للبحث والحجز والدفع)' : 'Locked (Pause Operations Immediately)' }}</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'رسالة الصيانة (بالعربية)' : 'Maintenance Message (Arabic)' }}</label>
+                                        <textarea name="booking_operations_lock_message_ar" class="form-control text-xs" rows="2" placeholder="{{ \App\Http\Middleware\CheckBookingOperationsLock::DEFAULT_MESSAGE_AR }}">{{ \App\Models\Setting::get('booking_operations_lock_message_ar', \App\Http\Middleware\CheckBookingOperationsLock::DEFAULT_MESSAGE_AR) }}</textarea>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'رسالة الصيانة (بالإنجليزية)' : 'Maintenance Message (English)' }}</label>
+                                        <textarea name="booking_operations_lock_message_en" class="form-control text-xs" rows="2" placeholder="{{ \App\Http\Middleware\CheckBookingOperationsLock::DEFAULT_MESSAGE_EN }}">{{ \App\Models\Setting::get('booking_operations_lock_message_en', \App\Http\Middleware\CheckBookingOperationsLock::DEFAULT_MESSAGE_EN) }}</textarea>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
 

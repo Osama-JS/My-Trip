@@ -462,6 +462,55 @@
         </style>
     @endif
 
+    @if(\App\Http\Middleware\CheckBookingOperationsLock::isLocked())
+        @php
+            $opsLockMsg = \App\Http\Middleware\CheckBookingOperationsLock::getMessage($locale);
+            $hasDevBanner = \App\Models\Setting::get('dev_mode_banner_status') == '1';
+        @endphp
+        <div class="fe-ops-lock-banner" role="alert" aria-live="assertive">
+            <i class="fas fa-shield-alt"></i>
+            <span>{{ $opsLockMsg }}</span>
+        </div>
+        <style>
+            :root {
+                --fe-ops-banner-h: 40px;
+                --fe-ops-top-offset: {{ $hasDevBanner ? 'var(--fe-dev-banner-h, 40px)' : '0px' }};
+            }
+            body {
+                padding-top: calc({{ $hasDevBanner ? 'var(--fe-dev-banner-h, 40px) + ' : '' }}var(--fe-ops-banner-h)) !important;
+            }
+            .fe-header {
+                top: calc({{ $hasDevBanner ? 'var(--fe-dev-banner-h, 40px) + ' : '' }}var(--fe-ops-banner-h)) !important;
+            }
+            .fe-ops-lock-banner {
+                position: fixed;
+                top: var(--fe-ops-top-offset);
+                left: 0;
+                right: 0;
+                width: 100%;
+                min-height: var(--fe-ops-banner-h);
+                padding: 8px 16px;
+                background: linear-gradient(90deg, #b91c1c, #dc2626);
+                color: #ffffff;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                font-size: 13.5px;
+                font-weight: 700;
+                text-align: center;
+                z-index: 9998;
+                box-shadow: 0 2px 10px rgba(185, 28, 28, 0.28);
+            }
+            @media (max-width: 768px) {
+                .fe-ops-lock-banner {
+                    font-size: 12px;
+                    padding: 6px 12px;
+                }
+            }
+        </style>
+    @endif
+
     {{-- ═══ SCRIPTS ═══ --}}
     <script src="{{ asset('js/jquery.min.js') }}"></script>
     <script src="{{ asset('vendor/select2/js/select2.full.min.js') }}"></script>

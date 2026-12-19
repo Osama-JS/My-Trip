@@ -28,7 +28,7 @@ Route::prefix('v1')->group(function () {
     Route::get('/trips/featured', [\App\Http\Controllers\Api\V1\TripController::class, 'featured']);
     Route::get('/trips', [\App\Http\Controllers\Api\V1\TripController::class, 'index']);
     Route::get('/trips/{id}', [\App\Http\Controllers\Api\V1\TripController::class, 'show']);
-    Route::post('/trips/book', [\App\Http\Controllers\Api\V1\TripController::class, 'book'])->middleware(['auth:sanctum', 'throttle:payment-action']);
+    Route::post('/trips/book', [\App\Http\Controllers\Api\V1\TripController::class, 'book'])->middleware(['auth:sanctum', 'operations.lock', 'throttle:payment-action']);
 
     // My Bookings & Favorites
     Route::middleware('auth:sanctum')->group(function () {
@@ -72,8 +72,8 @@ Route::post('/webhooks/whatsapp', [\App\Http\Controllers\Api\WebhookController::
 
 Route::get('/payment/callback', [PaymentController::class, 'handleCallback'])->name('payment.callback');
 
-// Flight Routes (Rate Limited)
-Route::middleware('throttle:supplier-search')->group(function () {
+// Flight Routes (Rate Limited & Operations Lock)
+Route::middleware(['operations.lock', 'throttle:supplier-search'])->group(function () {
     Route::post('/flights/search', [FlightController::class, 'search']);
     Route::post('/flights/validate-fare', [FlightController::class, 'validateFare']);
     // Available without auth — needed on the booking form before session is established
@@ -83,8 +83,8 @@ Route::middleware('throttle:supplier-search')->group(function () {
 Route::get('/flights/airports', [FlightController::class, 'getAirports']);
 Route::get('/flights/airlines', [FlightController::class, 'getAirlines']);
 
-// Hotel Routes (Rate Limited)
-Route::middleware('throttle:supplier-search')->group(function () {
+// Hotel Routes (Rate Limited & Operations Lock)
+Route::middleware(['operations.lock', 'throttle:supplier-search'])->group(function () {
     Route::post('/hotels/search', [HotelController::class, 'search']);
     Route::post('/hotels/next-page', [HotelController::class, 'nextToken']);
     Route::post('/hotels/filter', [HotelController::class, 'filter']);
@@ -99,15 +99,15 @@ Route::get('/payment/methods', [PaymentController::class, 'methods']);
 
 // Protected Routes
 Route::middleware('auth:sanctum')->group(function () {
-    // Flight Booking Routes (Now Protected & Rate-Limited)
-    Route::post('/flights/book', [FlightController::class, 'book'])->middleware('throttle:payment-action');
-    Route::post('/flights/order-ticket', [FlightController::class, 'orderTicket'])->middleware('throttle:payment-action');
+    // Flight Booking Routes (Now Protected & Rate-Limited; cancel remains open per policy)
+    Route::post('/flights/book', [FlightController::class, 'book'])->middleware(['operations.lock', 'throttle:payment-action']);
+    Route::post('/flights/order-ticket', [FlightController::class, 'orderTicket'])->middleware(['operations.lock', 'throttle:payment-action']);
     Route::post('/flights/trip-details', [FlightController::class, 'getTripDetails']);
     Route::post('/flights/cancel', [FlightController::class, 'cancelBooking'])->middleware('throttle:payment-action')->name('api.flights.cancel');
     Route::post('/flights/post-ticket-status', [FlightController::class, 'getPostTicketStatus'])->name('api.flights.post-ticket-status');
 
-    // Hotel Booking Routes (Protected & Rate-Limited)
-    Route::post('/hotels/book', [HotelController::class, 'book'])->middleware('throttle:payment-action');
+    // Hotel Booking Routes (Protected & Rate-Limited; cancel remains open per policy)
+    Route::post('/hotels/book', [HotelController::class, 'book'])->middleware(['operations.lock', 'throttle:payment-action']);
     Route::post('/hotels/cancel', [HotelController::class, 'cancel'])->middleware('throttle:payment-action');
     Route::post('/hotels/booking-details', [HotelController::class, 'getBookingDetails']);
 
@@ -118,9 +118,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/profile/change-password', [AuthController::class, 'changePassword']);
     Route::post('/update-fcm-token', [AuthController::class, 'updateFcmToken']);
 
-    // Payment Routes
+    // Payment Routes (initiate locked during maintenance; verify stays open for in-flight payments)
     Route::prefix('payment')->middleware('throttle:payment-action')->group(function () {
-        Route::post('/initiate', [PaymentController::class, 'initiate']);
+        Route::post('/initiate', [PaymentController::class, 'initiate'])->middleware('operations.lock');
         Route::post('/verify', [PaymentController::class, 'verify']);
     });
 
@@ -166,5 +166,5 @@ Route::middleware('auth:sanctum')->group(function () {
 });
 
 // Public Insurance Quote API
-Route::post('/insurance/quote', [\App\Http\Controllers\Api\InsuranceApiController::class, 'getQuote'])->middleware('throttle:supplier-search');
+Route::post('/insurance/quote', [\App\Http\Controllers\Api\InsuranceApiController::class, 'getQuote'])->middleware(['operations.lock', 'throttle:supplier-search']);
 
