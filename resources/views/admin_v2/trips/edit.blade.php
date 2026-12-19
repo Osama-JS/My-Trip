@@ -74,11 +74,21 @@
                     <div class="tab-pane fade show active" id="general" role="tabpanel">
                         <div class="row g-3">
                             <div class="col-md-6">
-                                <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'عنوان الرحلة (بالعربية)' : 'Title (Arabic)' }} <span class="text-danger">*</span></label>
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label font-bold text-sm mb-0">{{ app()->getLocale() == 'ar' ? 'عنوان الرحلة (بالعربية)' : 'Title (Arabic)' }} <span class="text-danger">*</span></label>
+                                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 rounded-pill translate-field-btn" data-source="title_ar" data-target="title_en" data-lang="en" style="font-size: 0.72rem; font-weight: 700;">
+                                        <i class="fa-solid fa-language me-1"></i> {{ app()->getLocale() == 'ar' ? 'ترجمة إلى الإنجليزية' : 'To EN' }}
+                                    </button>
+                                </div>
                                 <input type="text" name="title_ar" class="form-control" required value="{{ old('title_ar', $trip->title_ar) }}">
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'عنوان الرحلة (بالإنجليزية)' : 'Title (English)' }} <span class="text-danger">*</span></label>
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label font-bold text-sm mb-0">{{ app()->getLocale() == 'ar' ? 'عنوان الرحلة (بالإنجليزية)' : 'Title (English)' }} <span class="text-danger">*</span></label>
+                                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 rounded-pill translate-field-btn" data-source="title_en" data-target="title_ar" data-lang="ar" style="font-size: 0.72rem; font-weight: 700;">
+                                        <i class="fa-solid fa-language me-1"></i> {{ app()->getLocale() == 'ar' ? 'ترجمة إلى العربية' : 'To AR' }}
+                                    </button>
+                                </div>
                                 <input type="text" name="title_en" class="form-control" required value="{{ old('title_en', $trip->title_en) }}">
                             </div>
                             <div class="col-md-12">
@@ -96,11 +106,21 @@
                                 <small class="text-muted">{{ app()->getLocale() == 'ar' ? 'اضغط Ctrl/Cmd لاختيار عدة تصنيفات' : 'Hold Ctrl/Cmd to select multiple categories' }}</small>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'وصف الرحلة (بالعربية)' : 'Description (Arabic)' }} <span class="text-danger">*</span></label>
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label font-bold text-sm mb-0">{{ app()->getLocale() == 'ar' ? 'وصف الرحلة (بالعربية)' : 'Description (Arabic)' }} <span class="text-danger">*</span></label>
+                                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 rounded-pill translate-field-btn" data-source="description_ar" data-target="description_en" data-lang="en" style="font-size: 0.72rem; font-weight: 700;">
+                                        <i class="fa-solid fa-language me-1"></i> {{ app()->getLocale() == 'ar' ? 'ترجمة إلى الإنجليزية' : 'To EN' }}
+                                    </button>
+                                </div>
                                 <textarea name="description_ar" id="description_ar" class="form-control" rows="5" required>{{ old('description_ar', $trip->description_ar) }}</textarea>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'وصف الرحلة (بالإنجليزية)' : 'Description (English)' }} <span class="text-danger">*</span></label>
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label font-bold text-sm mb-0">{{ app()->getLocale() == 'ar' ? 'وصف الرحلة (بالإنجليزية)' : 'Description (English)' }} <span class="text-danger">*</span></label>
+                                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 rounded-pill translate-field-btn" data-source="description_en" data-target="description_ar" data-lang="ar" style="font-size: 0.72rem; font-weight: 700;">
+                                        <i class="fa-solid fa-language me-1"></i> {{ app()->getLocale() == 'ar' ? 'ترجمة إلى العربية' : 'To AR' }}
+                                    </button>
+                                </div>
                                 <textarea name="description_en" id="description_en" class="form-control" rows="5" required>{{ old('description_en', $trip->description_en) }}</textarea>
                             </div>
                         </div>
@@ -110,27 +130,57 @@
                     <div class="tab-pane fade" id="program" role="tabpanel">
                         <div class="row g-3">
                             <div class="col-md-6">
-                                <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'المشتملات (بالعربية)' : 'Includes (Arabic)' }}</label>
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label font-bold text-sm mb-0">{{ app()->getLocale() == 'ar' ? 'المشتملات (بالعربية)' : 'Includes (Arabic)' }}</label>
+                                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 rounded-pill translate-field-btn" data-source="includes_ar" data-target="includes_en" data-lang="en" style="font-size: 0.72rem; font-weight: 700;">
+                                        <i class="fa-solid fa-language me-1"></i> {{ app()->getLocale() == 'ar' ? 'ترجمة إلى الإنجليزية' : 'To EN' }}
+                                    </button>
+                                </div>
                                 <textarea name="includes_ar" id="includes_ar" class="form-control" rows="4">{{ old('includes_ar', $trip->includes_ar) }}</textarea>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'المشتملات (بالإنجليزية)' : 'Includes (English)' }}</label>
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label font-bold text-sm mb-0">{{ app()->getLocale() == 'ar' ? 'المشتملات (بالإنجليزية)' : 'Includes (English)' }}</label>
+                                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 rounded-pill translate-field-btn" data-source="includes_en" data-target="includes_ar" data-lang="ar" style="font-size: 0.72rem; font-weight: 700;">
+                                        <i class="fa-solid fa-language me-1"></i> {{ app()->getLocale() == 'ar' ? 'ترجمة إلى العربية' : 'To AR' }}
+                                    </button>
+                                </div>
                                 <textarea name="includes_en" id="includes_en" class="form-control" rows="4">{{ old('includes_en', $trip->includes_en) }}</textarea>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'المستثنيات (بالعربية)' : 'Excludes (Arabic)' }}</label>
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label font-bold text-sm mb-0">{{ app()->getLocale() == 'ar' ? 'المستثنيات (بالعربية)' : 'Excludes (Arabic)' }}</label>
+                                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 rounded-pill translate-field-btn" data-source="excludes_ar" data-target="excludes_en" data-lang="en" style="font-size: 0.72rem; font-weight: 700;">
+                                        <i class="fa-solid fa-language me-1"></i> {{ app()->getLocale() == 'ar' ? 'ترجمة إلى الإنجليزية' : 'To EN' }}
+                                    </button>
+                                </div>
                                 <textarea name="excludes_ar" id="excludes_ar" class="form-control" rows="4">{{ old('excludes_ar', $trip->excludes_ar) }}</textarea>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'المستثنيات (بالإنجليزية)' : 'Excludes (English)' }}</label>
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label font-bold text-sm mb-0">{{ app()->getLocale() == 'ar' ? 'المستثنيات (بالإنجليزية)' : 'Excludes (English)' }}</label>
+                                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 rounded-pill translate-field-btn" data-source="excludes_en" data-target="excludes_ar" data-lang="ar" style="font-size: 0.72rem; font-weight: 700;">
+                                        <i class="fa-solid fa-language me-1"></i> {{ app()->getLocale() == 'ar' ? 'ترجمة إلى العربية' : 'To AR' }}
+                                    </button>
+                                </div>
                                 <textarea name="excludes_en" id="excludes_en" class="form-control" rows="4">{{ old('excludes_en', $trip->excludes_en) }}</textarea>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'سياسة الأطفال (بالعربية)' : 'Children Policy (Arabic)' }}</label>
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label font-bold text-sm mb-0">{{ app()->getLocale() == 'ar' ? 'سياسة الأطفال (بالعربية)' : 'Children Policy (Arabic)' }}</label>
+                                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 rounded-pill translate-field-btn" data-source="children_policy_ar" data-target="children_policy_en" data-lang="en" style="font-size: 0.72rem; font-weight: 700;">
+                                        <i class="fa-solid fa-language me-1"></i> {{ app()->getLocale() == 'ar' ? 'ترجمة إلى الإنجليزية' : 'To EN' }}
+                                    </button>
+                                </div>
                                 <textarea name="children_policy_ar" id="children_policy_ar" class="form-control" rows="4">{{ old('children_policy_ar', $trip->children_policy_ar) }}</textarea>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'سياسة الأطفال (بالإنجليزية)' : 'Children Policy (English)' }}</label>
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label font-bold text-sm mb-0">{{ app()->getLocale() == 'ar' ? 'سياسة الأطفال (بالإنجليزية)' : 'Children Policy (English)' }}</label>
+                                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 rounded-pill translate-field-btn" data-source="children_policy_en" data-target="children_policy_ar" data-lang="ar" style="font-size: 0.72rem; font-weight: 700;">
+                                        <i class="fa-solid fa-language me-1"></i> {{ app()->getLocale() == 'ar' ? 'ترجمة إلى العربية' : 'To AR' }}
+                                    </button>
+                                </div>
                                 <textarea name="children_policy_en" id="children_policy_en" class="form-control" rows="4">{{ old('children_policy_en', $trip->children_policy_en) }}</textarea>
                             </div>
                         </div>
@@ -336,6 +386,66 @@
         $('#tripTabs button[data-bs-toggle="pill"]').on('shown.bs.tab', function (e) {
             $('#tripTabs button').removeClass('btn-primary').addClass('btn-outline-secondary');
             $(e.target).removeClass('btn-outline-secondary').addClass('btn-primary');
+        });
+
+        // Bilingual field translation handler
+        const isArEdit = {{ app()->getLocale() == 'ar' ? 'true' : 'false' }};
+        const translateUrl = @json(route('admin.translate'));
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+        document.querySelectorAll('.translate-field-btn').forEach(function(btn) {
+            btn.addEventListener('click', async function() {
+                const sourceName = this.dataset.source;
+                const targetName = this.dataset.target;
+                const targetLang = this.dataset.lang || 'en';
+                const sourceEl = document.querySelector(`[name="${sourceName}"]`);
+                const targetEl = document.querySelector(`[name="${targetName}"]`);
+
+                if (!sourceEl || !targetEl) return;
+
+                const text = (sourceEl.value || '').trim();
+                if (!text) {
+                    if (window.Notify) {
+                        Notify.warning(isArEdit ? 'يرجى كتابة النص في الحقل المقابل أولاً' : 'Please enter text in the source field first');
+                    }
+                    sourceEl.focus();
+                    return;
+                }
+
+                const origHtml = this.innerHTML;
+                this.disabled = true;
+                this.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>' + (isArEdit ? 'جاري الترجمة...' : 'Translating...');
+
+                try {
+                    const res = await fetch(translateUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({ text: text, target: targetLang })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data && data.success) {
+                        targetEl.value = data.translated || '';
+                        targetEl.classList.remove('is-invalid');
+                        targetEl.dispatchEvent(new Event('input', { bubbles: true }));
+                        if (window.Notify) {
+                            Notify.success(isArEdit ? 'تمت الترجمة بنجاح' : 'Translated successfully');
+                        }
+                    } else {
+                        throw new Error((data && data.message) || 'Translation failed');
+                    }
+                } catch (err) {
+                    if (window.Notify) {
+                        Notify.error(isArEdit ? 'تعذر إتمام الترجمة حالياً' : 'Translation failed');
+                    }
+                } finally {
+                    this.disabled = false;
+                    this.innerHTML = origHtml;
+                }
+            });
         });
     });
 </script>
