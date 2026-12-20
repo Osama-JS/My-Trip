@@ -1380,7 +1380,7 @@
             
             <div class="cdash-sidebar-brand">
                 <a href="{{ url('/') }}">
-                    <img src="{{ asset(\App\Models\Setting::get('site_logo', 'images/logo-full.png')) }}" alt="{{ config('app.name') }}">
+                    <img src="{{ asset(\App\Models\Setting::get('site_logo_dark') ?: \App\Models\Setting::get('site_logo', 'images/logo-full.png')) }}" alt="{{ config('app.name') }}">
                 </a>
             </div>
 

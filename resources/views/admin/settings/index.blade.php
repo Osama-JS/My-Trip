@@ -659,6 +659,40 @@
                                 </div>
                                 <div class="col-md-6 mb-4">
                                     <div class="form-group">
+                                        <label><i class="fas fa-sun text-warning me-1"></i> {{ __('Light Mode Logo') }}</label>
+                                        <div class="image-upload-wrapper">
+                                            <div class="image-preview-container" style="background:#ffffff;">
+                                                <img id="logo-light-preview" src="{{ (\App\Models\Setting::get('site_logo_light') ?: \App\Models\Setting::get('site_logo')) ? asset(\App\Models\Setting::get('site_logo_light') ?: \App\Models\Setting::get('site_logo')) : 'https://placehold.co/180x60/ffffff/94a3b8?text=Light+Logo' }}" alt="Light Logo">
+                                            </div>
+                                            <div class="image-upload-controls">
+                                                <label for="site_logo_light_input" class="upload-btn-label">
+                                                    <i class="fa fa-camera"></i> {{ __('Change Light Logo') }}
+                                                </label>
+                                                <input type="file" id="site_logo_light_input" name="site_logo_light" class="file-input-hidden" data-preview="#logo-light-preview" accept="image/*">
+                                                <span class="upload-info-text">{{ __('Shown on light backgrounds (Max 2MB)') }}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 mb-4">
+                                    <div class="form-group">
+                                        <label><i class="fas fa-moon text-primary me-1"></i> {{ __('Dark Mode Logo') }}</label>
+                                        <div class="image-upload-wrapper">
+                                            <div class="image-preview-container" style="background:#0f172a;">
+                                                <img id="logo-dark-preview" src="{{ (\App\Models\Setting::get('site_logo_dark') ?: \App\Models\Setting::get('site_logo')) ? asset(\App\Models\Setting::get('site_logo_dark') ?: \App\Models\Setting::get('site_logo')) : 'https://placehold.co/180x60/0f172a/cbd5e1?text=Dark+Logo' }}" alt="Dark Logo">
+                                            </div>
+                                            <div class="image-upload-controls">
+                                                <label for="site_logo_dark_input" class="upload-btn-label">
+                                                    <i class="fa fa-camera"></i> {{ __('Change Dark Logo') }}
+                                                </label>
+                                                <input type="file" id="site_logo_dark_input" name="site_logo_dark" class="file-input-hidden" data-preview="#logo-dark-preview" accept="image/*">
+                                                <span class="upload-info-text">{{ __('Shown on dark backgrounds (Max 2MB)') }}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 mb-4">
+                                    <div class="form-group">
                                         <label>{{ __('Favicon Icon') }}</label>
                                         <div class="image-upload-wrapper">
                                             <div class="image-preview-container" style="max-width: 120px; height: 120px;">

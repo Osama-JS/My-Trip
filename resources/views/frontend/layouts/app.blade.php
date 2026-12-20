@@ -1,6 +1,9 @@
 @php $locale = app()->getLocale(); @endphp
 @php
-    $footerLogo = \App\Models\Setting::get('site_logo');
+    $defaultLogo = \App\Models\Setting::get('site_logo');
+    $siteLogoLight = \App\Models\Setting::get('site_logo_light') ?: $defaultLogo;
+    $siteLogoDark = \App\Models\Setting::get('site_logo_dark') ?: $defaultLogo;
+    $footerLogo = $siteLogoDark ?: $siteLogoLight;
     $siteName = \App\Models\Setting::get('site_name_' . app()->getLocale(), config('app.name'));
     $siteDescription = \App\Models\Setting::get('site_description_' . app()->getLocale(), config('app.name'));
 @endphp
@@ -45,6 +48,11 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
 
     @stack('styles')
+    <style>
+        .fe-logo-dark { display: none; }
+        [data-theme="dark"] .fe-logo-light { display: none; }
+        [data-theme="dark"] .fe-logo-dark { display: inline-block; }
+    </style>
 </head>
 
 <body class="frontend-body {{ $locale == 'ar' ? 'rtl' : 'ltr' }}" dir="{{ $locale == 'ar' ? 'rtl' : 'ltr' }}">
@@ -55,8 +63,10 @@
             {{-- Logo --}}
             <a href="{{ route('home') }}" class="fe-logo">
                 <div class="fe-logo-icon">
-                    @if($footerLogo)
-                        <img src="{{ asset($footerLogo) }}" alt="{{ $siteName }}"
+                    @if($siteLogoLight || $siteLogoDark)
+                        <img src="{{ asset($siteLogoLight) }}" alt="{{ $siteName }}" class="fe-logo-light"
+                            style="height: 32px; width: auto; object-fit: contain;">
+                        <img src="{{ asset($siteLogoDark) }}" alt="{{ $siteName }}" class="fe-logo-dark"
                             style="height: 32px; width: auto; object-fit: contain;">
                     @else
                         <i class="fas fa-plane"></i>
@@ -73,8 +83,10 @@
                 <div class="fe-nav-header-mobile">
                     <div class="fe-logo">
                         <div class="fe-logo-icon">
-                            @if($footerLogo)
-                                <img src="{{ asset($footerLogo) }}" alt="{{ $siteName }}"
+                            @if($siteLogoLight || $siteLogoDark)
+                                <img src="{{ asset($siteLogoLight) }}" alt="{{ $siteName }}" class="fe-logo-light"
+                                    style="height: 32px; width: auto; object-fit: contain;">
+                                <img src="{{ asset($siteLogoDark) }}" alt="{{ $siteName }}" class="fe-logo-dark"
                                     style="height: 32px; width: auto; object-fit: contain;">
                             @else
                                 <i class="fas fa-plane"></i>

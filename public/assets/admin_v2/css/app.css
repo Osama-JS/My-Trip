@@ -160,6 +160,18 @@ body {
     font-size: 1.4rem;
 }
 
+.sidebar-logo-dark {
+    display: none;
+}
+
+[data-theme="dark"] .sidebar-logo-light {
+    display: none;
+}
+
+[data-theme="dark"] .sidebar-logo-dark {
+    display: inline-block;
+}
+
 .sidebar-menu {
     list-style: none;
     padding: 1rem 0.65rem;

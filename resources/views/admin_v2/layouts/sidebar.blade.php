@@ -1,9 +1,20 @@
 <aside class="admin-sidebar">
     <!-- Sidebar Header / Brand Logo -->
+    @php
+        $sidebarDefaultLogo = \App\Models\Setting::get('site_logo');
+        $sidebarLightLogo = \App\Models\Setting::get('site_logo_light') ?: $sidebarDefaultLogo;
+        $sidebarDarkLogo = \App\Models\Setting::get('site_logo_dark') ?: $sidebarDefaultLogo;
+    @endphp
     <div class="sidebar-header">
-        <a href="{{ route('admin.dashboard') }}" class="sidebar-brand">
-            <i class="fa-solid fa-plane-departure"></i>
-            <span>{{ config('app.name', 'My-Trip') }} <small style="font-size: 0.65rem; background: var(--primary-light); color: var(--primary); padding: 2px 6px; border-radius: 4px; font-weight: 800;">v2</small></span>
+        <a href="{{ route('admin.dashboard') }}" class="sidebar-brand" style="display:flex; align-items:center; gap:0.6rem;">
+            @if($sidebarLightLogo || $sidebarDarkLogo)
+                <img src="{{ asset($sidebarLightLogo) }}" alt="{{ config('app.name', 'My-Trip') }}" class="sidebar-logo-img sidebar-logo-light" style="height: 36px; max-width: 155px; width: auto; object-fit: contain;">
+                <img src="{{ asset($sidebarDarkLogo) }}" alt="{{ config('app.name', 'My-Trip') }}" class="sidebar-logo-img sidebar-logo-dark" style="height: 36px; max-width: 155px; width: auto; object-fit: contain;">
+            @else
+                <i class="fa-solid fa-plane-departure"></i>
+                <span>{{ config('app.name', 'My-Trip') }}</span>
+            @endif
+            <small style="font-size: 0.65rem; background: var(--primary-light); color: var(--primary); padding: 2px 6px; border-radius: 4px; font-weight: 800;">v2</small>
         </a>
     </div>
 

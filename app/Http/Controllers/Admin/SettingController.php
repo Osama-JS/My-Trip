@@ -29,7 +29,9 @@ class SettingController extends Controller implements HasMiddleware
         try {
             // Validate request data
             $request->validate([
-                'site_logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
+                'site_logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
+                'site_logo_light' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
+                'site_logo_dark' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
                 'site_favicon' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,ico|max:1024',
                 'about_story_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
                 'contact_email' => 'nullable|email',
@@ -66,7 +68,7 @@ class SettingController extends Controller implements HasMiddleware
                 'email_whitelist_domains'          => 'nullable|string|max:5000',
             ]);
 
-            $data = $request->except(['_token', 'site_logo', 'site_favicon', 'about_story_image']);
+            $data = $request->except(['_token', 'site_logo', 'site_logo_light', 'site_logo_dark', 'site_favicon', 'about_story_image']);
 
             if (
                 $request->has('email_whitelist_enabled')
@@ -117,6 +119,8 @@ class SettingController extends Controller implements HasMiddleware
 
             // Handle File Uploads
             $logoPath = $this->handleFileUpload($request, 'site_logo');
+            $logoLightPath = $this->handleFileUpload($request, 'site_logo_light');
+            $logoDarkPath = $this->handleFileUpload($request, 'site_logo_dark');
             $faviconPath = $this->handleFileUpload($request, 'site_favicon');
             $aboutStoryImagePath = $this->handleFileUpload($request, 'about_story_image');
 
@@ -125,6 +129,8 @@ class SettingController extends Controller implements HasMiddleware
                     'success' => true,
                     'message' => __('Settings updated successfully!'),
                     'logo_url' => $logoPath ? asset($logoPath) : null,
+                    'logo_light_url' => $logoLightPath ? asset($logoLightPath) : null,
+                    'logo_dark_url' => $logoDarkPath ? asset($logoDarkPath) : null,
                     'favicon_url' => $faviconPath ? asset($faviconPath) : null,
                     'about_story_image_url' => $aboutStoryImagePath ? asset($aboutStoryImagePath) : null,
                 ]);

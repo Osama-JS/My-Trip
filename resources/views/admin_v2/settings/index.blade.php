@@ -190,17 +190,51 @@
 
                     <!-- 2. Logo & Media -->
                     <div class="tab-pane fade" id="media" role="tabpanel">
+                        @php
+                            $defaultLogo = \App\Models\Setting::get('site_logo');
+                            $lightLogo = \App\Models\Setting::get('site_logo_light') ?: $defaultLogo;
+                            $darkLogo = \App\Models\Setting::get('site_logo_dark') ?: $defaultLogo;
+                        @endphp
                         <div class="row g-4">
-                            <div class="col-md-6">
+                            <!-- Light Mode Logo -->
+                            <div class="col-md-4">
                                 <div class="p-4 rounded-xl border text-center h-100" style="background: var(--bg-input); border-color: var(--border-light) !important;">
                                     <label class="form-label font-bold mb-3 d-block text-sm" style="color: var(--text-main);">
-                                        <i class="fa-solid fa-image me-1 text-primary"></i> {{ app()->getLocale() == 'ar' ? 'شعار المنصة (Logo)' : 'Platform Logo' }}
+                                        <i class="fa-solid fa-sun me-1 text-warning"></i> {{ app()->getLocale() == 'ar' ? 'شعار الوضع النهاري (Light)' : 'Light Mode Logo' }}
+                                    </label>
+                                    <div class="d-flex align-items-center justify-content-center p-3 mb-3 rounded-lg border mx-auto" style="width: 220px; height: 90px; background: #ffffff; border-color: #e2e8f0 !important;">
+                                        <img id="logo-light-preview" src="{{ $lightLogo ? asset($lightLogo) : asset('images/logo.png') }}" class="img-fluid" style="max-height: 100%; max-width: 100%; object-fit: contain;" alt="Light Mode Logo">
+                                    </div>
+                                    <input type="file" name="site_logo_light" class="form-control text-xs" accept="image/*" onchange="previewImage(this, '#logo-light-preview')">
+                                    <small class="text-muted text-xs mt-2 d-block">{{ app()->getLocale() == 'ar' ? 'يظهر على الخلفية الفاتحة (PNG/SVG/WebP بخلفية شفافة)' : 'Shown on light backgrounds (PNG/SVG/WebP)' }}</small>
+                                </div>
+                            </div>
+
+                            <!-- Dark Mode Logo -->
+                            <div class="col-md-4">
+                                <div class="p-4 rounded-xl border text-center h-100" style="background: var(--bg-input); border-color: var(--border-light) !important;">
+                                    <label class="form-label font-bold mb-3 d-block text-sm" style="color: var(--text-main);">
+                                        <i class="fa-solid fa-moon me-1 text-primary"></i> {{ app()->getLocale() == 'ar' ? 'شعار الوضع الليلي (Dark)' : 'Dark Mode Logo' }}
+                                    </label>
+                                    <div class="d-flex align-items-center justify-content-center p-3 mb-3 rounded-lg border mx-auto" style="width: 220px; height: 90px; background: #0f172a; border-color: #334155 !important;">
+                                        <img id="logo-dark-preview" src="{{ $darkLogo ? asset($darkLogo) : asset('images/logo.png') }}" class="img-fluid" style="max-height: 100%; max-width: 100%; object-fit: contain;" alt="Dark Mode Logo">
+                                    </div>
+                                    <input type="file" name="site_logo_dark" class="form-control text-xs" accept="image/*" onchange="previewImage(this, '#logo-dark-preview')">
+                                    <small class="text-muted text-xs mt-2 d-block">{{ app()->getLocale() == 'ar' ? 'يظهر على الخلفية الداكنة والوضع الليلي' : 'Shown on dark backgrounds and dark mode' }}</small>
+                                </div>
+                            </div>
+
+                            <!-- Default Fallback Logo -->
+                            <div class="col-md-4">
+                                <div class="p-4 rounded-xl border text-center h-100" style="background: var(--bg-input); border-color: var(--border-light) !important;">
+                                    <label class="form-label font-bold mb-3 d-block text-sm" style="color: var(--text-main);">
+                                        <i class="fa-solid fa-image me-1 text-info"></i> {{ app()->getLocale() == 'ar' ? 'الشعار الافتراضي (الاحتياطي)' : 'Default Fallback Logo' }}
                                     </label>
                                     <div class="d-flex align-items-center justify-content-center p-3 mb-3 rounded-lg border mx-auto" style="width: 220px; height: 90px; background: var(--bg-card); border-color: var(--border-light) !important;">
-                                        <img id="logo-preview" src="{{ \App\Models\Setting::get('site_logo') ? asset(\App\Models\Setting::get('site_logo')) : asset('images/logo.png') }}" class="img-fluid" style="max-height: 100%; max-width: 100%; object-fit: contain;" alt="Logo">
+                                        <img id="logo-preview" src="{{ $defaultLogo ? asset($defaultLogo) : asset('images/logo.png') }}" class="img-fluid" style="max-height: 100%; max-width: 100%; object-fit: contain;" alt="Logo">
                                     </div>
                                     <input type="file" name="site_logo" class="form-control text-xs" accept="image/*" onchange="previewImage(this, '#logo-preview')">
-                                    <small class="text-muted text-xs mt-2 d-block">{{ app()->getLocale() == 'ar' ? 'يفضل مقاس 240x80 بصيغة PNG بخلفية شفافة' : 'Recommended 240x80 PNG with transparent background' }}</small>
+                                    <small class="text-muted text-xs mt-2 d-block">{{ app()->getLocale() == 'ar' ? 'يُستخدم كخيار احتياطي إذا لم يُرفع شعار خاص بالوضع' : 'Used as fallback if mode-specific logo is empty' }}</small>
                                 </div>
                             </div>
 
