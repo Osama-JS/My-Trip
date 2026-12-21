@@ -4376,37 +4376,56 @@ html[data-theme="dark"] .fe-btn-outline:hover {
     }
 }
 
-/* ═══ MOBILE BOTTOM NAVIGATION BAR (Floating Bubble Mockup Style) ═══ */
+/* ═══ MOBILE BOTTOM NAVIGATION BAR (Full-Width Flush + Sliding Bubble) ═══ */
 @media (max-width: 768px) {
     body.frontend-body {
-        padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+        padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
     }
 
     .fe-scroll-top {
-        bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important;
+        bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
     }
 
     .fe-bottom-bar-wrap {
         display: block;
         position: fixed;
-        left: 12px;
-        right: 12px;
-        bottom: max(10px, env(safe-area-inset-bottom, 0px));
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
         z-index: 1200;
-        pointer-events: none;
     }
 
     .fe-bottom-bar {
-        pointer-events: auto;
         display: grid;
         grid-template-columns: repeat(5, minmax(0, 1fr));
         align-items: end;
+        width: 100%;
         background: #ffffff;
-        border-radius: 22px;
-        height: 66px;
-        padding: 0 6px 8px;
-        box-shadow: 0 12px 34px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(226, 232, 240, 0.75);
+        border-radius: 18px 18px 0 0;
+        min-height: 64px;
+        padding: 0 4px calc(8px + env(safe-area-inset-bottom, 0px));
+        box-shadow: 0 -6px 26px rgba(15, 23, 42, 0.1), 0 -1px 0 rgba(226, 232, 240, 0.9);
         position: relative;
+        direction: inherit;
+    }
+
+    /* Single shared sliding circular bubble */
+    .fe-bottom-indicator {
+        position: absolute;
+        top: -24px;
+        left: 0;
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        background: #ffffff;
+        border: 5px solid var(--primary);
+        box-shadow: 0 8px 20px rgba(37, 99, 235, 0.28);
+        pointer-events: none;
+        opacity: 0;
+        z-index: 1;
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+        will-change: transform;
     }
 
     .fe-bottom-item {
@@ -4414,15 +4433,16 @@ html[data-theme="dark"] .fe-btn-outline:hover {
         flex-direction: column;
         align-items: center;
         justify-content: flex-end;
-        height: 100%;
+        height: 56px;
         gap: 3px;
         text-decoration: none !important;
         color: #64748b;
-        font-size: 0.67rem;
+        font-size: 0.68rem;
         font-weight: 600;
         position: relative;
+        z-index: 2;
         -webkit-tap-highlight-color: transparent;
-        transition: color 0.2s ease;
+        transition: color 0.22s ease;
     }
 
     .fe-bottom-bubble {
@@ -4434,12 +4454,15 @@ html[data-theme="dark"] .fe-btn-outline:hover {
         border-radius: 50%;
         background: transparent;
         color: #64748b;
-        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.24s ease, box-shadow 0.24s ease, color 0.2s ease;
+        transform: translateY(0);
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.22s ease;
+        will-change: transform;
     }
 
     .fe-bottom-bubble svg {
         width: 21px;
         height: 21px;
+        transition: stroke-width 0.2s ease, transform 0.24s ease;
     }
 
     .fe-bottom-label {
@@ -4448,42 +4471,39 @@ html[data-theme="dark"] .fe-btn-outline:hover {
         overflow: hidden;
         text-overflow: ellipsis;
         max-width: 100%;
+        transition: color 0.2s ease, font-weight 0.2s ease;
     }
 
-    /* Active Floating Bubble matching reference design */
+    /* Active icon glides UP into the shared floating circle */
     .fe-bottom-item.active {
         color: #0f172a;
         font-weight: 800;
     }
 
     .fe-bottom-item.active .fe-bottom-bubble {
-        width: 56px;
-        height: 56px;
-        position: absolute;
-        top: -28px;
-        left: 50%;
-        transform: translateX(-50%);
-        background: #ffffff;
         color: var(--primary);
-        border: 5px solid var(--primary);
-        box-shadow: 0 10px 24px rgba(37, 99, 235, 0.28);
+        transform: translateY(-21px);
     }
 
     .fe-bottom-item.active .fe-bottom-bubble svg {
-        width: 23px;
-        height: 23px;
-        stroke-width: 2.1;
+        width: 22px;
+        height: 22px;
+        stroke-width: 2.15;
     }
 
     .fe-bottom-item.active .fe-bottom-label {
-        margin-top: auto;
-        font-size: 0.7rem;
         font-weight: 800;
     }
 
     html[data-theme="dark"] .fe-bottom-bar {
         background: #1e293b;
-        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(71, 85, 105, 0.55);
+        box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.45), 0 -1px 0 rgba(51, 65, 85, 0.8);
+    }
+
+    html[data-theme="dark"] .fe-bottom-indicator {
+        background: #0f172a;
+        border-color: #3b82f6;
+        box-shadow: 0 8px 22px rgba(59, 130, 246, 0.36);
     }
 
     html[data-theme="dark"] .fe-bottom-item,
@@ -4496,10 +4516,7 @@ html[data-theme="dark"] .fe-btn-outline:hover {
     }
 
     html[data-theme="dark"] .fe-bottom-item.active .fe-bottom-bubble {
-        background: #0f172a;
         color: #60a5fa;
-        border-color: #3b82f6;
-        box-shadow: 0 10px 24px rgba(59, 130, 246, 0.35);
     }
 
     html[data-theme="dark"] .fe-drawer-user-card {

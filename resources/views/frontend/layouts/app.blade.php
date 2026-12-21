@@ -487,7 +487,9 @@
         $accountActive = request()->routeIs('login', 'register', 'customer.*', 'admin.*', 'agent.*');
     @endphp
     <div class="fe-bottom-bar-wrap">
-        <nav class="fe-bottom-bar" aria-label="{{ $locale === 'ar' ? 'التنقل السفلي' : 'Bottom Navigation' }}">
+        <nav class="fe-bottom-bar" id="feBottomBar" aria-label="{{ $locale === 'ar' ? 'التنقل السفلي' : 'Bottom Navigation' }}">
+            <span class="fe-bottom-indicator" id="feBottomIndicator" aria-hidden="true"></span>
+
             <a href="{{ route('home') }}" class="fe-bottom-item {{ request()->routeIs('home') ? 'active' : '' }}">
                 <span class="fe-bottom-bubble">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -534,6 +536,72 @@
             </a>
         </nav>
     </div>
+    <script>
+        (function () {
+            const bar = document.getElementById('feBottomBar');
+            const indicator = document.getElementById('feBottomIndicator');
+            if (!bar || !indicator) return;
+
+            const items = Array.from(bar.querySelectorAll('.fe-bottom-item'));
+            let navigating = false;
+
+            function moveIndicator(target, animate) {
+                if (!target) {
+                    indicator.style.opacity = '0';
+                    return;
+                }
+                const barRect = bar.getBoundingClientRect();
+                const itemRect = target.getBoundingClientRect();
+                const centerX = (itemRect.left - barRect.left) + (itemRect.width / 2) - (indicator.offsetWidth / 2);
+
+                if (!animate) {
+                    indicator.style.transition = 'none';
+                    indicator.style.transform = `translateX(${centerX}px)`;
+                    indicator.offsetHeight; // force reflow
+                    indicator.style.transition = '';
+                } else {
+                    indicator.style.transform = `translateX(${centerX}px)`;
+                }
+                indicator.style.opacity = '1';
+            }
+
+            function syncInitial() {
+                const active = bar.querySelector('.fe-bottom-item.active');
+                moveIndicator(active, false);
+            }
+
+            items.forEach(function (item) {
+                item.addEventListener('click', function (e) {
+                    const href = item.getAttribute('href');
+                    if (!href || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || item.classList.contains('active')) {
+                        return;
+                    }
+                    if (navigating) {
+                        e.preventDefault();
+                        return;
+                    }
+                    e.preventDefault();
+                    navigating = true;
+
+                    items.forEach(el => el.classList.remove('active'));
+                    item.classList.add('active');
+                    moveIndicator(item, true);
+
+                    setTimeout(function () {
+                        window.location.href = href;
+                    }, 270);
+                });
+            });
+
+            window.addEventListener('load', syncInitial);
+            window.addEventListener('resize', () => moveIndicator(bar.querySelector('.fe-bottom-item.active'), false));
+            window.addEventListener('pageshow', function () {
+                navigating = false;
+                syncInitial();
+            });
+            requestAnimationFrame(syncInitial);
+        })();
+    </script>
 
     @if(\App\Models\Setting::get('dev_mode_banner_status') == '1')
         @php
