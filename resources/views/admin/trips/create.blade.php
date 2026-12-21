@@ -65,6 +65,22 @@
     .premium-card-body {
         padding: 30px;
     }
+
+    @media (max-width: 767.98px) {
+        .premium-tabs {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .premium-tabs .nav-link {
+            padding: 12px 14px !important;
+            font-size: 13px !important;
+            white-space: nowrap;
+        }
+        .premium-card-body {
+            padding: 16px;
+        }
+    }
     
     .premium-card-body .form-group {
         margin-bottom: 22px !important;

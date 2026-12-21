@@ -159,6 +159,20 @@
     }
     .terminal-dot { width: 10px; height: 10px; border-radius: 50%; }
 
+    @media (max-width: 767.98px) {
+        .health-hero { padding: 18px 16px; border-radius: 14px; }
+        .metric-card { padding: 16px; }
+        .action-card { padding: 14px; gap: 12px; }
+        .health-tabs {
+            display: flex;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            padding-bottom: 4px;
+        }
+        .health-tabs .nav-link { white-space: nowrap; flex-shrink: 0; font-size: 0.85rem; padding: 8px 12px; }
+    }
+
     /* Custom Nav Tabs */
     .health-tabs .nav-link {
         border: none;
@@ -438,7 +452,7 @@
                 {{-- Platform Services Grid --}}
                 <div class="col-lg-8">
                     <div class="card shadow-sm border-0 rounded-4 mb-4">
-                        <div class="card-header bg-white border-0 pt-4 px-4 pb-2 d-flex justify-content-between align-items-center">
+                        <div class="card-header bg-white border-0 pt-4 px-4 pb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
                             <h5 class="fw-bold mb-0 text-dark">
                                 <i class="fas fa-network-wired text-primary me-2"></i> {{ __('Critical Platform Services') }}
                             </h5>
@@ -707,7 +721,7 @@
                 {{-- Smart Maintenance Mode Control Card --}}
                 <div class="col-lg-6">
                     <div class="card shadow-sm border-0 rounded-4 h-100">
-                        <div class="card-header bg-white border-0 pt-4 px-4 pb-2 d-flex justify-content-between align-items-center">
+                        <div class="card-header bg-white border-0 pt-4 px-4 pb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
                             <h5 class="fw-bold mb-0 text-dark">
                                 <i class="fas fa-shield-virus text-warning me-2"></i> {{ __('Smart Maintenance Mode') }}
                             </h5>
@@ -913,7 +927,7 @@
                                                         <span class="text-muted d-block fs-8">{{ $job->queue }}</span>
                                                     </td>
                                                     <td>
-                                                        <div class="text-danger fs-8 fw-semibold text-truncate" style="max-width: 450px;">
+                                                        <div class="text-danger fs-8 fw-semibold text-truncate" style="max-width: min(450px, 65vw);">
                                                             {{ Str::limit($job->exception, 160) }}
                                                         </div>
                                                     </td>
@@ -1170,7 +1184,7 @@
                 {{-- 1. Flights Engine --}}
                 <div class="col-lg-6">
                     <div class="card shadow-sm border-0 rounded-4 h-100">
-                        <div class="card-header bg-white border-0 pt-4 px-4 pb-2 d-flex justify-content-between align-items-center">
+                        <div class="card-header bg-white border-0 pt-4 px-4 pb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
                             <div class="d-flex align-items-center gap-2">
                                 <div class="metric-icon-wrap icon-blue mb-0" style="width: 38px; height: 38px; font-size: 1rem;">
                                     <i class="fas fa-plane-departure"></i>
@@ -1205,7 +1219,7 @@
                 {{-- 2. Hotels Engine --}}
                 <div class="col-lg-6">
                     <div class="card shadow-sm border-0 rounded-4 h-100">
-                        <div class="card-header bg-white border-0 pt-4 px-4 pb-2 d-flex justify-content-between align-items-center">
+                        <div class="card-header bg-white border-0 pt-4 px-4 pb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
                             <div class="d-flex align-items-center gap-2">
                                 <div class="metric-icon-wrap icon-purple mb-0" style="width: 38px; height: 38px; font-size: 1rem;">
                                     <i class="fas fa-hotel"></i>
@@ -1240,7 +1254,7 @@
                 {{-- 3. Travel Insurance Engine --}}
                 <div class="col-lg-6">
                     <div class="card shadow-sm border-0 rounded-4 h-100">
-                        <div class="card-header bg-white border-0 pt-4 px-4 pb-2 d-flex justify-content-between align-items-center">
+                        <div class="card-header bg-white border-0 pt-4 px-4 pb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
                             <div class="d-flex align-items-center gap-2">
                                 <div class="metric-icon-wrap icon-green mb-0" style="width: 38px; height: 38px; font-size: 1rem;">
                                     <i class="fas fa-shield-alt"></i>
@@ -1275,7 +1289,7 @@
                 {{-- 4. Messaging & WhatsApp Gateway --}}
                 <div class="col-lg-6">
                     <div class="card shadow-sm border-0 rounded-4 h-100">
-                        <div class="card-header bg-white border-0 pt-4 px-4 pb-2 d-flex justify-content-between align-items-center">
+                        <div class="card-header bg-white border-0 pt-4 px-4 pb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
                             <div class="d-flex align-items-center gap-2">
                                 <div class="metric-icon-wrap icon-green mb-0" style="width: 38px; height: 38px; font-size: 1rem;">
                                     <i class="fab fa-whatsapp"></i>

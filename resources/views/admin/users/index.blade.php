@@ -327,9 +327,9 @@
             <div class="card-header border-0 pb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <h4 class="card-title mb-0">{{ __('User Management') }}</h4>
                 <!-- Advanced Filter Bar -->
-                <div class="d-flex align-items-center mt-3 mt-md-0 gap-2 flex-wrap">
+                <div class="d-flex align-items-center mt-2 mt-md-0 gap-2 flex-wrap" style="max-width: 100%;">
                     <!-- Search Input -->
-                    <div class="input-group input-group-sm rounded-pill border bg-white overflow-hidden px-2 align-items-center shadow-sm" style="width: 200px; height: 38px; border-color: #d1d9e6 !important;">
+                    <div class="input-group input-group-sm rounded-pill border bg-white overflow-hidden px-2 align-items-center shadow-sm" style="flex: 1 1 180px; max-width: 100%; height: 38px; border-color: #d1d9e6 !important;">
                         <span class="text-muted"><i class="fas fa-search"></i></span>
                         <input type="text" id="custom-search" class="form-control border-0 bg-transparent text-dark ps-2" placeholder="{{ __('Search...') }}" style="box-shadow: none; font-size: 13px;">
                     </div>
@@ -378,7 +378,7 @@
 
 <!-- View User Modal -->
 <div class="modal fade" id="viewUserModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden" style="background-color: #ffffff; border-top: 5px solid #041741 !important;">
             <div class="modal-header border-0 px-4 pt-4 pb-0 bg-transparent">
                 <div>
@@ -398,7 +398,7 @@
 
 <!-- Add User Modal -->
 <div class="modal fade" id="addUserModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden" style="background-color: #ffffff; border-top: 5px solid #041741 !important;">
             <div class="modal-header border-0 px-4 pt-4 pb-0 bg-transparent">
                 <div>
@@ -526,7 +526,7 @@
 
 <!-- Edit User Modal -->
 <div class="modal fade" id="editUserModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden" style="background-color: #ffffff; border-top: 5px solid #041741 !important;">
             <div class="modal-header border-0 px-4 pt-4 pb-0 bg-transparent">
                 <div>

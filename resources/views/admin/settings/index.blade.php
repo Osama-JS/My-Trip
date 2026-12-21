@@ -50,6 +50,8 @@
         display: flex;
         justify-content: space-between;
         align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
     }
 
     .settings-card .card-title {
@@ -81,11 +83,18 @@
         padding: 0 20px;
         margin-top: 0;
         display: flex;
+        flex-wrap: nowrap;
         gap: 4px;
         overflow-x: auto;
-        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(4,23,65,0.18) transparent;
     }
-    .settings-tabs::-webkit-scrollbar { display: none; }
+    @media (max-width: 767.98px) {
+        .settings-card .card-header { padding: 14px 16px; }
+        .settings-tabs { padding: 0 8px; }
+        .settings-tabs .nav-link { padding: 11px 12px; font-size: 12.5px; }
+    }
 
     .settings-tabs .nav-link {
         border: none;
@@ -1153,7 +1162,7 @@
 
                             @foreach($methods as $key => $name)
                                 <div class="col-md-4 mb-4">
-                                    <div class="pricing-block d-flex align-items-center justify-content-between h-100">
+                                    <div class="pricing-block d-flex align-items-center justify-content-between flex-wrap gap-2 h-100">
                                         <div>
                                             <h6 class="mb-1">{{ __($name) }}</h6>
                                             <small class="text-muted">{{ __('Enable or disable') }}</small>
@@ -1179,7 +1188,7 @@
 
                         <div class="row">
                             <div class="col-md-6 mb-4">
-                                <div class="pricing-block d-flex align-items-center justify-content-between h-100 mb-0">
+                                <div class="pricing-block d-flex align-items-center justify-content-between flex-wrap gap-2 h-100 mb-0">
                                     <div>
                                         <h6 class="mb-1">{{ __('Enable Email Domain Whitelist') }}</h6>
                                         <small class="text-muted">{{ __('Only allow registration with email domains listed below.') }}</small>
@@ -1192,7 +1201,7 @@
                             </div>
 
                             <div class="col-md-6 mb-4">
-                                <div class="pricing-block d-flex align-items-center justify-content-between h-100 mb-0">
+                                <div class="pricing-block d-flex align-items-center justify-content-between flex-wrap gap-2 h-100 mb-0">
                                     <div>
                                         <h6 class="mb-1">{{ __('Also Enforce on Customer Login') }}</h6>
                                         <small class="text-muted">{{ __('Admins and agents are always exempt from this restriction to prevent accidental lockout.') }}</small>

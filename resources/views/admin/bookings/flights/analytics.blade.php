@@ -74,7 +74,7 @@
 <div class="row">
     <div class="col-xl-2 col-lg-4 col-sm-6">
         <div class="card">
-            <div class="card-body d-flex align-items-center justify-content-between">
+            <div class="card-body d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div>
                     <h4 class="fs-16 mb-1">{{ __('Total Bookings') }}</h4>
                     <span class="fs-24 font-w700 text-primary">{{ number_format($stats['total']) }}</span>
@@ -87,7 +87,7 @@
     </div>
     <div class="col-xl-2 col-lg-4 col-sm-6">
         <div class="card">
-            <div class="card-body d-flex align-items-center justify-content-between">
+            <div class="card-body d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div>
                     <h4 class="fs-16 mb-1">{{ __('Total Revenue') }}</h4>
                     <span class="fs-24 font-w700 text-success">{{ number_format($stats['revenue'], 2) }}</span>
@@ -100,7 +100,7 @@
     </div>
     <div class="col-xl-2 col-lg-4 col-sm-6">
         <div class="card">
-            <div class="card-body d-flex align-items-center justify-content-between">
+            <div class="card-body d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div>
                     <h4 class="fs-16 mb-1">{{ __('Total Passengers') }}</h4>
                     <span class="fs-24 font-w700 text-info">{{ number_format($stats['passengers']) }}</span>
@@ -113,7 +113,7 @@
     </div>
     <div class="col-xl-2 col-lg-4 col-sm-6">
         <div class="card">
-            <div class="card-body d-flex align-items-center justify-content-between">
+            <div class="card-body d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div>
                     <h4 class="fs-16 mb-1">{{ __('Confirmed') }}</h4>
                     <span class="fs-24 font-w700 text-success">{{ number_format($stats['confirmed']) }}</span>
@@ -126,7 +126,7 @@
     </div>
     <div class="col-xl-2 col-lg-4 col-sm-6">
         <div class="card">
-            <div class="card-body d-flex align-items-center justify-content-between">
+            <div class="card-body d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div>
                     <h4 class="fs-16 mb-1">{{ __('Pending') }}</h4>
                     <span class="fs-24 font-w700 text-warning">{{ number_format($stats['pending']) }}</span>
@@ -139,7 +139,7 @@
     </div>
     <div class="col-xl-2 col-lg-4 col-sm-6">
         <div class="card">
-            <div class="card-body d-flex align-items-center justify-content-between">
+            <div class="card-body d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div>
                     <h4 class="fs-16 mb-1">{{ __('Cancelled') }}</h4>
                     <span class="fs-24 font-w700 text-danger">{{ number_format($stats['cancelled']) }}</span>

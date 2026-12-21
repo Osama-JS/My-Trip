@@ -94,7 +94,7 @@
 
 <!-- Add Banner Modal -->
 <div class="modal fade" id="addBannerModal" tabindex="-1">
-    <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-fullscreen-lg-down">
         <div class="modal-content border-0 shadow-lg rounded-4">
             <!-- Header -->
             <div class="modal-header">
@@ -214,7 +214,7 @@
 
 <!-- Edit Banner Modal -->
 <div class="modal fade" id="editBannerModal" tabindex="-1">
-    <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-fullscreen-lg-down">
         <div class="modal-content border-0 shadow-lg rounded-4">
             <!-- Header -->
             <div class="modal-header">

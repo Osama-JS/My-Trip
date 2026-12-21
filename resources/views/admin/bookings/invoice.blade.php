@@ -13,7 +13,7 @@
     <div class="row mb-5">
         <div class="col-lg-12">
             <div class="card" id="invoiceArea">
-                <div class="card-header border-bottom">
+                <div class="card-header border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div>
                         <h3 class="mb-0">{{ config('app.name', 'MyTrip') }} - {{ __('Flight Invoice') }}</h3>
                         <span>{{ __('Date') }}: {{ date('d M Y') }}</span>

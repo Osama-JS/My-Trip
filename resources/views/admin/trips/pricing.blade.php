@@ -24,11 +24,11 @@
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="btn-close"></button>
     </div>
 
-    <div class="row" style="padding-bottom: 150px;">
+    <div class="row" style="padding-bottom: 40px;">
         {{-- Trip Header --}}
         <div class="col-xl-12">
             <div class="card bg-primary text-white overflow-hidden">
-                <div class="card-body p-4 d-flex align-items-center justify-content-between">
+                <div class="card-body p-3 p-md-4 d-flex align-items-center justify-content-between flex-wrap gap-3">
                     <div>
                         <h3 class="text-white mb-1">{{ $trip->title }}</h3>
                         <p class="mb-0 fs-14 op8">{{ __('ID') }}: #{{ $trip->id }} | {{ $trip->duration }} | {{ $trip->fromCity?->name }} → {{ $trip->toCity?->name }}</p>
@@ -276,7 +276,7 @@
 
 <!-- Package Modal -->
 <div class="modal fade" id="packageModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
         <form id="packageForm" class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title font-w600">{{ __('Add/Edit Package') }}</h5>

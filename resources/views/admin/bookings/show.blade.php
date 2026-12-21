@@ -16,7 +16,7 @@
     <!-- Booking Info -->
     <div class="col-xl-9 col-lg-8">
         <div class="card">
-            <div class="card-header border-0 pb-0">
+            <div class="card-header border-0 pb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <h4 class="card-title">{{ __('Flight Booking Details') }}</h4>
                 @if($booking->ticket_status === 'ticketed')
                     <a href="{{ route('admin.bookings.invoice', $booking->id) }}" target="_blank" class="btn btn-secondary btn-sm"><i class="fa fa-file-invoice"></i> {{ __('Download Invoice') }}</a>
@@ -76,7 +76,7 @@
                     @forelse($booking->passengers as $index => $pax)
                     <div class="col-lg-12 mb-3">
                         <div class="card border shadow-none mb-0">
-                            <div class="card-header border-0 pb-0">
+                            <div class="card-header border-0 pb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
                                 <h5 class="card-title">{{ __($pax->title) }} {{ $pax->first_name }} {{ $pax->last_name }} <span class="badge badge-primary light ml-2">{{ __(ucfirst($pax->passenger_type ?? $pax->type ?? 'Passenger')) }}</span></h5>
                             </div>
                             <div class="card-body">
@@ -171,7 +171,7 @@
 
                 <!-- Image Modal -->
                 <div class="modal fade" id="imagePreviewModal" tabindex="-1" aria-hidden="true">
-                    <div class="modal-dialog modal-dialog-centered modal-lg">
+                    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
                         <div class="modal-content">
                             <div class="modal-header">
                                 <h5 class="modal-title">{{ __('Document Preview') }}</h5>
@@ -228,7 +228,7 @@
 
                                       <!-- Modal -->
                                       <div class="modal fade" id="logModal{{ $log->id }}" tabindex="-1" aria-hidden="true">
-                                          <div class="modal-dialog modal-lg">
+                                          <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
                                               <div class="modal-content">
                                                   <div class="modal-header">
                                                       <h5 class="modal-title">{{ __('Log Detail') }}: {{ $log->action }}</h5>

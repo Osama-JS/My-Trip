@@ -130,8 +130,8 @@
 
     <!-- Tabs -->
     <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
-        <div class="card-body p-5">
-            <ul class="nav nav-pills mb-5 justify-content-center" id="profitTabs" role="tablist">
+        <div class="card-body p-3 p-md-5">
+            <ul class="nav nav-pills mb-4 mb-md-5 justify-content-center gap-2 flex-wrap" id="profitTabs" role="tablist">
                 <li class="nav-item" role="presentation">
                     <button class="nav-link active" id="flights-tab" data-bs-toggle="tab" data-bs-target="#flights" type="button" role="tab">
                         <i class="fas fa-plane me-2"></i>{{ __('Flights') }}

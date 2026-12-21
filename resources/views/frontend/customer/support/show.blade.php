@@ -151,6 +151,13 @@
         .ticket-container { grid-template-columns: 1fr; height: auto; }
         .chat-section { height: 600px; }
     }
+    @media (max-width: 576px) {
+        .chat-section { height: clamp(380px, 65vh, 520px); }
+        .chat-head { flex-wrap: wrap; gap: 10px; padding: 14px 16px; }
+        .chat-msgs { padding: 16px; }
+        .chat-input-area { padding: 12px; }
+        .info-box { padding: 16px; }
+    }
 
     body.dark-mode .chat-section, body.dark-mode .info-box, body.dark-mode .chat-head, body.dark-mode .chat-input-area, body.dark-mode .support .bubble {
         background: #1e293b; border-color: #334155;

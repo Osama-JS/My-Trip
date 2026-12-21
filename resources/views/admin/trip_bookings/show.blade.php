@@ -124,7 +124,7 @@
                 <!-- Trip Info -->
                 <div class="mb-4">
                     <h6 style="font-size:13px; font-weight:700; color:var(--dash-navy); margin-bottom:14px;"><i class="fas fa-plane me-2"></i>{{ __('Trip Details') }}</h6>
-                    <div style="display:flex; align-items:flex-start; gap:16px; padding:16px; background:#f8fafc; border-radius:12px; border:1px solid var(--dash-border);">
+                    <div style="display:flex; align-items:flex-start; gap:16px; padding:16px; background:#f8fafc; border-radius:12px; border:1px solid var(--dash-border); flex-wrap:wrap;">
                         @if($booking->trip && $booking->trip->image_url)
                             <img src="{{ $booking->trip->image_url }}" alt="Trip Image" class="rounded" style="width:90px; height:90px; object-fit:cover; flex-shrink:0;">
                         @else
@@ -132,7 +132,7 @@
                                 <i class="fas fa-image fa-2x" style="color:#94a3b8;"></i>
                             </div>
                         @endif
-                        <div style="flex:1;">
+                        <div style="flex:1; min-width:200px;">
                             <span class="badge-state badge-state--default" style="margin-bottom:8px;">
                                 <i class="fas fa-layer-group me-1" style="font-size:10px;"></i> {{ __('State') }}: {{ __($booking->booking_state ?? 'received') }}
                             </span>
@@ -317,7 +317,7 @@
         {{-- Bank Transfer Card --}}
         @if($latestBankTransfer)
             <div class="card h-auto mb-4 border-{{ $latestBankTransfer->status === 'approved' ? 'success' : ($latestBankTransfer->status === 'rejected' ? 'danger' : 'warning') }}">
-                <div class="card-header border-bottom d-flex justify-content-between align-items-center">
+                <div class="card-header border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <h5 class="card-title mb-0">
                         <i class="fas fa-university me-2"></i>{{ __('Bank Transfer Details') }}
                     </h5>

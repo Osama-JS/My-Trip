@@ -384,7 +384,7 @@
 
     {{-- Image Upload Modal --}}
     <div class="modal fade" id="tripImagesModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
                 <div class="modal-header border-0 py-3 px-4 bg-white">
                     <h5 class="modal-title fw-bold text-dark mb-0" style="font-size: 1.1rem; display: flex; align-items: center; gap: 8px;">

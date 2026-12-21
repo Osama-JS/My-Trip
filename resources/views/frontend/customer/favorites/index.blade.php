@@ -14,7 +14,7 @@
 
     .favorites-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
         gap: 24px;
     }
 
@@ -190,6 +190,20 @@
         border: 1px dashed var(--border-color);
         grid-column: 1 / -1;
         box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.01);
+    }
+
+    @media (max-width: 576px) {
+        .favorites-grid {
+            grid-template-columns: 1fr;
+            gap: 16px;
+        }
+        .favorite-image {
+            height: 190px;
+        }
+        .fav-empty {
+            padding: 40px 20px;
+            border-radius: 18px;
+        }
     }
 
     .fav-empty-icon {

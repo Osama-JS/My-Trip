@@ -11,7 +11,7 @@
                 <h4 class="fs-20 text-black">{{ __('Flight Routes & Live Tracking') }}</h4>
             </div>
             <div class="card-body">
-                <div id="flightMap" style="height: 450px; border-radius: 15px;"></div>
+                <div id="flightMap" style="height: clamp(280px, 55vh, 450px); border-radius: 15px;"></div>
             </div>
         </div>
     </div>

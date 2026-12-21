@@ -288,7 +288,7 @@
 
 {{-- Add / Edit Role Modal --}}
 <div class="modal fade" id="roleModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-xl" role="document">
+    <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable modal-fullscreen-lg-down" role="document">
         <div class="modal-content">
             <div class="modal-header role-modal-header">
                 <div class="d-flex align-items-center">
@@ -409,7 +409,7 @@
 
 {{-- Permissions Preview Modal (Read-Only) --}}
 <div class="modal fade" id="viewRoleModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-fullscreen-sm-down" role="document">
         <div class="modal-content">
             <div class="modal-header role-modal-header" style="background: linear-gradient(135deg, #041741 0%, #1e293b 100%) !important;">
                 <div class="d-flex align-items-center">
@@ -422,12 +422,12 @@
                 <button type="button" class="btn-close btn-close-white shadow-none" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body p-4" style="max-height: 65vh; overflow-y: auto;">
-                <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
                     <span class="fw-bold text-dark" style="font-size: 13.5px;">
                         <i class="fas fa-check-circle text-success me-1"></i> {{ __('Granted Permissions') }}
                         (<span id="viewRoleCount" class="text-primary">0</span>)
                     </span>
-                    <div class="role-input role-input--search" style="height: 36px; min-width: 200px;">
+                    <div class="role-input role-input--search" style="height: 36px; flex: 1 1 180px; min-width: 0; max-width: 100%;">
                         <i class="fa fa-search"></i>
                         <input type="text" id="viewRoleSearch" placeholder="{{ __('Filter...') }}">
                     </div>
@@ -1271,8 +1271,11 @@
 
     @media (max-width: 767.98px) {
         .subs-card-header { flex-direction:column; align-items:stretch; }
-        .role-filter-tabs { width:100%; justify-content:space-between; }
-        .subs-search-wrap { width:100%; min-width:100%; }
+        .role-filter-tabs { width:100%; overflow-x:auto; flex-wrap:nowrap; -webkit-overflow-scrolling:touch; }
+        .role-filter-tab { white-space:nowrap; flex-shrink:0; }
+        .subs-search-wrap { width:100%; min-width:0; }
+        .perm-chips { max-width:100%; }
+        .role-modal-footer .role-btn { flex:1 1 auto; min-width:0; }
     }
 
     /* ---------- Dark mode ---------- */

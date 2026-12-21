@@ -149,7 +149,7 @@
 
 <!-- View Company Modal -->
 <div class="modal fade" id="viewCompanyModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
             <div class="modal-header border-0 px-4 py-3 bg-white">
                 <h5 class="modal-title fw-bold text-dark"><i class="fas fa-id-card me-2 text-primary"></i>{{ __('Company Profile') }}</h5>
@@ -167,7 +167,7 @@
 
 <!-- Add Company Modal -->
 <div class="modal fade" id="addCompanyModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
             <div class="modal-header border-0 px-4 py-3 bg-white">
                 <h5 class="modal-title fw-bold text-dark"><i class="fas fa-building me-2 text-primary"></i>{{ __('Add New Company') }}</h5>
@@ -291,7 +291,7 @@
 
 <!-- Edit Company Modal -->
 <div class="modal fade" id="editCompanyModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
             <div class="modal-header border-0 px-4 py-3 bg-white">
                 <h5 class="modal-title fw-bold text-dark"><i class="fas fa-edit me-2 text-primary"></i>{{ __('Edit Company') }}</h5>
@@ -537,47 +537,53 @@
                 const company = response.Company;
                 const html = `
                     <div class="row align-items-center">
-                        <div class="col-md-4 text-center mb-3 mb-md-0 border-end border-light">
+                        <div class="col-md-4 text-center mb-3 mb-md-0 pb-3 pb-md-0">
                             <img src="${response.logo_url}" class="img-fluid rounded-circle border border-4 border-white shadow-sm mb-3" style="width: 130px; height: 130px; object-fit: cover;">
                             <h5 class="mb-1 fw-bold text-dark">${company.name}</h5>
                             <p class="text-muted mb-0 small">${company.en_name || '---'}</p>
                         </div>
                         <div class="col-md-8">
                             <h6 class="fw-bold text-primary mb-3"><i class="fas fa-info-circle me-2"></i>{{ __('Contact & Info') }}</h6>
-                            <table class="table table-borderless table-sm mb-4">
-                                <tr><th class="text-muted" style="width: 35%;">{{ __('Email') }}</th><td class="fw-bold">${company.email}</td></tr>
-                                <tr><th class="text-muted">{{ __('Phone') }}</th><td class="fw-bold">${company.phone_code ? '+' + company.phone_code + ' ' : ''}${company.phone || '---'}</td></tr>
-                                <tr><th class="text-muted">{{ __('Notes') }}</th><td><span class="text-muted small">${company.notes || '---'}</span></td></tr>
-                                <tr><th class="text-muted">{{ __('Status') }}</th><td>${company.active ? '<span class="badge badge-success px-3 py-1 rounded-pill">{{ __("Active") }}</span>' : '<span class="badge badge-danger px-3 py-1 rounded-pill">{{ __("Inactive") }}</span>'}</td></tr>
-                            </table>
+                            <div class="table-responsive mb-4">
+                                <table class="table table-borderless table-sm mb-0">
+                                    <tr><th class="text-muted" style="width: 35%;">{{ __('Email') }}</th><td class="fw-bold text-break">${company.email}</td></tr>
+                                    <tr><th class="text-muted">{{ __('Phone') }}</th><td class="fw-bold">${company.phone_code ? '+' + company.phone_code + ' ' : ''}${company.phone || '---'}</td></tr>
+                                    <tr><th class="text-muted">{{ __('Notes') }}</th><td><span class="text-muted small">${company.notes || '---'}</span></td></tr>
+                                    <tr><th class="text-muted">{{ __('Status') }}</th><td>${company.active ? '<span class="badge badge-success px-3 py-1 rounded-pill">{{ __("Active") }}</span>' : '<span class="badge badge-danger px-3 py-1 rounded-pill">{{ __("Inactive") }}</span>'}</td></tr>
+                                </table>
+                            </div>
 
                             <h6 class="fw-bold text-primary mb-3"><i class="fas fa-university me-2"></i>{{ __('Bank Details') }}</h6>
-                            <table class="table table-borderless table-sm mb-4">
-                                <tr><th class="text-muted" style="width: 35%;">{{ __('Bank Name') }}</th><td class="fw-bold">${company.bank_name || '---'}</td></tr>
-                                <tr><th class="text-muted">{{ __('Beneficiary Name') }}</th><td class="fw-bold">${company.beneficiary_name || '---'}</td></tr>
-                                <tr><th class="text-muted">{{ __('Account Number') }}</th><td class="fw-bold">${company.account_number || '---'}</td></tr>
-                                <tr><th class="text-muted">{{ __('IBAN') }}</th><td class="fw-bold">${company.iban_number || '---'}</td></tr>
-                            </table>
+                            <div class="table-responsive mb-4">
+                                <table class="table table-borderless table-sm mb-0">
+                                    <tr><th class="text-muted" style="width: 35%;">{{ __('Bank Name') }}</th><td class="fw-bold">${company.bank_name || '---'}</td></tr>
+                                    <tr><th class="text-muted">{{ __('Beneficiary Name') }}</th><td class="fw-bold">${company.beneficiary_name || '---'}</td></tr>
+                                    <tr><th class="text-muted">{{ __('Account Number') }}</th><td class="fw-bold text-break">${company.account_number || '---'}</td></tr>
+                                    <tr><th class="text-muted">{{ __('IBAN') }}</th><td class="fw-bold text-break">${company.iban_number || '---'}</td></tr>
+                                </table>
+                            </div>
 
                             <h6 class="fw-bold text-primary mb-3"><i class="fas fa-percentage me-2"></i>{{ __('Commission Information') }}</h6>
-                            <table class="table table-borderless table-sm mb-0">
-                                <tr>
-                                    <th class="text-muted" style="width: 35%;">{{ __('Commission Type') }}</th>
-                                    <td class="fw-bold">
-                                        ${company.commission_type === 'fixed' 
-                                            ? '<span class="badge badge-light text-secondary px-3 py-1 rounded-pill">{{ __("Fixed Amount") }}</span>' 
-                                            : '<span class="badge badge-light text-primary px-3 py-1 rounded-pill">{{ __("Percentage") }}</span>'}
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th class="text-muted">{{ __('Commission Value') }}</th>
-                                    <td class="fw-bold text-success">
-                                        ${company.commission_type === 'fixed' 
-                                            ? parseFloat(company.commission_value || 0).toFixed(2) + ' SAR' 
-                                            : parseFloat(company.commission_value || company.commission_rate || 0).toFixed(2) + ' %'}
-                                    </td>
-                                </tr>
-                            </table>
+                            <div class="table-responsive">
+                                <table class="table table-borderless table-sm mb-0">
+                                    <tr>
+                                        <th class="text-muted" style="width: 35%;">{{ __('Commission Type') }}</th>
+                                        <td class="fw-bold">
+                                            ${company.commission_type === 'fixed' 
+                                                ? '<span class="badge badge-light text-secondary px-3 py-1 rounded-pill">{{ __("Fixed Amount") }}</span>' 
+                                                : '<span class="badge badge-light text-primary px-3 py-1 rounded-pill">{{ __("Percentage") }}</span>'}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <th class="text-muted">{{ __('Commission Value') }}</th>
+                                        <td class="fw-bold text-success">
+                                            ${company.commission_type === 'fixed' 
+                                                ? parseFloat(company.commission_value || 0).toFixed(2) + ' SAR' 
+                                                : parseFloat(company.commission_value || company.commission_rate || 0).toFixed(2) + ' %'}
+                                        </td>
+                                    </tr>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 `;

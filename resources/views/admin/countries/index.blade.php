@@ -120,7 +120,7 @@
 
 <!-- Add Country Modal -->
 <div class="modal fade" id="addCountryModal" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
 
             <!-- Header -->
@@ -268,7 +268,7 @@
 
 <!-- Edit Country Modal -->
 <div class="modal fade" id="editCountryModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
 
             <!-- Header -->

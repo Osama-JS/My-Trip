@@ -12,14 +12,14 @@
                 <div class="card-body p-4 p-md-5">
                     <div class="row align-items-center">
                         <div class="col-lg-8">
-                            <div class="d-flex align-items-center mb-3">
-                                <span class="badge bg-primary px-3 py-2 me-3" style="border-radius: 30px;">
+                            <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+                                <span class="badge bg-primary px-3 py-2" style="border-radius: 30px;">
                                     <i class="fas fa-tag me-1"></i> {{ $trip->categories->first()->name ?? __('Package') }}
                                 </span>
                                 <span class="badge bg-{{ $trip->active ? 'success' : 'danger' }} px-3 py-2" style="border-radius: 30px;">
                                     {{ $trip->active ? __('Active Trip') : __('Inactive Trip') }}
                                 </span>
-                                <div class="ms-4 text-muted">
+                                <div class="text-muted">
                                     <i class="fas fa-eye me-1"></i> {{ $stats['page_views'] }} {{ __('Views') }}
                                 </div>
                             </div>
@@ -218,12 +218,12 @@
                         <div class="tab-pane fade" id="pills-itinerary" role="tabpanel">
                             <div class="itinerary-timeline mt-3">
                                 @forelse($trip->itineraries as $day)
-                                    <div class="timeline-item d-flex mb-5">
-                                        <div class="timeline-day-badge me-4 flex-shrink-0" style="min-width:70px; height:70px; background:#fff; border:2px solid #fa1600; border-radius:18px; display:flex; flex-direction:column; align-items:center; justify-content:center;">
-                                            <div class="day-number" style="font-size:22px; font-weight:800; color:#fa1600; line-height:1;">{{ $day->day_number }}</div>
-                                            <div class="day-label" style="font-size:11px; text-transform:uppercase; font-weight:700; color:#94a3b8;">{{ __('Day') }}</div>
+                                    <div class="timeline-item d-flex flex-column flex-sm-row align-items-start gap-3 mb-4 mb-md-5">
+                                        <div class="timeline-day-badge flex-shrink-0" style="min-width:60px; height:60px; background:#fff; border:2px solid #fa1600; border-radius:16px; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+                                            <div class="day-number" style="font-size:20px; font-weight:800; color:#fa1600; line-height:1;">{{ $day->day_number }}</div>
+                                            <div class="day-label" style="font-size:10px; text-transform:uppercase; font-weight:700; color:#94a3b8;">{{ __('Day') }}</div>
                                         </div>
-                                        <div class="timeline-content bg-light p-4 shadow-sm w-100" style="border-radius: 15px; border-right: 4px solid #fa1600;">
+                                        <div class="timeline-content bg-light p-3 p-md-4 shadow-sm w-100" style="border-radius: 15px; border-right: 4px solid #fa1600; min-width: 0;">
                                             <h5 class="fw-bold text-dark">{{ $day->title }}</h5>
                                             <p class="text-muted mb-0">{{ $day->description }}</p>
                                         </div>

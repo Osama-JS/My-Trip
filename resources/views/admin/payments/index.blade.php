@@ -40,16 +40,16 @@
                         <p class="dash-chart-sub">{{ __('All payment records across gateways') }}</p>
                     </div>
                     <!-- Filters -->
-                    <form method="GET" action="{{ route('admin.payments.index') }}" class="filter-pill">
-                        <input type="text" name="search" class="form-control" placeholder="{{ __('Search Trans ID / Booking #') }}" value="{{ request('search') }}" style="min-width:200px;">
-                        <select name="status" class="form-select" style="min-width:140px;">
+                    <form method="GET" action="{{ route('admin.payments.index') }}" class="filter-pill" style="max-width:100%;">
+                        <input type="text" name="search" class="form-control flex-grow-1" placeholder="{{ __('Search Trans ID / Booking #') }}" value="{{ request('search') }}" style="min-width:160px;">
+                        <select name="status" class="form-select flex-grow-1" style="min-width:120px;">
                             <option value="">{{ __('All Statuses') }}</option>
                             <option value="paid" {{ in_array(request('status'), ['paid', 'success']) ? 'selected' : '' }}>{{ __('Success') }}</option>
                             <option value="failed" {{ request('status') === 'failed' ? 'selected' : '' }}>{{ __('Failed') }}</option>
                             <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>{{ __('Pending') }}</option>
                             <option value="refunded" {{ request('status') === 'refunded' ? 'selected' : '' }}>{{ __('Refunded') }}</option>
                         </select>
-                        <select name="gateway" class="form-select" style="min-width:140px;">
+                        <select name="gateway" class="form-select flex-grow-1" style="min-width:120px;">
                             <option value="">{{ __('All Gateways') }}</option>
                             <option value="hyperpay" {{ request('gateway') === 'hyperpay' ? 'selected' : '' }}>HyperPay</option>
                             <option value="tap" {{ request('gateway') === 'tap' ? 'selected' : '' }}>Tap</option>
@@ -133,7 +133,7 @@
 
 <!-- Modal for Raw Response -->
 <div class="modal fade" id="jsonModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">{{ __('Gateway Response Details') }}</h5>

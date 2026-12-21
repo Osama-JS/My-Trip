@@ -11,7 +11,7 @@
                 <h4 class="card-title">{{ __('Hotel Locations') }}</h4>
             </div>
             <div class="card-body p-0">
-                <div id="hotelMap" style="height: 600px; border-radius: 0 0 15px 15px;"></div>
+                <div id="hotelMap" style="height: clamp(300px, 60vh, 600px); border-radius: 0 0 15px 15px;"></div>
             </div>
         </div>
     </div>

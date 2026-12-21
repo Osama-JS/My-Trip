@@ -9,6 +9,20 @@
         transition: transform 0.3s ease, box-shadow 0.3s ease;
         border: none !important;
         border-radius: 20px !important;
+        overflow: hidden;
+    }
+    .itinerary-stat-col + .itinerary-stat-col {
+        border-inline-start: 1px solid #e9ecef;
+    }
+    @media (max-width: 575.98px) {
+        .itinerary-stat-col + .itinerary-stat-col {
+            border-inline-start: none;
+            border-top: 1px solid #e9ecef;
+            padding-top: 12px;
+        }
+        .location-flow {
+            gap: 8px;
+        }
     }
     .trip-card:hover {
         transform: translateY(-5px);
@@ -142,7 +156,7 @@
                             <div class="card trip-card shadow-sm mb-4">
                                 <div class="card-body p-0">
                                     <div class="row g-0">
-                                        <div class="col-md-3 bg-soft-primary d-flex align-items-center justify-content-center py-4" style="border-radius: 20px 0 0 20px;">
+                                        <div class="col-md-3 bg-soft-primary d-flex align-items-center justify-content-center py-4 px-3">
                                             <div class="text-center">
                                                 <i class="fas fa-map-marked-alt fa-3x mb-2"></i>
                                                 <p class="mb-0 fw-bold">{{ $trip->company->name }}</p>
@@ -153,7 +167,7 @@
                                         </div>
 
                                         <div class="col-md-6 p-4">
-                                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
 
                                                 <h4 class="fw-bold text-dark mb-0"> <i class="fas fa-plane-departure me-2"></i> {{ $trip->title }}</h4>
                                                 <span class="badge rounded-pill {{ $trip->is_public ? 'bg-soft-success' : 'bg-secondary' }}">
@@ -180,18 +194,18 @@
                                                 </div>
                                             </div>
 
-                                            <div class="row text-center mb-4">
-                                                <div class="col-4 border-end">
+                                            <div class="row g-2 text-center mb-4">
+                                                <div class="col-12 col-sm-4 itinerary-stat-col">
                                                     <i class="fas fa-clock text-primary mb-1"></i>
                                                     <p class="small text-muted mb-0">{{ __('Duration') }}</p>
                                                     <h6 class="fw-bold">{{ $trip->duration }}</h6>
                                                 </div>
-                                                <div class="col-4 border-end">
+                                                <div class="col-12 col-sm-4 itinerary-stat-col">
                                                     <i class="fas fa-ticket-alt me-1 text-primary mb-1"></i>
                                                     <p class="small text-muted mb-0">{{ __('Tickets') }}</p>
                                                     <h6 class="fw-bold">{{ $trip->tickets }}</h6>
                                                 </div>
-                                                <div class="col-4">
+                                                <div class="col-12 col-sm-4 itinerary-stat-col">
                                                     <i class="fas fa-users text-primary mb-1"></i>
                                                     <p class="small text-muted mb-0">{{ __('Capacity') }}</p>
                                                     <h6 class="fw-bold">{{ $trip->personnel_capacity }}</h6>
@@ -202,7 +216,7 @@
 
 
 
-                                        <div class="col-md-3 p-4 bg-light d-flex flex-column justify-content-center text-center" style="border-radius: 0 20px 20px 0;">
+                                        <div class="col-md-3 p-4 bg-light d-flex flex-column justify-content-center text-center">
                                             <div class="mb-3">
                                                 <p class="text-muted small mb-0">Total Price</p>
                                                 <h2 class="fw-bold text-primary mb-0">${{ number_format($trip->price, 2) }}</h2>
@@ -297,16 +311,16 @@
                                             <div class="sortable-handler">
                                                 <i class="fas fa-grip-vertical text-muted"></i>
                                             </div>
-                                            <div class="flex-grow-1">
-                                                <div class="d-flex justify-content-between">
-                                                    <div>
+                                            <div class="flex-grow-1 min-w-0">
+                                                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                                                    <div class="flex-grow-1" style="min-width: 0;">
                                                         <h5 class="text-primary mb-1">
                                                             <span class="badge badge-primary me-2">{{ __('Day') }} {{ $itinerary->day_number }}</span>
                                                             {{ $itinerary->title }}
                                                         </h5>
                                                         <p class="mb-0 text-muted mt-2">{{ $itinerary->description }}</p>
                                                     </div>
-                                                    <div class="ms-3 d-flex align-items-center">
+                                                    <div class="d-flex align-items-center flex-shrink-0 gap-1">
                                                         <button type="button" class="btn btn-primary shadow btn-xs sharp me-1"
                                                                 onclick="editItinerary({{ $itinerary->id }}, {{ $itinerary->day_number }}, '{{ addslashes($itinerary->title) }}', '{{ addslashes($itinerary->description) }}')">
                                                             <i class="fas fa-pencil-alt"></i>

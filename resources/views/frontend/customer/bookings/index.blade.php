@@ -195,6 +195,41 @@
     font-size: .9rem;
     margin-bottom: 20px;
 }
+
+@media (max-width: 640px) {
+    .booking-card-body {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        padding: 14px 16px;
+    }
+    .booking-img,
+    .booking-img-placeholder {
+        width: 60px;
+        height: 60px;
+    }
+    .booking-trip-name {
+        white-space: normal;
+        font-size: 0.95rem;
+    }
+    .booking-meta-row {
+        gap: 8px 12px;
+    }
+    .booking-right {
+        width: 100%;
+        text-align: start;
+        padding-top: 10px;
+        border-top: 1px solid #f1f5f9;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .empty-state {
+        padding: 36px 16px;
+    }
+}
 </style>
 @endpush
 

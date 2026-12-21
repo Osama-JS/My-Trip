@@ -85,7 +85,7 @@
                 <h6 class="dash-chart-title">{{ __('Company Codes List') }}</h6>
                 <p class="dash-chart-sub">{{ __('Manage discount and promo codes per company') }}</p>
             </div>
-            <div style="display:flex; align-items:center; gap:10px;">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                 <div class="subs-search-wrap">
                     <i class="fas fa-search subs-search-icon"></i>
                     <input type="text" id="custom-search" class="subs-search-input" placeholder="{{ __('Search...') }}">
@@ -96,24 +96,26 @@
             </div>
         </div>
         <div class="card-body p-0 pt-2">
-            <table id="codes-table" class="display subs-datatable w-100">
-                <thead>
-                    <tr>
-                        <th>{{ __('Company')}}</th>
-                        <th>{{ __('Code')}}</th>
-                        <th>{{ __('Type')}}</th>
-                        <th>{{ __('Value')}}</th>
-                        <th>{{ __('Status')}}</th>
-                        <th>{{ __('Actions')}}</th>
-                    </tr>
-                </thead>
-            </table>
+            <div class="table-responsive">
+                <table id="codes-table" class="display subs-datatable w-100">
+                    <thead>
+                        <tr>
+                            <th>{{ __('Company')}}</th>
+                            <th>{{ __('Code')}}</th>
+                            <th>{{ __('Type')}}</th>
+                            <th>{{ __('Value')}}</th>
+                            <th>{{ __('Status')}}</th>
+                            <th>{{ __('Actions')}}</th>
+                        </tr>
+                    </thead>
+                </table>
+            </div>
         </div>
     </div>
 
     <!-- Add Modal -->
 <div class="modal fade" id="addCodeModal" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
         <form id="addCodeForm" class="modal-content border-0 shadow-lg rounded-4">
 
             @csrf
@@ -232,7 +234,7 @@
     </div>
 </div>
 <div class="modal fade" id="editcodeModal" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content border-0 shadow-lg rounded-4">
 
             <!-- Header -->

@@ -164,7 +164,13 @@
 @media (max-width: 768px) {
     .pass-details-grid {
         grid-template-columns: repeat(2, 1fr);
-        gap: 20px;
+        gap: 16px;
+    }
+}
+@media (max-width: 480px) {
+    .pass-details-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
     }
 }
 .pass-label {

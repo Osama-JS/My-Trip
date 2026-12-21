@@ -278,8 +278,8 @@
         <div class="dash-card">
             <div class="dash-card-header">
                 <h6 class="dash-card-title"><i class="fas fa-history"></i> {{ __('Notification History') }}</h6>
-                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                    <select id="filterType" class="dash-filter-select" style="min-width:160px;">
+                <div class="d-flex gap-2 flex-wrap align-items-center" style="max-width: 100%;">
+                    <select id="filterType" class="dash-filter-select flex-grow-1" style="min-width:140px;">
                         <option value="">{{ __('All Types') }}</option>
                         <option value="general">{{ __('General') }}</option>
                         <option value="promotion">{{ __('Promotion') }}</option>
@@ -291,9 +291,9 @@
                         <option value="booking_reminder">{{ __('Booking Reminder') }}</option>
                         <option value="favorite_trip_update">{{ __('Favorite Update') }}</option>
                     </select>
-                    <input type="date" id="filterFromDate" class="dash-filter-input" placeholder="{{ __('From Date') }}" style="width:150px;">
-                    <input type="date" id="filterToDate" class="dash-filter-input" placeholder="{{ __('To Date') }}" style="width:150px;">
-                    <button class="btn btn-primary rounded-pill px-4" onclick="loadHistory()" style="height:38px; font-weight:600; font-size:13px; background:var(--dash-navy); border-color:var(--dash-navy);">
+                    <input type="date" id="filterFromDate" class="dash-filter-input flex-grow-1" placeholder="{{ __('From Date') }}" style="min-width:130px;">
+                    <input type="date" id="filterToDate" class="dash-filter-input flex-grow-1" placeholder="{{ __('To Date') }}" style="min-width:130px;">
+                    <button class="btn btn-primary rounded-pill px-4 flex-shrink-0" onclick="loadHistory()" style="height:38px; font-weight:600; font-size:13px; background:var(--dash-navy); border-color:var(--dash-navy);">
                         <i class="fas fa-search me-1"></i> {{ __('Search') }}
                     </button>
                 </div>

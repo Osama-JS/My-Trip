@@ -378,6 +378,12 @@
             .cdash-content {
                 padding: 16px;
             }
+            .search-modal-backdrop {
+                padding: 20px 12px;
+            }
+            .search-modal-header {
+                padding: 14px 16px;
+            }
         }
 
         .notif-dropdown.show, .cdash-lang-dropdown.show, .cdash-user-dropdown.show { 

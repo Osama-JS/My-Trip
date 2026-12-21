@@ -73,7 +73,7 @@
                         <h6 class="dash-chart-title">{{ __('Bank Accounts List') }}</h6>
                         <p class="dash-chart-sub">{{ __('Manage bank accounts for transfers') }}</p>
                     </div>
-                    <div style="display:flex; align-items:center; gap:10px;">
+                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                         <div class="subs-search-wrap">
                             <i class="fas fa-search subs-search-icon"></i>
                             <input type="text" id="custom-search" class="subs-search-input" placeholder="{{ __('Search...') }}">
@@ -107,7 +107,7 @@
 
 {{-- Add Modal --}}
 <div class="modal fade" id="addAccountModal" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content border-0 shadow-lg rounded-4">
             <div class="modal-header border-0 pb-0">
                 <h5 class="modal-title fw-bold">
@@ -177,7 +177,7 @@
 
 {{-- Edit Modal --}}
 <div class="modal fade" id="editAccountModal" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content border-0 shadow-lg rounded-4">
             <div class="modal-header border-0 pb-0">
                 <h5 class="modal-title fw-bold">

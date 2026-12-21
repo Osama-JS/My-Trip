@@ -466,6 +466,33 @@
         margin: 0 0 16px 0;
     }
 
+    @media (max-width: 767.98px) {
+        .ticket-card-row {
+            flex-direction: column;
+            align-items: stretch;
+            padding: 16px;
+            gap: 14px;
+        }
+        .ticket-main-info {
+            gap: 12px;
+            align-items: flex-start;
+        }
+        .ticket-snippet {
+            max-width: 100%;
+        }
+        .ticket-card-row > div:last-child {
+            width: 100%;
+            justify-content: space-between !important;
+            flex-wrap: wrap;
+            gap: 10px !important;
+            padding-top: 12px;
+            border-top: 1px solid var(--border-color);
+        }
+        .empty-tickets-state {
+            padding: 36px 16px;
+        }
+    }
+
     @keyframes fadeInUp {
         from {
             opacity: 0;

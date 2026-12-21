@@ -1324,6 +1324,186 @@
             margin-left: auto !important;
         }
     </style>
+
+    {{-- ═══ GLOBAL ADMIN MOBILE & TABLET RESPONSIVE OVERRIDES ═══ --}}
+    <style>
+        /* Prevent Select2 containers from ever causing horizontal overflow */
+        .select2-container {
+            max-width: 100% !important;
+        }
+
+        /* Smooth horizontal touch scrolling for tables globally */
+        .table-responsive {
+            overflow-x: auto !important;
+            -webkit-overflow-scrolling: touch;
+            width: 100%;
+        }
+
+        @media (max-width: 991.98px) {
+            /* Prevent horizontal scroll leak without breaking sticky/fixed positioning */
+            #main-wrapper {
+                overflow-x: clip;
+            }
+
+            /* Override template RTL/LTR leftover desktop sidebar margins on tablets & phones */
+            .content-body,
+            [direction="rtl"] .content-body,
+            [direction="rtl"][data-sidebar-style="modern"] .content-body,
+            [direction="rtl"][data-sidebar-style="mini"] .content-body,
+            [direction="rtl"][data-sidebar-style="compact"] .content-body {
+                margin-left: 0 !important;
+                margin-right: 0 !important;
+            }
+
+            .footer,
+            html[dir="rtl"] [direction="rtl"] .footer,
+            html[dir="rtl"] [direction="rtl"][data-sidebar-style="mini"] .footer,
+            html[dir="rtl"] [direction="rtl"][data-sidebar-style="compact"] .footer {
+                margin-left: 0 !important;
+                margin-right: 0 !important;
+                padding-left: 0 !important;
+                padding-right: 0 !important;
+            }
+
+            /* Ensure Bootstrap nav-tabs / settings-tabs scroll smoothly on touch screens */
+            .nav-tabs {
+                overflow-x: auto;
+                overflow-y: hidden;
+                -webkit-overflow-scrolling: touch;
+                flex-wrap: nowrap;
+                scrollbar-width: thin;
+            }
+            .nav-tabs .nav-link {
+                white-space: nowrap;
+            }
+        }
+
+        @media (max-width: 767.98px) {
+            /* Tighter outer page spacing */
+            .content-body .container-fluid {
+                padding-left: 12px !important;
+                padding-right: 12px !important;
+            }
+
+            /* Page title & breadcrumb bar */
+            .page-titles {
+                padding: 0.9rem 1rem !important;
+                margin-bottom: 1.25rem !important;
+                gap: 10px !important;
+            }
+            .page-titles .breadcrumb {
+                flex-wrap: wrap !important;
+                row-gap: 4px;
+            }
+            .page-titles .breadcrumb .breadcrumb-item {
+                font-size: 0.95rem !important;
+            }
+            .page-titles .breadcrumb-item + .breadcrumb-item::before {
+                padding: 0 0.45rem;
+                font-size: 0.85rem;
+            }
+
+            /* Common admin table card headers & toolbars (.subs-card-header) */
+            .subs-card-header {
+                flex-direction: column !important;
+                align-items: stretch !important;
+                padding: 16px !important;
+                gap: 12px !important;
+            }
+            .subs-card-header > div:last-child {
+                flex-wrap: wrap !important;
+                width: 100%;
+            }
+            .subs-search-wrap {
+                width: 100% !important;
+                min-width: 0 !important;
+                flex: 1 1 100%;
+            }
+
+            /* Filter Select2 wrappers collapse to full width on phones */
+            .filter-wrapper {
+                width: 100% !important;
+                min-width: 0 !important;
+                display: block !important;
+            }
+
+            /* Stack DataTables controls cleanly on mobile */
+            .dataTables_wrapper .dataTables_length,
+            .dataTables_wrapper .dataTables_filter,
+            .dataTables_wrapper .dataTables_info,
+            .dataTables_wrapper .dataTables_paginate {
+                float: none !important;
+                text-align: center !important;
+                padding: 8px 12px !important;
+                width: 100% !important;
+            }
+            .dataTables_wrapper .dataTables_filter label {
+                display: flex !important;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 6px;
+                width: 100%;
+            }
+            .dataTables_wrapper .dataTables_filter input {
+                width: 100% !important;
+                max-width: 100% !important;
+                margin-left: 0 !important;
+                margin-right: 0 !important;
+            }
+            .dataTables_wrapper .dataTables_paginate .pagination,
+            .dataTables_wrapper .dataTables_paginate {
+                display: flex !important;
+                flex-wrap: wrap !important;
+                justify-content: center !important;
+                gap: 4px;
+            }
+
+            /* DataTable cells tighter horizontal padding on phones */
+            table.dataTable thead th:first-child,
+            table.dataTable tbody td:first-child,
+            table.dataTable thead th:last-child,
+            table.dataTable tbody td:last-child {
+                padding-left: 12px !important;
+                padding-right: 12px !important;
+            }
+
+            /* Keep all modals usable & scrollable inside small phone viewports */
+            .modal-dialog {
+                margin: 0.75rem auto !important;
+                max-width: calc(100vw - 1.5rem) !important;
+            }
+            .modal-content .modal-body {
+                max-height: calc(100vh - 180px);
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+            .modal-header {
+                padding: 0.9rem 1rem !important;
+            }
+            .modal-footer {
+                padding: 0.75rem 1rem !important;
+                flex-wrap: wrap !important;
+                gap: 8px;
+            }
+
+            /* Ensure large decorative cards don't waste horizontal space */
+            .card-body.p-5 {
+                padding: 1.25rem !important;
+            }
+        }
+
+        @media (max-width: 575.98px) {
+            .page-titles > a.btn,
+            .page-titles > button.btn {
+                width: 100%;
+                justify-content: center;
+            }
+            .footer .copyright {
+                padding: 12px !important;
+                font-size: 12px;
+            }
+        }
+    </style>
 </head>
 <body
     data-typography="{{ $typography }}"

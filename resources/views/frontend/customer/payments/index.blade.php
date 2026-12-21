@@ -427,6 +427,33 @@
         margin: 0 0 16px 0;
     }
 
+    @media (max-width: 767.98px) {
+        .payment-card-row {
+            flex-direction: column;
+            align-items: stretch;
+            padding: 16px;
+            gap: 14px;
+        }
+        .payment-main-info {
+            gap: 12px;
+            align-items: flex-start;
+        }
+        .payment-card-row > div:last-child {
+            width: 100%;
+            justify-content: space-between !important;
+            flex-wrap: wrap;
+            gap: 12px !important;
+            padding-top: 12px;
+            border-top: 1px solid var(--border-color);
+        }
+        .payment-card-row > div:last-child > div:first-child {
+            align-items: flex-start !important;
+        }
+        .empty-payments-state {
+            padding: 36px 16px;
+        }
+    }
+
     @keyframes fadeInUp {
         from {
             opacity: 0;

@@ -161,7 +161,43 @@ body.dark-mode .hotel-avatar {
 @media (max-width: 768px) {
     .pass-details-grid {
         grid-template-columns: repeat(2, 1fr);
-        gap: 20px;
+        gap: 16px;
+    }
+}
+@media (max-width: 576px) {
+    .pass-header {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 14px 16px;
+    }
+    .pass-body {
+        padding: 18px 16px;
+    }
+    .hotel-hero-section {
+        flex-wrap: wrap;
+        gap: 14px;
+    }
+    .dates-row {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .detail-card-header {
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 16px;
+    }
+    .detail-card-body {
+        padding: 16px;
+    }
+    .info-row {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+}
+@media (max-width: 480px) {
+    .pass-details-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
     }
 }
 .pass-label {

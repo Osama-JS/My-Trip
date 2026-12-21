@@ -180,6 +180,26 @@
             grid-template-columns: 1fr;
         }
     }
+    @media (max-width: 576px) {
+        .premium-card {
+            max-width: 100%;
+            height: auto;
+            min-height: 190px;
+            padding: 20px;
+            border-radius: 18px;
+        }
+        .card-balance h3 {
+            font-size: 1.65rem;
+        }
+        .detail-card-header {
+            padding: 16px;
+        }
+        .table-modern th,
+        .table-modern td {
+            padding: 12px 14px;
+            font-size: 0.84rem;
+        }
+    }
     .filter-group {
         display: flex;
         flex-direction: column;

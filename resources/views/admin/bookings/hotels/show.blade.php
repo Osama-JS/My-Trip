@@ -52,11 +52,11 @@
     <!-- Hotel Info -->
     <div class="col-xl-9 col-lg-8">
         <div class="card card-premium">
-            <div class="card-header bg-white border-0 py-4 d-flex justify-content-between align-items-center">
+            <div class="card-header bg-white border-0 py-3 py-md-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <h4 class="card-title text-rich font-weight-bold mb-0">
                     <i class="fa fa-hotel text-primary me-2"></i>{{ __('Hotel Booking Details') }}
                 </h4>
-                <div class="d-flex align-items-center gap-2">
+                <div class="d-flex align-items-center flex-wrap gap-2">
                     @if(in_array($hotelBooking->status, ['confirmed', 'paid', 'completed']) || !empty($hotelBooking->supplier_confirmation_num))
                         <a href="{{ route('admin.bookings.hotels.voucher', $hotelBooking->id) }}" target="_blank" class="btn btn-success btn-sm shadow-sm">
                             <i class="fa fa-file-pdf me-1"></i> {{ __('تحميل قسيمة الحجز') }}
@@ -75,7 +75,7 @@
                         <h5 class="text-primary font-weight-bold mb-1">{{ $hotelBooking->hotel_name }}</h5>
                         <p class="mb-0 text-soft-blue small"><i class="fa fa-map-marker-alt text-danger me-1"></i>{{ $hotelBooking->city_name }}, {{ $hotelBooking->country_name }}</p>
                     </div>
-                    <div class="col-md-6 text-end">
+                    <div class="col-md-6 text-start text-md-end mt-3 mt-md-0">
                         <div class="mb-3">
                             <h6 class="vibrant-label mb-1">{{ __('Booking Status') }}</h6>
                             @if($hotelBooking->status == 'confirmed')
@@ -128,7 +128,7 @@
 
                 <!-- User Profile & Supplier Info (Moved UP) -->
                 <div class="row mt-4 mb-4">
-                     <div class="col-md-6 border-end border-light">
+                     <div class="col-md-6 mb-3 mb-md-0">
                          <h6 class="vibrant-label mb-3" style="color: #5e72e4;"><i class="fa fa-user-circle me-2"></i>{{ __('User Profile') }}</h6>
                          <h5 class="text-rich font-weight-bold mb-2">{{ optional($hotelBooking->user)->full_name ?? __('Guest') }}</h5>
                          <p class="mb-1 text-soft-blue small font-weight-bold"><i class="fa fa-envelope-open text-primary me-2"></i> {{ optional($hotelBooking->user)->email }}</p>
@@ -139,7 +139,7 @@
                              <h6 class="text-white font-weight-bold mb-3 d-flex align-items-center">
                                  <i class="fa fa-handshake me-2"></i>{{ __('Supplier Info') }}
                              </h6>
-                             <div class="d-flex align-items-center justify-content-between">
+                             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                                  <div>
                                      <small class="text-white-50 text-uppercase small font-weight-bold">{{ __('Confirmation #') }}</small>
                                      <h3 class="mb-0 font-weight-bold text-white mt-1">

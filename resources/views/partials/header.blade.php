@@ -8,7 +8,7 @@
 .header-results-container {
     position: absolute !important;
     top: 100% !important;
-    width: 450px !important;
+    width: min(450px, calc(100vw - 24px)) !important;
     background: #ffffff !important;
     border-radius: 16px !important;
     box-shadow: 0 20px 60px rgba(0,0,0,0.18) !important;
@@ -213,6 +213,221 @@
     border: 2px solid #fff;
     box-shadow: 0 2px 4px rgba(0,0,0,0.1);
 }
+
+/* ═══════════════════════════════════════════
+   HEADER MOBILE & TABLET RESPONSIVENESS
+   (Fixes RTL double-padding & overflow)
+   ═══════════════════════════════════════════ */
+.header-v2-btn {
+    background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%);
+    border: none;
+    font-size: 12px;
+    font-weight: 700;
+    height: 34px;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.mobile-search-toggle-btn {
+    display: none;
+}
+
+.mobile-search-close-btn {
+    display: none;
+    border: none;
+    background: transparent;
+    color: #64748b;
+    padding: 0 6px;
+    cursor: pointer;
+}
+
+@media (max-width: 991.98px) {
+    /* Clear the 5rem nav-header ONCE (overrides broken RTL 21.563rem / double padding) */
+    .header,
+    [direction="rtl"] .header,
+    [direction="rtl"][data-layout="horizontal"] .header,
+    [direction="rtl"][data-sidebar-style="compact"] .header,
+    [direction="rtl"][data-sidebar-style="modern"] .header {
+        padding-left: 5rem !important;
+        padding-right: 0 !important;
+    }
+
+    [dir="rtl"] .header,
+    [direction="rtl"] .header,
+    [dir="rtl"][data-layout="horizontal"] .header {
+        padding-right: 5rem !important;
+        padding-left: 0 !important;
+    }
+
+    .header .header-content,
+    [direction="rtl"] .header .header-content,
+    [direction="rtl"][data-layout="horizontal"] .header .header-content,
+    [direction="rtl"][data-sidebar-style="overlay"] .header .header-content {
+        padding-left: 12px !important;
+        padding-right: 12px !important;
+    }
+
+    .header .navbar,
+    .header .collapse.navbar-collapse {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .header .header-left {
+        min-width: 0;
+        flex: 1 1 auto;
+        overflow: hidden;
+    }
+
+    .header .header-left .dashboard_bar {
+        font-size: 1rem !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+    }
+
+    .header-right,
+    [direction="rtl"] .header-right {
+        display: flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        flex-shrink: 0 !important;
+    }
+
+    .header-right > li,
+    .header-right > li:not(:first-child),
+    [direction="rtl"] .header-right > li:not(:first-child) {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+    }
+
+    .header .search-area {
+        max-width: 240px !important;
+        min-width: 0 !important;
+    }
+
+    .header-v2-btn {
+        padding-left: 10px !important;
+        padding-right: 10px !important;
+        height: 34px !important;
+    }
+
+    .lang-switcher-btn {
+        width: 36px !important;
+        height: 36px !important;
+        border-radius: 10px !important;
+    }
+
+    .header-profile .nav-link {
+        padding: 3px !important;
+        gap: 0 !important;
+        background: transparent !important;
+    }
+}
+
+@media (max-width: 767.98px) {
+    /* Hide long title on phones to avoid crushing controls; pages already have .page-titles */
+    .header .header-left {
+        display: none !important;
+    }
+
+    .header .collapse.navbar-collapse {
+        justify-content: flex-end !important;
+    }
+
+    .mobile-search-toggle-btn {
+        display: flex !important;
+    }
+
+    /* Collapse desktop inline search bar into a clean floating dropdown bar under header */
+    .header .header-search-wrap {
+        display: none !important;
+    }
+
+    .header.mobile-search-open .header-search-wrap {
+        display: flex !important;
+        position: fixed !important;
+        top: 68px !important;
+        left: 0 !important;
+        right: 0 !important;
+        width: 100% !important;
+        padding: 10px 12px !important;
+        background: rgba(255, 255, 255, 0.98) !important;
+        backdrop-filter: blur(12px) !important;
+        box-shadow: 0 10px 30px rgba(4, 23, 65, 0.12) !important;
+        border-bottom: 1px solid #e2e8f0 !important;
+        z-index: 1045 !important;
+    }
+
+    .header.mobile-search-open .header-search-wrap .search-area {
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    .header.mobile-search-open .mobile-search-close-btn {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .header-results-container,
+    [dir="rtl"] .header-results-container,
+    [dir="ltr"] .header-results-container {
+        position: fixed !important;
+        top: 126px !important;
+        left: 12px !important;
+        right: 12px !important;
+        width: auto !important;
+        max-width: none !important;
+        max-height: calc(100vh - 144px) !important;
+        margin-top: 0 !important;
+    }
+
+    .header-right,
+    [direction="rtl"] .header-right {
+        width: 100%;
+        justify-content: flex-end !important;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .header .header-content,
+    [direction="rtl"] .header .header-content {
+        padding-left: 8px !important;
+        padding-right: 8px !important;
+    }
+
+    .header-right,
+    [direction="rtl"] .header-right {
+        gap: 4px !important;
+    }
+
+    .lang-switcher-btn {
+        width: 34px !important;
+        height: 34px !important;
+        font-size: 13px !important;
+    }
+
+    .header-v2-btn {
+        height: 32px !important;
+        padding-left: 8px !important;
+        padding-right: 8px !important;
+        font-size: 11px !important;
+    }
+
+    .header-profile img {
+        width: 32px !important;
+        height: 32px !important;
+    }
+}
 </style>
 
 <div class="header">
@@ -226,13 +441,16 @@
                 </div>
                 
                 {{-- Smart Global Search --}}
-                <div class="nav-item d-flex align-items-center">
+                <div class="nav-item d-flex align-items-center header-search-wrap">
                     <div class="input-group search-area">
                         <input type="text" id="admin-menu-search" class="form-control" placeholder="{{ __('Search for bookings, users, or menus...') }}" autocomplete="off">
                         <span class="input-group-text">
                             <i id="search-spinner" class="fas fa-circle-notch fa-spin d-none me-2 text-primary"></i>
-                            <span class="badge badge-sm light border text-muted d-none d-md-inline me-2" style="font-size: 10px;">Ctrl + K</span>
-                            <a href="javascript:void(0)"><i class="flaticon-381-search-2"></i></a>
+                            <span class="badge badge-sm light border text-muted d-none d-lg-inline me-2" style="font-size: 10px;">Ctrl + K</span>
+                            <a href="javascript:void(0)" class="d-none d-md-inline"><i class="flaticon-381-search-2"></i></a>
+                            <button type="button" id="mobile-search-close" class="mobile-search-close-btn" aria-label="{{ __('Close') }}">
+                                <i class="fas fa-times"></i>
+                            </button>
                         </span>
                         
                         <div id="search-results-dropdown" class="header-results-container"></div>
@@ -240,10 +458,17 @@
                 </div>
 
                 <ul class="navbar-nav header-right">
-                    <li class="nav-item d-flex align-items-center me-2">
-                        <a href="{{ route('admin.switch-version', 'v2') }}" class="btn btn-sm text-white rounded-pill px-3 shadow-sm d-flex align-items-center gap-2" style="background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%); border: none; font-size: 12px; font-weight: 700; height: 34px; text-decoration: none;">
+                    <li class="nav-item d-flex align-items-center d-md-none">
+                        <button type="button" id="mobile-search-toggle" class="nav-link lang-switcher-btn mobile-search-toggle-btn border-0" aria-label="{{ __('Search') }}">
+                            <i class="fas fa-search"></i>
+                        </button>
+                    </li>
+
+                    <li class="nav-item d-flex align-items-center me-xl-2">
+                        <a href="{{ route('admin.switch-version', 'v2') }}" class="btn btn-sm text-white rounded-pill px-3 shadow-sm d-flex align-items-center gap-1 gap-xl-2 header-v2-btn" title="{{ app()->getLocale() == 'ar' ? 'لوحة التحكم v2 الجديدة' : 'Try Admin v2' }}">
                             <i class="fas fa-sparkles text-warning"></i>
-                            <span>{{ app()->getLocale() == 'ar' ? 'لوحة التحكم v2 الجديدة ✨' : 'Try Admin v2 ✨' }}</span>
+                            <span class="d-none d-xl-inline">{{ app()->getLocale() == 'ar' ? 'لوحة التحكم v2 الجديدة ✨' : 'Try Admin v2 ✨' }}</span>
+                            <span class="d-xl-none">v2</span>
                         </a>
                     </li>
 
@@ -961,11 +1186,39 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', function() {
+        const headerEl = document.querySelector('.header');
         const searchInput = document.getElementById('admin-menu-search');
         const resultsDropdown = document.getElementById('search-results-dropdown');
         const spinner = document.getElementById('search-spinner');
+        const mobileSearchToggle = document.getElementById('mobile-search-toggle');
+        const mobileSearchClose = document.getElementById('mobile-search-close');
+        if (!searchInput || !resultsDropdown) return;
         let selectedIndex = -1;
         let searchTimeout = null;
+
+        function closeMobileSearch() {
+            if (headerEl) headerEl.classList.remove('mobile-search-open');
+            resultsDropdown.classList.remove('show');
+        }
+
+        if (mobileSearchToggle && headerEl) {
+            mobileSearchToggle.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const isOpen = headerEl.classList.toggle('mobile-search-open');
+                if (isOpen) {
+                    setTimeout(() => searchInput.focus(), 50);
+                } else {
+                    resultsDropdown.classList.remove('show');
+                }
+            });
+        }
+
+        if (mobileSearchClose) {
+            mobileSearchClose.addEventListener('click', (e) => {
+                e.stopPropagation();
+                closeMobileSearch();
+            });
+        }
 
         // Events
         searchInput.addEventListener('focus', showDefaultResults);
@@ -983,19 +1236,30 @@
         });
         
         document.addEventListener('click', (e) => {
-            if (!searchInput.contains(e.target) && !resultsDropdown.contains(e.target)) {
-                resultsDropdown.classList.remove('show');
+            const inSearchWrap = e.target.closest('.header-search-wrap');
+            const inToggle = mobileSearchToggle && mobileSearchToggle.contains(e.target);
+            if (!inSearchWrap && !resultsDropdown.contains(e.target) && !inToggle) {
+                closeMobileSearch();
             }
         });
 
         document.addEventListener('keydown', (e) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); searchInput.focus(); }
+            if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+                e.preventDefault();
+                if (window.innerWidth < 768 && headerEl) {
+                    headerEl.classList.add('mobile-search-open');
+                }
+                searchInput.focus();
+            }
             if (resultsDropdown.classList.contains('show')) {
                 const items = resultsDropdown.querySelectorAll('.header-search-item');
                 if (e.key === 'ArrowDown') { e.preventDefault(); selectedIndex = (selectedIndex + 1) % items.length; highlightItem(items); }
                 else if (e.key === 'ArrowUp') { e.preventDefault(); selectedIndex = (selectedIndex - 1 + items.length) % items.length; highlightItem(items); }
                 else if (e.key === 'Enter' && selectedIndex > -1) { e.preventDefault(); items[selectedIndex].click(); }
-                else if (e.key === 'Escape') { resultsDropdown.classList.remove('show'); searchInput.blur(); }
+                else if (e.key === 'Escape') { closeMobileSearch(); searchInput.blur(); }
+            } else if (e.key === 'Escape' && headerEl && headerEl.classList.contains('mobile-search-open')) {
+                closeMobileSearch();
+                searchInput.blur();
             }
         });
 

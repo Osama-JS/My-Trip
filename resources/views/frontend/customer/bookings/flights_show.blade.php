@@ -191,6 +191,31 @@ html[dir="rtl"] .pass-path-line i {
         gap: 12px;
     }
 }
+@media (max-width: 576px) {
+    .pass-header {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 14px 16px;
+    }
+    .pass-body {
+        padding: 18px 16px;
+    }
+    .pass-airport-row {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    .pass-airport-code h3 {
+        font-size: 1.7rem;
+    }
+    .detail-card-header {
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 16px;
+    }
+    .detail-card-body {
+        padding: 16px;
+    }
+}
 .pass-label {
     display: block;
     font-size: 0.72rem;

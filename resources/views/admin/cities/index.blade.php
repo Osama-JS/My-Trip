@@ -123,7 +123,7 @@
 
 <!-- Add City Modal -->
 <div class="modal fade" id="addCityModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content border-0 shadow-lg rounded-4">
 
             <!-- Header -->
@@ -203,7 +203,7 @@
 
 <!-- Edit City Modal -->
 <div class="modal fade" id="editCityModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content border-0 shadow-lg rounded-4">
 
             <!-- Header -->

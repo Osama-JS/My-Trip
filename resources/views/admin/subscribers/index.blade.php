@@ -140,7 +140,7 @@
 
 {{-- Add Subscriber Modal --}}
 <div class="modal fade" id="addSubscriberModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content border-0 shadow-lg overflow-hidden" style="border-radius: 20px; border-top: 4px solid #041741 !important;">
             <div class="modal-header border-0 px-4 pt-4 pb-0">
                 <div>
@@ -205,7 +205,7 @@
 
 {{-- Edit Subscriber Modal --}}
 <div class="modal fade" id="editSubscriberModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content border-0 shadow-lg overflow-hidden" style="border-radius: 20px; border-top: 4px solid #041741 !important;">
             <div class="modal-header border-0 px-4 pt-4 pb-0">
                 <div>
@@ -308,7 +308,7 @@
 
 {{-- View Subscriber Modal --}}
 <div class="modal fade" id="viewSubscriberModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content border-0 shadow-lg overflow-hidden" style="border-radius: 20px; border-top: 4px solid #041741 !important;">
             <div class="modal-header border-0 px-4 pt-4 pb-0">
                 <div>

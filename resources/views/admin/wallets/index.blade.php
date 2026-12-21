@@ -18,7 +18,7 @@
     .dash-table-card:hover { box-shadow:var(--dash-shadow-hover); }
     .subs-card-header { display:flex; justify-content:space-between; align-items:center; padding:22px 24px 16px; border-bottom:1px solid var(--dash-border); flex-wrap:wrap; gap:16px; }
     .dash-chart-title { font-size:15px; font-weight:700; color:var(--dash-text); margin-bottom:3px; } .dash-chart-sub { font-size:11.5px; color:var(--dash-muted); margin:0; }
-    .subs-search-wrap { display:flex; align-items:center; background:#f8fafc; border:1px solid var(--dash-border); border-radius:50px; padding:0 14px; height:38px; min-width:220px; transition:all 0.25s; }
+    .subs-search-wrap { display:flex; align-items:center; background:#f8fafc; border:1px solid var(--dash-border); border-radius:50px; padding:0 14px; height:38px; min-width:0; flex:1 1 200px; max-width:100%; transition:all 0.25s; }
     .subs-search-wrap:focus-within { border-color:var(--dash-navy); box-shadow:0 0 0 3px rgba(4,23,65,0.08); background:#fff; }
     .subs-search-icon { color:var(--dash-muted); font-size:13px; flex-shrink:0; }
     .subs-search-input { border:none; background:transparent; outline:none; font-size:13px; color:var(--dash-text); width:100%; padding:0 0 0 10px; font-weight:500; } [dir="rtl"] .subs-search-input { padding:0 10px 0 0; }
@@ -41,7 +41,7 @@
             <h6 class="dash-chart-title">{{ __('Wallets Management') }}</h6>
             <p class="dash-chart-sub">{{ __('View and manage user wallet balances') }}</p>
         </div>
-        <form action="{{ route('admin.wallets.index') }}" method="GET" class="d-flex gap-2">
+        <form action="{{ route('admin.wallets.index') }}" method="GET" class="d-flex gap-2 flex-wrap" style="max-width:100%;">
             <div class="subs-search-wrap">
                 <i class="fas fa-search subs-search-icon"></i>
                 <input type="text" name="search" class="subs-search-input" placeholder="{{ __('Search by name, email, phone...') }}" value="{{ request('search') }}">

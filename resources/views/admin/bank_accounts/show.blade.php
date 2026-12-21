@@ -246,7 +246,7 @@
                         <h6 class="dash-chart-title">{{ __('Account Transactions History') }}</h6>
                         <p class="dash-chart-sub">{{ __('All transfers associated with this bank account') }}</p>
                     </div>
-                    <div style="display:flex; align-items:center; gap:10px;">
+                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                         <div class="subs-search-wrap">
                             <i class="fas fa-search subs-search-icon"></i>
                             <input type="text" id="custom-search" class="subs-search-input" placeholder="{{ __('Search...') }}">

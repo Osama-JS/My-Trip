@@ -81,8 +81,8 @@
                             </div>
                         </div>
 
-                        <div class="row mt-4">
-                            <div class="col-md-2 mb-3">
+                        <div class="row mt-4 g-2">
+                            <div class="col-12 col-sm-6 col-lg-2 mb-3">
                                 <label class="form-label font-w600">{{ __('Class') }}</label>
                                 <select class="form-control default-select" name="class">
                                     <option value="Economy">{{ __('Economy') }}</option>
@@ -91,25 +91,25 @@
                                     <option value="PremiumEconomy">{{ __('Premium Economy') }}</option>
                                 </select>
                             </div>
-                            <div class="col-md-1 mb-3">
+                            <div class="col-4 col-lg-1 mb-3">
                                 <label class="form-label font-w600">{{ __('Adults') }}</label>
                                 <input type="number" class="form-control" name="adults" value="1" min="1" max="9">
                             </div>
-                            <div class="col-md-1 mb-3">
+                            <div class="col-4 col-lg-1 mb-3">
                                 <label class="form-label font-w600">{{ __('Childs') }}</label>
                                 <input type="number" class="form-control" name="childs" value="0" min="0" max="9">
                             </div>
-                            <div class="col-md-1 mb-3">
+                            <div class="col-4 col-lg-1 mb-3">
                                 <label class="form-label font-w600">{{ __('Infants') }}</label>
                                 <input type="number" class="form-control" name="infants" value="0" min="0" max="9">
                             </div>
-                            <div class="col-md-2 mb-3">
+                            <div class="col-12 col-sm-6 col-lg-2 mb-3">
                                 <label class="form-label font-w600">{{ __('Preferred Airline') }}</label>
                                 <select class="form-control airline-select" name="airlineCode">
                                     <option value="">{{ __('All Airlines') }}</option>
                                 </select>
                             </div>
-                            <div class="col-md-2 mb-3">
+                            <div class="col-12 col-sm-6 col-lg-2 mb-3">
                                 <label class="form-label font-w600">{{ __('Currency') }}</label>
                                 <select class="form-control default-select" name="requiredCurrency">
                                     <option value="SAR">SAR</option>
@@ -118,7 +118,7 @@
                                     <option value="EGP">EGP</option>
                                 </select>
                             </div>
-                            <div class="col-md-3 mb-3 d-flex align-items-end">
+                            <div class="col-12 col-lg-3 mb-3 d-flex align-items-end">
                                 <button type="submit" class="btn btn-primary w-100 btn-lg shadow">
                                     <span class="search-btn-text"><i class="fa fa-search me-2"></i>{{ __('Search Flights') }}</span>
                                     <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
@@ -150,7 +150,7 @@
 
 <!-- Passenger Details Modal -->
 <div class="modal fade" id="paxDetailsModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header bg-primary text-white">
                 <h5 class="modal-title"><i class="fa fa-users me-2"></i>{{ __('Passenger Details') }}</h5>
