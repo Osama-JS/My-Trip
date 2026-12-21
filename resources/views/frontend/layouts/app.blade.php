@@ -154,6 +154,36 @@
                     </button>
                 </div>
 
+                {{-- User Quick Card inside Mobile Drawer --}}
+                <div class="fe-drawer-user-card">
+                    @auth
+                        <a href="{{ auth()->user()->dashboard_url }}" class="fe-drawer-user-link">
+                            <img src="{{ auth()->user()->profile_photo_url }}" alt="{{ auth()->user()->full_name }}" class="fe-drawer-avatar">
+                            <div class="fe-drawer-user-meta">
+                                <strong>{{ auth()->user()->full_name ?: auth()->user()->email }}</strong>
+                                <span>{{ __('Go to Dashboard') }}</span>
+                            </div>
+                            <svg class="fe-nav-svg fe-drawer-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="{{ $locale === 'ar' ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6' }}"/>
+                            </svg>
+                        </a>
+                    @else
+                        <div class="fe-drawer-guest">
+                            <div class="fe-drawer-guest-icon">
+                                <svg class="fe-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>
+                                </svg>
+                            </div>
+                            <div class="fe-drawer-user-meta">
+                                <strong>{{ $locale === 'ar' ? 'مرحباً بك في ' . $siteName : 'Welcome to ' . $siteName }}</strong>
+                                <span>{{ $locale === 'ar' ? 'سجّل دخولك لإدارة حجوزاتك بسهولة' : 'Sign in to manage your bookings easily' }}</span>
+                            </div>
+                        </div>
+                    @endauth
+                </div>
+
+                <div class="fe-drawer-section-label">{{ $locale === 'ar' ? 'التنقل السريع' : 'Quick Navigation' }}</div>
+
                 <div class="fe-nav-links">
                     <a href="{{ route('home') }}" class="{{ request()->routeIs('home') ? 'active' : '' }}">
                         <svg class="fe-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -461,6 +491,58 @@
             </div>
         </div>
     </footer>
+
+    {{-- ═══ MOBILE BOTTOM NAVIGATION BAR ═══ --}}
+    @php
+        $accountUrl = auth()->check() ? auth()->user()->dashboard_url : route('login');
+        $accountActive = request()->routeIs('login', 'register', 'customer.*', 'admin.*', 'agent.*');
+    @endphp
+    <nav class="fe-bottom-bar" aria-label="{{ $locale === 'ar' ? 'التنقل السفلي' : 'Bottom Navigation' }}">
+        <a href="{{ route('home') }}" class="fe-bottom-item {{ request()->routeIs('home') ? 'active' : '' }}">
+            <span class="fe-bottom-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"/>
+                </svg>
+            </span>
+            <span class="fe-bottom-label">{{ $locale === 'ar' ? 'الرئيسية' : 'Home' }}</span>
+        </a>
+
+        <a href="{{ route('flights') }}" class="fe-bottom-item {{ request()->routeIs('flights*') ? 'active' : '' }}">
+            <span class="fe-bottom-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2Z"/>
+                </svg>
+            </span>
+            <span class="fe-bottom-label">{{ $locale === 'ar' ? 'الطيران' : 'Flights' }}</span>
+        </a>
+
+        <a href="{{ route('hotels') }}" class="fe-bottom-item {{ request()->routeIs('hotels*') ? 'active' : '' }}">
+            <span class="fe-bottom-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M10 22v-6.57"/><path d="M12 11h.01"/><path d="M12 7h.01"/><path d="M14 15.43V22"/><path d="M15 16a5 5 0 0 0-6 0"/><path d="M16 11h.01"/><path d="M16 7h.01"/><path d="M8 11h.01"/><path d="M8 7h.01"/><rect x="4" y="2" width="16" height="20" rx="2"/>
+                </svg>
+            </span>
+            <span class="fe-bottom-label">{{ $locale === 'ar' ? 'الفنادق' : 'Hotels' }}</span>
+        </a>
+
+        <a href="{{ route('trips.index') }}" class="fe-bottom-item {{ request()->routeIs('trips.*') ? 'active' : '' }}">
+            <span class="fe-bottom-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M6 20V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v14"/><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M10 8V4"/><path d="M14 8V4"/><path d="M3 13h18"/>
+                </svg>
+            </span>
+            <span class="fe-bottom-label">{{ $locale === 'ar' ? 'الباقات' : 'Packages' }}</span>
+        </a>
+
+        <a href="{{ $accountUrl }}" class="fe-bottom-item {{ $accountActive ? 'active' : '' }}">
+            <span class="fe-bottom-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>
+                </svg>
+            </span>
+            <span class="fe-bottom-label">{{ $locale === 'ar' ? 'حسابي' : 'Account' }}</span>
+        </a>
+    </nav>
 
     @if(\App\Models\Setting::get('dev_mode_banner_status') == '1')
         @php
