@@ -55,6 +55,46 @@
         .fe-logo-dark { display: none; }
         [data-theme="dark"] .fe-logo-light { display: none; }
         [data-theme="dark"] .fe-logo-dark { display: inline-block; }
+        .fe-nav-svg {
+            width: 17px;
+            height: 17px;
+            flex-shrink: 0;
+            display: inline-block;
+            vertical-align: middle;
+            transition: transform 0.2s ease, opacity 0.2s ease;
+        }
+        .fe-nav-links a {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .fe-nav-links a .fe-nav-svg {
+            opacity: 0.78;
+        }
+        .fe-nav-links a:hover .fe-nav-svg,
+        .fe-nav-links a.active .fe-nav-svg {
+            opacity: 1;
+        }
+        .fe-lang-switch,
+        .fe-theme-toggle,
+        .fe-mobile-theme-btn,
+        .fe-menu-toggle,
+        .fe-nav-close {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .fe-theme-toggle .fe-nav-svg,
+        .fe-mobile-theme-btn .fe-nav-svg {
+            width: 18px;
+            height: 18px;
+        }
+        .fe-menu-toggle .fe-nav-svg,
+        .fe-nav-close .fe-nav-svg {
+            width: 21px;
+            height: 21px;
+        }
     </style>
 </head>
 
@@ -106,47 +146,68 @@
                         @endif
                     </div>
                     <button class="fe-nav-close"
-                        onclick="document.getElementById('feNav').classList.remove('open'); document.getElementById('feNavOverlay').classList.remove('active'); document.body.style.overflow='';">
-                        <i class="fas fa-times"></i>
+                        onclick="document.getElementById('feNav').classList.remove('open'); document.getElementById('feNavOverlay').classList.remove('active'); document.body.style.overflow='';"
+                        aria-label="{{ __('Close') }}">
+                        <svg class="fe-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+                        </svg>
                     </button>
                 </div>
 
                 <div class="fe-nav-links">
                     <a href="{{ route('home') }}" class="{{ request()->routeIs('home') ? 'active' : '' }}">
-                        <i class="fas fa-home"></i> {{ __('Home') }}
+                        <svg class="fe-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"/>
+                        </svg>
+                        <span>{{ __('Home') }}</span>
                     </a>
 
                     <a href="{{ route('flights') }}" class="{{ request()->routeIs('flights') ? 'active' : '' }}">
-                        <i class="fas fa-plane-departure"></i> {{ __('Flights') }}
+                        <svg class="fe-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2Z"/>
+                        </svg>
+                        <span>{{ __('Flights') }}</span>
                     </a>
                     <a href="{{ route('hotels') }}" class="{{ request()->routeIs('hotels') ? 'active' : '' }}">
-                        <i class="fas fa-hotel"></i> {{ __('Hotels') }}
+                        <svg class="fe-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M10 22v-6.57"/><path d="M12 11h.01"/><path d="M12 7h.01"/><path d="M14 15.43V22"/><path d="M15 16a5 5 0 0 0-6 0"/><path d="M16 11h.01"/><path d="M16 7h.01"/><path d="M8 11h.01"/><path d="M8 7h.01"/><rect x="4" y="2" width="16" height="20" rx="2"/>
+                        </svg>
+                        <span>{{ __('Hotels') }}</span>
                     </a>
                     <a href="{{ route('trips.index') }}" class="{{ request()->routeIs('trips.*') ? 'active' : '' }}">
-                        <i class="fas fa-suitcase-rolling"></i> {{ __('Tour Packages') }}
+                        <svg class="fe-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M6 20V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v14"/><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M10 8V4"/><path d="M14 8V4"/><path d="M3 13h18"/>
+                        </svg>
+                        <span>{{ __('Tour Packages') }}</span>
                     </a>
-                    {{-- <a href="{{ route('destinations') }}"
-                        class="{{ request()->routeIs('destinations') ? 'active' : '' }}">
-                        <i class="fas fa-map-marked-alt"></i> {{ __('Destinations') }}
-                    </a> --}}
                     <a href="{{ route('about') }}" class="{{ request()->routeIs('about') ? 'active' : '' }}">
-                        <i class="fas fa-info-circle"></i> {{ __('About Us') }}
+                        <svg class="fe-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>
+                        </svg>
+                        <span>{{ __('About Us') }}</span>
                     </a>
                 </div>
 
                 {{-- Mobile Auth & Lang inside Drawer --}}
                 <div class="fe-nav-bottom-mobile">
                     <button type="button" class="fe-mobile-theme-btn" onclick="toggleFrontendTheme()">
-                        <i class="fas fa-moon fe-icon-dark"></i>
-                        <i class="fas fa-sun fe-icon-light"></i>
+                        <svg class="fe-nav-svg fe-icon-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+                        </svg>
+                        <svg class="fe-nav-svg fe-icon-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+                        </svg>
                         <span class="fe-theme-label-dark">{{ __('Dark Mode') }}</span>
                         <span class="fe-theme-label-light">{{ __('Light Mode') }}</span>
                     </button>
 
                     @auth
                         <a href="{{ auth()->user()->dashboard_url }}"
-                            class="fe-btn fe-btn-primary w-full" style="justify-content: center;">
-                            <i class="fas fa-user"></i> {{ __('Dashboard') }}
+                            class="fe-btn fe-btn-primary w-full" style="justify-content: center; gap: 7px;">
+                            <svg class="fe-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>
+                            </svg>
+                            <span>{{ __('Dashboard') }}</span>
                         </a>
                     @else
                         <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
@@ -167,26 +228,39 @@
             <div class="fe-header-actions">
                 {{-- Theme Switcher (Global) --}}
                 <button type="button" class="fe-theme-toggle" id="feThemeToggle" onclick="toggleFrontendTheme()" title="{{ __('Toggle Theme') }}" aria-label="{{ __('Toggle Theme') }}">
-                    <i class="fas fa-moon fe-icon-dark"></i>
-                    <i class="fas fa-sun fe-icon-light"></i>
+                    <svg class="fe-nav-svg fe-icon-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+                    </svg>
+                    <svg class="fe-nav-svg fe-icon-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+                    </svg>
                 </button>
 
                 {{-- Language Switch (Global) --}}
                 @if($locale == 'ar')
                     <a href="{{ route('lang.switch', 'en') }}" class="fe-lang-switch">
-                        <i class="fas fa-globe"></i> EN
+                        <svg class="fe-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M12 3a14.5 14.5 0 0 1 0 18"/><path d="M12 3a14.5 14.5 0 0 0 0 18"/>
+                        </svg>
+                        <span>EN</span>
                     </a>
                 @else
                     <a href="{{ route('lang.switch', 'ar') }}" class="fe-lang-switch">
-                        <i class="fas fa-globe"></i> عربي
+                        <svg class="fe-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M12 3a14.5 14.5 0 0 1 0 18"/><path d="M12 3a14.5 14.5 0 0 0 0 18"/>
+                        </svg>
+                        <span>عربي</span>
                     </a>
                 @endif
 
                 <div class="fe-desktop-actions">
                     @auth
                         <a href="{{ auth()->user()->dashboard_url }}"
-                            class="fe-btn fe-btn-primary fe-btn-sm">
-                            <i class="fas fa-user"></i> {{ __('Dashboard') }}
+                            class="fe-btn fe-btn-primary fe-btn-sm" style="gap: 7px;">
+                            <svg class="fe-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>
+                            </svg>
+                            <span>{{ __('Dashboard') }}</span>
                         </a>
                     @else
                         <a href="{{ route('login') }}" class="fe-btn fe-btn-outline fe-btn-sm">
@@ -200,8 +274,11 @@
 
                 {{-- Mobile menu Toggle --}}
                 <button class="fe-menu-toggle"
-                    onclick="document.getElementById('feNav').classList.add('open'); document.getElementById('feNavOverlay').classList.add('active'); document.body.style.overflow='hidden';">
-                    <i class="fas fa-bars" style="font-size:1.2rem"></i>
+                    onclick="document.getElementById('feNav').classList.add('open'); document.getElementById('feNavOverlay').classList.add('active'); document.body.style.overflow='hidden';"
+                    aria-label="{{ __('Menu') }}">
+                    <svg class="fe-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h12"/>
+                    </svg>
                 </button>
             </div>
         </div>
