@@ -33,10 +33,25 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    // 2. Mobile Sidebar & Backdrop Toggle
+    // 2. Mobile Sidebar & Backdrop Toggle + Desktop Collapse Toggle
     const sidebarToggleBtn = document.getElementById('sidebarToggleBtn');
+    const sidebarCollapseBtn = document.getElementById('sidebarCollapseBtn');
     const adminSidebar = document.querySelector('.admin-sidebar');
     const sidebarOverlay = document.getElementById('sidebarOverlay');
+
+    if (sidebarCollapseBtn) {
+        sidebarCollapseBtn.addEventListener('click', function () {
+            document.body.classList.toggle('sidebar-collapsed');
+            const isCollapsed = document.body.classList.contains('sidebar-collapsed');
+            try {
+                localStorage.setItem('admin_v2_sidebar_collapsed', isCollapsed ? '1' : '0');
+            } catch (e) {}
+            // Trigger chart/table resize smoothly after CSS width transition
+            setTimeout(function () {
+                window.dispatchEvent(new Event('resize'));
+            }, 300);
+        });
+    }
 
     if (sidebarToggleBtn && adminSidebar) {
         sidebarToggleBtn.addEventListener('click', function () {
@@ -57,6 +72,14 @@ document.addEventListener('DOMContentLoaded', function () {
     menuParents.forEach(function (link) {
         link.addEventListener('click', function (e) {
             e.preventDefault();
+            if (window.innerWidth >= 992 && document.body.classList.contains('sidebar-collapsed')) {
+                document.body.classList.remove('sidebar-collapsed');
+                try {
+                    localStorage.setItem('admin_v2_sidebar_collapsed', '0');
+                } catch (err) {}
+                this.parentElement.classList.add('open');
+                return;
+            }
             const parent = this.parentElement;
             parent.classList.toggle('open');
             if (adminSidebar) {

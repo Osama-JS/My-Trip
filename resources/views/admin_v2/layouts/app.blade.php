@@ -80,6 +80,15 @@
     @stack('styles')
 </head>
 <body>
+    <script>
+        (function () {
+            try {
+                if (window.innerWidth >= 992 && localStorage.getItem('admin_v2_sidebar_collapsed') === '1') {
+                    document.body.classList.add('sidebar-collapsed');
+                }
+            } catch (e) {}
+        })();
+    </script>
     <div class="admin-wrapper">
         <!-- Sidebar Backdrop for Mobile -->
         <div class="sidebar-overlay" id="sidebarOverlay"></div>

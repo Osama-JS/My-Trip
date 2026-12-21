@@ -250,6 +250,26 @@
                                     <small class="text-muted text-xs mt-2 d-block">{{ app()->getLocale() == 'ar' ? 'يفضل مقاس 64x64 بصيغة PNG أو ICO' : 'Recommended 64x64 PNG or ICO' }}</small>
                                 </div>
                             </div>
+
+                            <!-- Navbar Brand Display Mode -->
+                            <div class="col-md-6">
+                                <div class="p-4 rounded-xl border h-100 d-flex flex-column justify-content-center" style="background: var(--bg-input); border-color: var(--border-light) !important;">
+                                    <label class="form-label font-bold mb-2 text-sm" style="color: var(--text-main);">
+                                        <i class="fa-solid fa-eye me-1 text-primary"></i> {{ app()->getLocale() == 'ar' ? 'طريقة عرض العلامة التجارية في صفحات الزوار (Navbar)' : 'Navbar Brand Display Mode' }}
+                                    </label>
+                                    <p class="text-muted text-xs mb-3">
+                                        {{ app()->getLocale() == 'ar'
+                                            ? 'اختر ما يظهر في الشريط العلوي (والقائمة والفوتر) في صفحات الزوار.'
+                                            : 'Choose what appears in the visitor navigation bar (and mobile drawer/footer).' }}
+                                    </p>
+                                    @php $navbarDisplay = \App\Models\Setting::get('navbar_brand_display', 'both'); @endphp
+                                    <select name="navbar_brand_display" class="form-select select2-init">
+                                        <option value="both" {{ $navbarDisplay === 'both' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'الشعار والاسم معاً' : 'Logo & Name Together' }}</option>
+                                        <option value="logo_only" {{ $navbarDisplay === 'logo_only' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'الشعار فقط' : 'Logo Only' }}</option>
+                                        <option value="name_only" {{ $navbarDisplay === 'name_only' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'الاسم فقط' : 'Name Only' }}</option>
+                                    </select>
+                                </div>
+                            </div>
                         </div>
                     </div>
 

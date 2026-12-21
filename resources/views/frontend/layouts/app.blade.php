@@ -4,6 +4,9 @@
     $siteLogoLight = \App\Models\Setting::get('site_logo_light') ?: $defaultLogo;
     $siteLogoDark = \App\Models\Setting::get('site_logo_dark') ?: $defaultLogo;
     $footerLogo = $siteLogoDark ?: $siteLogoLight;
+    $navbarBrandDisplay = \App\Models\Setting::get('navbar_brand_display', 'both');
+    $showBrandLogo = in_array($navbarBrandDisplay, ['both', 'logo_only'], true);
+    $showBrandName = in_array($navbarBrandDisplay, ['both', 'name_only'], true);
     $siteName = \App\Models\Setting::get('site_name_' . app()->getLocale(), config('app.name'));
     $siteDescription = \App\Models\Setting::get('site_description_' . app()->getLocale(), config('app.name'));
 @endphp
@@ -62,17 +65,21 @@
         <div class="fe-container fe-header-inner">
             {{-- Logo --}}
             <a href="{{ route('home') }}" class="fe-logo">
-                <div class="fe-logo-icon">
-                    @if($siteLogoLight || $siteLogoDark)
-                        <img src="{{ asset($siteLogoLight) }}" alt="{{ $siteName }}" class="fe-logo-light"
-                            style="height: 32px; width: auto; object-fit: contain;">
-                        <img src="{{ asset($siteLogoDark) }}" alt="{{ $siteName }}" class="fe-logo-dark"
-                            style="height: 32px; width: auto; object-fit: contain;">
-                    @else
-                        <i class="fas fa-plane"></i>
-                    @endif
-                </div>
-                <span>{{ $siteName }}</span>
+                @if($showBrandLogo)
+                    <div class="fe-logo-icon">
+                        @if($siteLogoLight || $siteLogoDark)
+                            <img src="{{ asset($siteLogoLight) }}" alt="{{ $siteName }}" class="fe-logo-light"
+                                style="height: {{ $navbarBrandDisplay === 'logo_only' ? '40px' : '32px' }}; width: auto; object-fit: contain;">
+                            <img src="{{ asset($siteLogoDark) }}" alt="{{ $siteName }}" class="fe-logo-dark"
+                                style="height: {{ $navbarBrandDisplay === 'logo_only' ? '40px' : '32px' }}; width: auto; object-fit: contain;">
+                        @else
+                            <i class="fas fa-plane"></i>
+                        @endif
+                    </div>
+                @endif
+                @if($showBrandName)
+                    <span>{{ $siteName }}</span>
+                @endif
             </a>
 
             {{-- Navigation (Becomes Mobile Drawer) --}}
@@ -82,17 +89,21 @@
             <nav class="fe-nav" id="feNav">
                 <div class="fe-nav-header-mobile">
                     <div class="fe-logo">
-                        <div class="fe-logo-icon">
-                            @if($siteLogoLight || $siteLogoDark)
-                                <img src="{{ asset($siteLogoLight) }}" alt="{{ $siteName }}" class="fe-logo-light"
-                                    style="height: 32px; width: auto; object-fit: contain;">
-                                <img src="{{ asset($siteLogoDark) }}" alt="{{ $siteName }}" class="fe-logo-dark"
-                                    style="height: 32px; width: auto; object-fit: contain;">
-                            @else
-                                <i class="fas fa-plane"></i>
-                            @endif
-                        </div>
-                        <span>{{ $siteName }}</span>
+                        @if($showBrandLogo)
+                            <div class="fe-logo-icon">
+                                @if($siteLogoLight || $siteLogoDark)
+                                    <img src="{{ asset($siteLogoLight) }}" alt="{{ $siteName }}" class="fe-logo-light"
+                                        style="height: {{ $navbarBrandDisplay === 'logo_only' ? '38px' : '32px' }}; width: auto; object-fit: contain;">
+                                    <img src="{{ asset($siteLogoDark) }}" alt="{{ $siteName }}" class="fe-logo-dark"
+                                        style="height: {{ $navbarBrandDisplay === 'logo_only' ? '38px' : '32px' }}; width: auto; object-fit: contain;">
+                                @else
+                                    <i class="fas fa-plane"></i>
+                                @endif
+                            </div>
+                        @endif
+                        @if($showBrandName)
+                            <span>{{ $siteName }}</span>
+                        @endif
                     </div>
                     <button class="fe-nav-close"
                         onclick="document.getElementById('feNav').classList.remove('open'); document.getElementById('feNavOverlay').classList.remove('active'); document.body.style.overflow='';">
@@ -250,15 +261,19 @@
                 {{-- Column 1: Brand & Social Hub --}}
                 <div class="fe-footer-brand">
                     <a href="{{ route('home') }}" class="fe-logo">
-                        <div class="fe-logo-icon">
-                            @if($footerLogo)
-                                <img src="{{ asset($footerLogo) }}" alt="{{ $siteName }}"
-                                    style="height: 32px; width: auto; object-fit: contain;">
-                            @else
-                                <i class="fas fa-plane"></i>
-                            @endif
-                        </div>
-                        <span>{{ $siteName }}</span>
+                        @if($showBrandLogo)
+                            <div class="fe-logo-icon">
+                                @if($footerLogo)
+                                    <img src="{{ asset($footerLogo) }}" alt="{{ $siteName }}"
+                                        style="height: {{ $navbarBrandDisplay === 'logo_only' ? '40px' : '32px' }}; width: auto; object-fit: contain;">
+                                @else
+                                    <i class="fas fa-plane"></i>
+                                @endif
+                            </div>
+                        @endif
+                        @if($showBrandName)
+                            <span>{{ $siteName }}</span>
+                        @endif
                     </a>
                     <p class="fe-footer-desc">{{ $siteDescription }}</p>
 

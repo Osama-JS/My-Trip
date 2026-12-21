@@ -180,6 +180,11 @@ ul, ol { list-style: none; }
     color: var(--primary);
     font-size: 1.2rem;
 }
+.fe-logo-icon:has(img) {
+    width: auto;
+    height: auto;
+    min-width: 40px;
+}
 
 .fe-nav-overlay, .fe-nav-header-mobile, .fe-nav-bottom-mobile {
     display: none;

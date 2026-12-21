@@ -5,6 +5,11 @@
             <i class="fa-solid fa-bars"></i>
         </button>
 
+        <!-- Desktop Sidebar Collapse / Expand Toggle Button -->
+        <button type="button" class="btn-icon d-none d-lg-inline-flex sidebar-collapse-btn" id="sidebarCollapseBtn" aria-label="{{ app()->getLocale() == 'ar' ? 'تصغير أو تكبير القائمة الجانبية' : 'Collapse or expand sidebar' }}" title="{{ app()->getLocale() == 'ar' ? 'تصغير / تكبير القائمة الجانبية' : 'Collapse / Expand Sidebar' }}">
+            <i class="fa-solid fa-bars-staggered"></i>
+        </button>
+
         <!-- Live Global Search Bar -->
         <div class="header-search-box">
             <i class="fa-solid fa-magnifying-glass search-icon"></i>

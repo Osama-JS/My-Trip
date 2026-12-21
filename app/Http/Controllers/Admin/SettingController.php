@@ -33,6 +33,7 @@ class SettingController extends Controller implements HasMiddleware
                 'site_logo_light' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
                 'site_logo_dark' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
                 'site_favicon' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg,ico|max:1024',
+                'navbar_brand_display' => 'nullable|in:both,logo_only,name_only',
                 'about_story_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
                 'contact_email' => 'nullable|email',
                 'contact_address_en' => 'nullable|string|max:255',
