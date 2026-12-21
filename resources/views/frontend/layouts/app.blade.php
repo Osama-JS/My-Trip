@@ -125,33 +125,33 @@
             {{-- Navigation (Becomes Mobile Drawer) --}}
             <div class="fe-nav-overlay" id="feNavOverlay"
                 onclick="document.getElementById('feNav').classList.remove('open'); document.getElementById('feNavOverlay').classList.remove('active'); document.body.style.overflow='';">
+                <button type="button" class="fe-nav-close-outside"
+                    onclick="event.stopPropagation(); document.getElementById('feNav').classList.remove('open'); document.getElementById('feNavOverlay').classList.remove('active'); document.body.style.overflow='';"
+                    aria-label="{{ __('Close') }}">
+                    <svg class="fe-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+                    </svg>
+                </button>
             </div>
             <nav class="fe-nav" id="feNav">
                 <div class="fe-nav-header-mobile">
                     <div class="fe-logo">
                         @if($showBrandLogo)
-                            <div class="fe-logo-icon">
+                            <div class="fe-logo-icon fe-drawer-logo-icon">
                                 @if($siteLogoLight || $siteLogoDark)
                                     <img src="{{ asset($siteLogoLight) }}" alt="{{ $siteName }}" class="fe-logo-light"
-                                        style="height: {{ $navbarBrandDisplay === 'logo_only' ? '38px' : '32px' }}; width: auto; object-fit: contain;">
+                                        style="height: 26px; width: auto; object-fit: contain;">
                                     <img src="{{ asset($siteLogoDark) }}" alt="{{ $siteName }}" class="fe-logo-dark"
-                                        style="height: {{ $navbarBrandDisplay === 'logo_only' ? '38px' : '32px' }}; width: auto; object-fit: contain;">
+                                        style="height: 26px; width: auto; object-fit: contain;">
                                 @else
                                     <i class="fas fa-plane"></i>
                                 @endif
                             </div>
                         @endif
                         @if($showBrandName)
-                            <span>{{ $siteName }}</span>
+                            <span style="font-size: 1rem;">{{ $siteName }}</span>
                         @endif
                     </div>
-                    <button class="fe-nav-close"
-                        onclick="document.getElementById('feNav').classList.remove('open'); document.getElementById('feNavOverlay').classList.remove('active'); document.body.style.overflow='';"
-                        aria-label="{{ __('Close') }}">
-                        <svg class="fe-nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
-                        </svg>
-                    </button>
                 </div>
 
                 {{-- User Quick Card inside Mobile Drawer --}}
@@ -218,19 +218,8 @@
                     </a>
                 </div>
 
-                {{-- Mobile Auth & Lang inside Drawer --}}
+                {{-- Mobile Auth inside Drawer (no theme toggle) --}}
                 <div class="fe-nav-bottom-mobile">
-                    <button type="button" class="fe-mobile-theme-btn" onclick="toggleFrontendTheme()">
-                        <svg class="fe-nav-svg fe-icon-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
-                        </svg>
-                        <svg class="fe-nav-svg fe-icon-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
-                        </svg>
-                        <span class="fe-theme-label-dark">{{ __('Dark Mode') }}</span>
-                        <span class="fe-theme-label-light">{{ __('Light Mode') }}</span>
-                    </button>
-
                     @auth
                         <a href="{{ auth()->user()->dashboard_url }}"
                             class="fe-btn fe-btn-primary w-full" style="justify-content: center; gap: 7px;">
@@ -492,57 +481,59 @@
         </div>
     </footer>
 
-    {{-- ═══ MOBILE BOTTOM NAVIGATION BAR ═══ --}}
+    {{-- ═══ MOBILE BOTTOM NAVIGATION BAR (Floating Active Bubble Style) ═══ --}}
     @php
         $accountUrl = auth()->check() ? auth()->user()->dashboard_url : route('login');
         $accountActive = request()->routeIs('login', 'register', 'customer.*', 'admin.*', 'agent.*');
     @endphp
-    <nav class="fe-bottom-bar" aria-label="{{ $locale === 'ar' ? 'التنقل السفلي' : 'Bottom Navigation' }}">
-        <a href="{{ route('home') }}" class="fe-bottom-item {{ request()->routeIs('home') ? 'active' : '' }}">
-            <span class="fe-bottom-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"/>
-                </svg>
-            </span>
-            <span class="fe-bottom-label">{{ $locale === 'ar' ? 'الرئيسية' : 'Home' }}</span>
-        </a>
+    <div class="fe-bottom-bar-wrap">
+        <nav class="fe-bottom-bar" aria-label="{{ $locale === 'ar' ? 'التنقل السفلي' : 'Bottom Navigation' }}">
+            <a href="{{ route('home') }}" class="fe-bottom-item {{ request()->routeIs('home') ? 'active' : '' }}">
+                <span class="fe-bottom-bubble">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"/>
+                    </svg>
+                </span>
+                <span class="fe-bottom-label">{{ $locale === 'ar' ? 'الرئيسية' : 'Home' }}</span>
+            </a>
 
-        <a href="{{ route('flights') }}" class="fe-bottom-item {{ request()->routeIs('flights*') ? 'active' : '' }}">
-            <span class="fe-bottom-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2Z"/>
-                </svg>
-            </span>
-            <span class="fe-bottom-label">{{ $locale === 'ar' ? 'الطيران' : 'Flights' }}</span>
-        </a>
+            <a href="{{ route('flights') }}" class="fe-bottom-item {{ request()->routeIs('flights*') ? 'active' : '' }}">
+                <span class="fe-bottom-bubble">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2Z"/>
+                    </svg>
+                </span>
+                <span class="fe-bottom-label">{{ $locale === 'ar' ? 'الطيران' : 'Flights' }}</span>
+            </a>
 
-        <a href="{{ route('hotels') }}" class="fe-bottom-item {{ request()->routeIs('hotels*') ? 'active' : '' }}">
-            <span class="fe-bottom-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M10 22v-6.57"/><path d="M12 11h.01"/><path d="M12 7h.01"/><path d="M14 15.43V22"/><path d="M15 16a5 5 0 0 0-6 0"/><path d="M16 11h.01"/><path d="M16 7h.01"/><path d="M8 11h.01"/><path d="M8 7h.01"/><rect x="4" y="2" width="16" height="20" rx="2"/>
-                </svg>
-            </span>
-            <span class="fe-bottom-label">{{ $locale === 'ar' ? 'الفنادق' : 'Hotels' }}</span>
-        </a>
+            <a href="{{ route('hotels') }}" class="fe-bottom-item {{ request()->routeIs('hotels*') ? 'active' : '' }}">
+                <span class="fe-bottom-bubble">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M10 22v-6.57"/><path d="M12 11h.01"/><path d="M12 7h.01"/><path d="M14 15.43V22"/><path d="M15 16a5 5 0 0 0-6 0"/><path d="M16 11h.01"/><path d="M16 7h.01"/><path d="M8 11h.01"/><path d="M8 7h.01"/><rect x="4" y="2" width="16" height="20" rx="2"/>
+                    </svg>
+                </span>
+                <span class="fe-bottom-label">{{ $locale === 'ar' ? 'الفنادق' : 'Hotels' }}</span>
+            </a>
 
-        <a href="{{ route('trips.index') }}" class="fe-bottom-item {{ request()->routeIs('trips.*') ? 'active' : '' }}">
-            <span class="fe-bottom-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M6 20V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v14"/><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M10 8V4"/><path d="M14 8V4"/><path d="M3 13h18"/>
-                </svg>
-            </span>
-            <span class="fe-bottom-label">{{ $locale === 'ar' ? 'الباقات' : 'Packages' }}</span>
-        </a>
+            <a href="{{ route('trips.index') }}" class="fe-bottom-item {{ request()->routeIs('trips.*') ? 'active' : '' }}">
+                <span class="fe-bottom-bubble">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M6 20V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v14"/><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M10 8V4"/><path d="M14 8V4"/><path d="M3 13h18"/>
+                    </svg>
+                </span>
+                <span class="fe-bottom-label">{{ $locale === 'ar' ? 'الباقات' : 'Packages' }}</span>
+            </a>
 
-        <a href="{{ $accountUrl }}" class="fe-bottom-item {{ $accountActive ? 'active' : '' }}">
-            <span class="fe-bottom-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>
-                </svg>
-            </span>
-            <span class="fe-bottom-label">{{ $locale === 'ar' ? 'حسابي' : 'Account' }}</span>
-        </a>
-    </nav>
+            <a href="{{ $accountUrl }}" class="fe-bottom-item {{ $accountActive ? 'active' : '' }}">
+                <span class="fe-bottom-bubble">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>
+                    </svg>
+                </span>
+                <span class="fe-bottom-label">{{ $locale === 'ar' ? 'حسابي' : 'Account' }}</span>
+            </a>
+        </nav>
+    </div>
 
     @if(\App\Models\Setting::get('dev_mode_banner_status') == '1')
         @php
