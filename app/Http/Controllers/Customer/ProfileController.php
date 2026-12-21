@@ -101,7 +101,7 @@ class ProfileController extends Controller
             Storage::disk('public')->delete($user->profile_photo);
         }
 
-        $path = $request->file('photo')->store('profile-photos', 'public');
+        $path = app(\App\Services\ImageUploadService::class)->storeAsWebp($request->file('photo'), 'profile-photos', 'public', 512, 82);
 
         $user->update(['profile_photo' => $path]);
 

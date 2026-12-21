@@ -46,7 +46,7 @@ class ProfileController extends Controller
             if ($user->profile_photo && \Illuminate\Support\Facades\Storage::disk('public')->exists($user->profile_photo)) {
                 \Illuminate\Support\Facades\Storage::disk('public')->delete($user->profile_photo);
             }
-            $path = $request->file('profile_photo')->store('profile-photos', 'public');
+            $path = app(\App\Services\ImageUploadService::class)->storeAsWebp($request->file('profile_photo'), 'profile-photos', 'public', 512, 82);
             $user->profile_photo = $path;
         }
 
@@ -86,7 +86,7 @@ class ProfileController extends Controller
             \Illuminate\Support\Facades\Storage::disk('public')->delete($user->profile_photo);
         }
 
-        $path = $request->file('profile_photo')->store('profile-photos', 'public');
+        $path = app(\App\Services\ImageUploadService::class)->storeAsWebp($request->file('profile_photo'), 'profile-photos', 'public', 512, 82);
         $user->profile_photo = $path;
         $user->save();
 

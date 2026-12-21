@@ -461,7 +461,7 @@ class TripsController extends Controller implements HasMiddleware
     public function imagestore(Request $request, $trip_id) // نمرر الـ ID مباشرة
     {
         $request->validate([
-            'file' => 'required|image|mimes:jpeg,png,jpg,gif,jfif|max:5120',
+            'file' => 'required|image|mimes:jpeg,png,jpg,gif,jfif,webp|max:5120',
         ]);
 
         try {
@@ -471,11 +471,14 @@ class TripsController extends Controller implements HasMiddleware
                     throw new \Exception('File not found');
                 }
 
-                $file = $request->file('file');
-                $fileName = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-
-                // تخزين في مجلد خاص بكل رحلة
-                $path = $file->storeAs('trips/' . $trip_id, $fileName, 'public');
+                // تخزين في مجلد خاص بكل رحلة مع التحويل التلقائي إلى WebP
+                $path = app(\App\Services\ImageUploadService::class)->storeAsWebp(
+                    $request->file('file'),
+                    'trips/' . $trip_id,
+                    'public',
+                    1600,
+                    82
+                );
 
                 // حفظ السجل
                 $newImage = TripImage::create([

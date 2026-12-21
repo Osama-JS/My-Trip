@@ -105,9 +105,9 @@ class BannerController extends Controller implements HasMiddleware
         $data['sort_order'] = $request->input('sort_order', Banner::max('sort_order') + 1);
         $data['admin_id'] = auth()->id();
 
-        // Handle image upload
+        // Handle image upload (auto WebP)
         if ($request->hasFile('image_path')) {
-            $data['image_path'] = $request->file('image_path')->store('banners', 'public');
+            $data['image_path'] = app(\App\Services\ImageUploadService::class)->storeAsWebp($request->file('image_path'), 'banners', 'public', 1920, 82);
         }
 
         Banner::create($data);
@@ -154,13 +154,13 @@ class BannerController extends Controller implements HasMiddleware
         $data = $request->only(['title_ar', 'title_en', 'description_ar', 'description_en', 'link', 'trip_id','sort_order',]);
         $data['active'] = $request->boolean('active', true);
 
-        // Handle image upload
+        // Handle image upload (auto WebP)
         if ($request->hasFile('image_path')) {
             // Delete old image
             if ($banner->image_path) {
                 Storage::disk('public')->delete($banner->image_path);
             }
-            $data['image_path'] = $request->file('image_path')->store('banners', 'public');
+            $data['image_path'] = app(\App\Services\ImageUploadService::class)->storeAsWebp($request->file('image_path'), 'banners', 'public', 1920, 82);
         }
 
         $banner->update($data);

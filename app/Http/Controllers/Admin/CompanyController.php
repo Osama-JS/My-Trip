@@ -126,7 +126,7 @@ class CompanyController extends Controller implements HasMiddleware
         ]);
 
         if ($request->hasFile('logo')) {
-            $validated['logo'] = $request->file('logo')->store('companies/logos', 'public');
+            $validated['logo'] = app(\App\Services\ImageUploadService::class)->storeAsWebp($request->file('logo'), 'companies/logos', 'public', 600, 85);
         }
 
         $validated['commission_type'] = $request->input('commission_type', 'percentage');
@@ -183,7 +183,7 @@ class CompanyController extends Controller implements HasMiddleware
             if ($company->logo) {
                 \Storage::disk('public')->delete($company->logo);
             }
-            $validated['logo'] = $request->file('logo')->store('companies/logos', 'public');
+            $validated['logo'] = app(\App\Services\ImageUploadService::class)->storeAsWebp($request->file('logo'), 'companies/logos', 'public', 600, 85);
         }
 
         $data = $request->only([

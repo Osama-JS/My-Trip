@@ -159,13 +159,17 @@ class SettingController extends Controller implements HasMiddleware
                 @unlink(public_path($oldFile));
             }
 
-            // Upload new file
-            $file = $request->file($key);
-            $fileName = time() . '_' . $key . '.' . $file->getClientOriginalExtension();
-            $file->move(public_path('images/settings'), $fileName);
+            // Resize & convert to WebP (preserves SVG/ICO)
+            $maxWidth = $key === 'site_favicon' ? 128 : ($key === 'about_story_image' ? 1600 : 800);
+            $path = app(\App\Services\ImageUploadService::class)->storeInPublicAsWebp(
+                $request->file($key),
+                'images/settings',
+                time() . '_' . $key,
+                $maxWidth,
+                85
+            );
 
             // Save path to DB
-            $path = 'images/settings/' . $fileName;
             Setting::set($key, $path);
             return $path;
         }

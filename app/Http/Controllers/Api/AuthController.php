@@ -969,7 +969,7 @@ class AuthController extends Controller
                 \Illuminate\Support\Facades\Storage::disk('public')->delete($user->profile_photo);
             }
 
-            $path = $request->file('profile_photo')->store('profile_photos', 'public');
+            $path = app(\App\Services\ImageUploadService::class)->storeAsWebp($request->file('profile_photo'), 'profile_photos', 'public', 512, 82);
             $data['profile_photo'] = $path;
         }
 

@@ -163,7 +163,7 @@ class BankAccountController extends Controller implements HasMiddleware
         ];
 
         if ($request->hasFile('logo')) {
-            $data['logo_path'] = $request->file('logo')->store('banks', 'public');
+            $data['logo_path'] = app(\App\Services\ImageUploadService::class)->storeAsWebp($request->file('logo'), 'banks', 'public', 400, 85);
         }
 
         BankAccount::create($data);
@@ -228,7 +228,7 @@ class BankAccountController extends Controller implements HasMiddleware
             if ($bank_account->logo_path) {
                 Storage::disk('public')->delete($bank_account->logo_path);
             }
-            $data['logo_path'] = $request->file('logo')->store('banks', 'public');
+            $data['logo_path'] = app(\App\Services\ImageUploadService::class)->storeAsWebp($request->file('logo'), 'banks', 'public', 400, 85);
         }
 
         $bank_account->update($data);

@@ -104,14 +104,14 @@ class CountryController extends Controller implements HasMiddleware
         $data = $request->only(['name_ar', 'name_en', 'numcode', 'phonecode']);
         $data['active'] = $request->boolean('active');
 
-        // Handle flag upload
+        // Handle flag upload (auto WebP)
         if ($request->hasFile('flag')) {
-            $data['flag'] = $request->file('flag')->store('flags', 'public');
+            $data['flag'] = app(\App\Services\ImageUploadService::class)->storeAsWebp($request->file('flag'), 'flags', 'public', 256, 85);
         }
 
-         // Handle landmark image upload
+         // Handle landmark image upload (auto WebP)
         if ($request->hasFile('landmark_image')) {
-            $data['landmark_image'] = $request->file('landmark_image')->store('landmarks', 'public');
+            $data['landmark_image'] = app(\App\Services\ImageUploadService::class)->storeAsWebp($request->file('landmark_image'), 'landmarks', 'public', 1600, 82);
         }
 
         $countrie = Country::create($data);
@@ -159,22 +159,22 @@ class CountryController extends Controller implements HasMiddleware
         $data = $request->only(['name_ar', 'name_en', 'numcode', 'phonecode']);
         $data['active'] = $request->boolean('active', true);
 
-        // Handle flag upload
+        // Handle flag upload (auto WebP)
         if ($request->hasFile('flag')) {
             // Delete old flag
             if ($country->flag) {
                 Storage::disk('public')->delete($country->flag);
             }
-            $data['flag'] = $request->file('flag')->store('flags', 'public');
+            $data['flag'] = app(\App\Services\ImageUploadService::class)->storeAsWebp($request->file('flag'), 'flags', 'public', 256, 85);
         }
 
-        // Handle landmark image upload
+        // Handle landmark image upload (auto WebP)
         if ($request->hasFile('landmark_image')) {
             // Delete old landmark image
             if ($country->landmark_image) {
                 Storage::disk('public')->delete($country->landmark_image);
             }
-            $data['landmark_image'] = $request->file('landmark_image')->store('landmarks', 'public');
+            $data['landmark_image'] = app(\App\Services\ImageUploadService::class)->storeAsWebp($request->file('landmark_image'), 'landmarks', 'public', 1600, 82);
         }
 
         $country->update($data);
