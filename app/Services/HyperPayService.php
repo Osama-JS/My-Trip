@@ -11,17 +11,23 @@ class HyperPayService
     protected $accessToken;
     protected $entityIds;
     protected $testMode;
+    protected $testModeType;
+    protected $currency;
     protected $merchantUrl;
     protected $merchantPhone;
 
     public function __construct()
     {
-        $this->baseUrl       = config('hyperpay.base_url');
-        $this->accessToken   = config('hyperpay.access_token');
-        $this->entityIds     = config('hyperpay.entity_ids');
-        $this->testMode      = (bool) config('hyperpay.test_mode', false);
-        $this->merchantUrl   = config('hyperpay.merchant_url');
-        $this->merchantPhone = config('hyperpay.merchant_phone');
+        $cfg = HyperPayConfig::active();
+
+        $this->baseUrl       = $cfg['base_url'];
+        $this->accessToken   = $cfg['access_token'];
+        $this->entityIds     = $cfg['entity_ids'];
+        $this->testMode      = (bool) $cfg['test_mode'];
+        $this->testModeType  = $cfg['test_mode_type'];
+        $this->currency      = $cfg['currency'];
+        $this->merchantUrl   = $cfg['merchant_url'];
+        $this->merchantPhone = $cfg['merchant_phone'];
     }
 
     /**
@@ -47,15 +53,15 @@ class HyperPayService
         $params = [
             'entityId'      => $entityId,
             'amount'        => number_format($amount, 2, '.', ''),
-            'currency'      => config('hyperpay.currency', 'SAR'),
+            'currency'      => $this->currency ?: 'SAR',
             'paymentType'   => 'DB',
             'merchant.url'  => $this->merchantUrl ?: config('app.url'),
             'merchant.phone' => $this->merchantPhone ?: \App\Models\Setting::get('contact_phone', '0505741365'),
         ];
 
-        // Add test mode parameters (REQUIRED for test server & 3DS2)
+        // Add test mode parameters (REQUIRED for test server & 3DS2; NEVER sent in live mode)
         if ($this->testMode) {
-            $testModeType = config('hyperpay.test_mode_type', env('HYPERPAY_TEST_MODE_TYPE', 'INTERNAL'));
+            $testModeType = $this->testModeType ?: 'EXTERNAL';
             $params['testMode'] = $testModeType;
             if ($testModeType === 'EXTERNAL') {
                 $params['customParameters[3DS2_enrolled]'] = 'true';
@@ -74,11 +80,11 @@ class HyperPayService
             'test_mode' => $this->testMode,
         ]);
 
-        $response = Http::withoutVerifying()
-            ->timeout(30)
-            ->withToken($this->accessToken)
-            ->asForm()
-            ->post($url, $params);
+        $http = Http::timeout(30)->withToken($this->accessToken)->asForm();
+        if (app()->isLocal()) {
+            $http = $http->withoutVerifying();
+        }
+        $response = $http->post($url, $params);
 
         if ($response->successful()) {
             $result = $response->json();
@@ -124,12 +130,13 @@ class HyperPayService
         $entityId = $this->getEntityId($paymentType);
         $url = $this->baseUrl . "checkouts/{$checkoutId}/payment";
 
-        $response = Http::withoutVerifying()
-            ->timeout(30)
-            ->withToken($this->accessToken)
-            ->get($url, [
-                'entityId' => $entityId
-            ]);
+        $http = Http::timeout(30)->withToken($this->accessToken);
+        if (app()->isLocal()) {
+            $http = $http->withoutVerifying();
+        }
+        $response = $http->get($url, [
+            'entityId' => $entityId
+        ]);
 
         if ($response->successful()) {
             $data = $response->json();

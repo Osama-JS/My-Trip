@@ -67,9 +67,70 @@ class SettingController extends Controller implements HasMiddleware
                 'email_whitelist_enabled'          => 'nullable|in:0,1',
                 'email_whitelist_enforce_on_login' => 'nullable|in:0,1',
                 'email_whitelist_domains'          => 'nullable|string|max:5000',
+                'hyperpay_active_mode'             => 'nullable|in:test,live',
+                'hyperpay_test_mode_type'          => 'nullable|in:INTERNAL,EXTERNAL',
+                'hyperpay_merchant_url'            => 'nullable|url|max:255',
+                'hyperpay_merchant_phone'          => 'nullable|string|max:40',
+                'hyperpay_test_base_url'           => 'nullable|string|max:255',
+                'hyperpay_test_widget_url'         => 'nullable|string|max:255',
+                'hyperpay_test_access_token'       => 'nullable|string|max:500',
+                'hyperpay_test_entity_id_mada'     => 'nullable|string|max:120',
+                'hyperpay_test_entity_id_visa_master' => 'nullable|string|max:120',
+                'hyperpay_test_entity_id_apple'    => 'nullable|string|max:120',
+                'hyperpay_test_currency'           => 'nullable|string|max:10',
+                'hyperpay_live_base_url'           => 'nullable|string|max:255',
+                'hyperpay_live_widget_url'         => 'nullable|string|max:255',
+                'hyperpay_live_access_token'       => 'nullable|string|max:500',
+                'hyperpay_live_entity_id_mada'     => 'nullable|string|max:120',
+                'hyperpay_live_entity_id_visa_master' => 'nullable|string|max:120',
+                'hyperpay_live_entity_id_apple'    => 'nullable|string|max:120',
+                'hyperpay_live_currency'           => 'nullable|string|max:10',
+                'tabby_active_mode'                => 'nullable|in:test,live',
+                'tabby_test_base_url'              => 'nullable|string|max:255',
+                'tabby_test_public_key'            => 'nullable|string|max:500',
+                'tabby_test_secret_key'            => 'nullable|string|max:500',
+                'tabby_test_merchant_code'         => 'nullable|string|max:120',
+                'tabby_live_base_url'              => 'nullable|string|max:255',
+                'tabby_live_public_key'            => 'nullable|string|max:500',
+                'tabby_live_secret_key'            => 'nullable|string|max:500',
+                'tabby_live_merchant_code'         => 'nullable|string|max:120',
+                'tamara_active_mode'               => 'nullable|in:test,live',
+                'tamara_test_base_url'             => 'nullable|string|max:255',
+                'tamara_test_api_token'            => 'nullable|string|max:2000',
+                'tamara_test_notification_key'     => 'nullable|string|max:500',
+                'tamara_live_base_url'             => 'nullable|string|max:255',
+                'tamara_live_api_token'            => 'nullable|string|max:2000',
+                'tamara_live_notification_key'     => 'nullable|string|max:500',
             ]);
 
-            $data = $request->except(['_token', 'site_logo', 'site_logo_light', 'site_logo_dark', 'site_favicon', 'about_story_image']);
+            $data = $request->except([
+                '_token',
+                'site_logo',
+                'site_logo_light',
+                'site_logo_dark',
+                'site_favicon',
+                'about_story_image',
+                'hyperpay_test_access_token',
+                'hyperpay_live_access_token',
+                'tabby_test_secret_key',
+                'tabby_live_secret_key',
+                'tamara_test_api_token',
+                'tamara_live_api_token',
+                'tamara_test_notification_key',
+                'tamara_live_notification_key',
+            ]);
+
+            // Normalize HyperPay URLs if supplied
+            foreach (['test', 'live'] as $hpMode) {
+                $baseKey = "hyperpay_{$hpMode}_base_url";
+                $widgetKey = "hyperpay_{$hpMode}_widget_url";
+                if (!empty($data[$baseKey])) {
+                    $data[$baseKey] = \App\Services\HyperPayConfig::normalizeBaseUrl($data[$baseKey]);
+                }
+                if (!empty($data[$widgetKey])) {
+                    $data[$widgetKey] = \App\Services\HyperPayConfig::normalizeWidgetUrl($data[$widgetKey]);
+                }
+            }
 
             if (
                 $request->has('email_whitelist_enabled')
@@ -102,10 +163,75 @@ class SettingController extends Controller implements HasMiddleware
             }
 
             $prevLock = Setting::get('booking_operations_lock', '0');
+            $prevHpMode = \App\Services\HyperPayConfig::activeMode();
+            $prevTabbyMode = \App\Services\PaymentGatewayConfig::activeMode('tabby');
+            $prevTamaraMode = \App\Services\PaymentGatewayConfig::activeMode('tamara');
 
             // Update text settings
             foreach ($data as $key => $value) {
                 Setting::set($key, $value);
+            }
+
+            // Encrypt and store HyperPay access tokens only if newly provided
+            $tokensUpdated = [];
+            foreach (['test', 'live'] as $hpMode) {
+                $tokenKey = "hyperpay_{$hpMode}_access_token";
+                $plainToken = trim((string) $request->input($tokenKey, ''));
+                if ($plainToken !== '') {
+                    \App\Services\HyperPayConfig::storeEncryptedToken($hpMode, $plainToken);
+                    $tokensUpdated[] = $hpMode;
+                }
+            }
+
+            if (array_key_exists('hyperpay_active_mode', $data) && $data['hyperpay_active_mode'] !== $prevHpMode) {
+                \App\Services\AuditService::log('settings.hyperpay_mode_changed', null, [
+                    'hyperpay_active_mode' => $prevHpMode,
+                ], [
+                    'hyperpay_active_mode' => $data['hyperpay_active_mode'],
+                ]);
+            }
+
+            if (!empty($tokensUpdated)) {
+                \App\Services\AuditService::log('settings.hyperpay_tokens_updated', null, null, [
+                    'modes_updated' => $tokensUpdated,
+                ]);
+            }
+
+            // Encrypt and store Tabby & Tamara secrets only if newly provided
+            $encryptedKeys = [
+                'tabby_test_secret_key',
+                'tabby_live_secret_key',
+                'tamara_test_api_token',
+                'tamara_live_api_token',
+                'tamara_test_notification_key',
+                'tamara_live_notification_key',
+            ];
+            $gwSecretsUpdated = [];
+            foreach ($encryptedKeys as $secretKey) {
+                $plainSecret = trim((string) $request->input($secretKey, ''));
+                if ($plainSecret !== '') {
+                    \App\Services\PaymentGatewayConfig::storeEncryptedSecret($secretKey, $plainSecret);
+                    $gwSecretsUpdated[] = $secretKey;
+                }
+            }
+            if (!empty($gwSecretsUpdated)) {
+                \App\Services\AuditService::log('settings.bnpl_secrets_updated', null, null, [
+                    'keys_updated' => $gwSecretsUpdated,
+                ]);
+            }
+            if (array_key_exists('tabby_active_mode', $data) && $data['tabby_active_mode'] !== $prevTabbyMode) {
+                \App\Services\AuditService::log('settings.tabby_mode_changed', null, [
+                    'tabby_active_mode' => $prevTabbyMode,
+                ], [
+                    'tabby_active_mode' => $data['tabby_active_mode'],
+                ]);
+            }
+            if (array_key_exists('tamara_active_mode', $data) && $data['tamara_active_mode'] !== $prevTamaraMode) {
+                \App\Services\AuditService::log('settings.tamara_mode_changed', null, [
+                    'tamara_active_mode' => $prevTamaraMode,
+                ], [
+                    'tamara_active_mode' => $data['tamara_active_mode'],
+                ]);
             }
 
             if (array_key_exists('booking_operations_lock', $data) && (string) $data['booking_operations_lock'] !== (string) $prevLock) {

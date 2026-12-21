@@ -14,9 +14,10 @@ class TamaraPaymentService implements PaymentGatewayInterface
 
     public function __construct()
     {
-        $this->baseUrl = rtrim(config('services.tamara.base_url'), '/');
-        $this->apiToken = config('services.tamara.api_token');
-        $this->notificationKey = config('services.tamara.notification_key');
+        $cfg = PaymentGatewayConfig::tamara();
+        $this->baseUrl = rtrim($cfg['base_url'], '/');
+        $this->apiToken = $cfg['api_token'];
+        $this->notificationKey = $cfg['notification_key'];
     }
 
     /**

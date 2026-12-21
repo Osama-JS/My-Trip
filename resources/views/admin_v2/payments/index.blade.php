@@ -212,9 +212,36 @@
                                 {{ number_format($payment->amount, 2) }} <span class="text-xs text-muted">{{ $payment->currency ?? 'SAR' }}</span>
                             </td>
                             <td>
-                                <span class="badge-v2 badge-info text-xs text-uppercase font-bold">
-                                    {{ $payment->payment_gateway ?? $payment->gateway ?? 'N/A' }}
-                                </span>
+                                @php
+                                    $gwName = strtolower((string) ($payment->payment_gateway ?? $payment->gateway ?? ''));
+                                    $rawArr = is_array($payment->raw_response) ? $payment->raw_response : (is_string($payment->raw_response) ? (json_decode($payment->raw_response, true) ?: []) : []);
+                                    $brand = strtoupper((string) ($rawArr['paymentBrand'] ?? $rawArr['card']['brand'] ?? $rawArr['source']['company'] ?? $payment->payment_method ?? ''));
+                                    $brandMap = [
+                                        'MADA' => ['مدى (MADA)', 'fa-solid fa-credit-card', 'color:#059669; background:rgba(16,185,129,0.12);'],
+                                        'VISA' => ['VISA', 'fa-brands fa-cc-visa', 'color:#1d4ed8; background:rgba(37,99,235,0.12);'],
+                                        'VISA_MASTER' => ['Visa / Master', 'fa-regular fa-credit-card', 'color:#1d4ed8; background:rgba(37,99,235,0.12);'],
+                                        'MASTER' => ['MasterCard', 'fa-brands fa-cc-mastercard', 'color:#ea580c; background:rgba(234,88,12,0.12);'],
+                                        'MASTERCARD' => ['MasterCard', 'fa-brands fa-cc-mastercard', 'color:#ea580c; background:rgba(234,88,12,0.12);'],
+                                        'APPLEPAY' => ['Apple Pay', 'fa-brands fa-apple', 'color:#0f172a; background:rgba(100,116,139,0.14);'],
+                                        'APPLE_PAY' => ['Apple Pay', 'fa-brands fa-apple', 'color:#0f172a; background:rgba(100,116,139,0.14);'],
+                                        'TABBY' => ['Tabby', 'fa-solid fa-bag-shopping', 'color:#0d9488; background:rgba(13,148,136,0.12);'],
+                                        'TAMARA' => ['Tamara', 'fa-solid fa-wallet', 'color:#7c3aed; background:rgba(124,58,237,0.12);'],
+                                        'WALLET' => [app()->getLocale() == 'ar' ? 'المحفظة' : 'Wallet', 'fa-solid fa-wallet', 'color:#7c3aed; background:rgba(124,58,237,0.12);'],
+                                        'BANK_TRANSFER' => [app()->getLocale() == 'ar' ? 'تحويل بنكي' : 'Bank Transfer', 'fa-solid fa-building-columns', 'color:#475569; background:rgba(100,116,139,0.12);'],
+                                    ];
+                                    $brandMeta = $brandMap[$brand] ?? ($brand !== '' ? [$brand, 'fa-solid fa-credit-card', 'color:#475569; background:rgba(100,116,139,0.12);'] : null);
+                                @endphp
+                                <div class="d-flex flex-column align-items-start gap-1">
+                                    <span class="badge-v2 badge-info text-xs text-uppercase font-bold">
+                                        {{ $gwName !== '' ? $gwName : 'N/A' }}
+                                    </span>
+                                    @if($brandMeta && strtolower($brand) !== $gwName)
+                                        <span class="d-inline-flex align-items-center gap-1 px-2 py-0 rounded-pill font-bold" style="font-size: 0.68rem; {{ $brandMeta[2] }}">
+                                            <i class="{{ $brandMeta[1] }}"></i>
+                                            <span>{{ $brandMeta[0] }}</span>
+                                        </span>
+                                    @endif
+                                </div>
                             </td>
                             <td>
                                 @if(in_array($payment->status, ['paid', 'completed', 'approved', 'success']))
@@ -232,7 +259,19 @@
                             </td>
                             <td class="text-center">
                                 <div class="v2-actions-inline">
-                                    <button type="button" class="v2-action-btn v2-action-btn-view view-payment-json" data-json="{{ json_encode($payment->raw_response ?: $payment->toArray()) }}" title="{{ app()->getLocale() == 'ar' ? 'عرض تفاصيل العملية' : 'View Payload' }}">
+                                    <button type="button" class="v2-action-btn v2-action-btn-view view-payment-json"
+                                        data-json="{{ json_encode($payment->raw_response ?: $payment->toArray()) }}"
+                                        data-meta="{{ json_encode([
+                                            'id' => $payment->id,
+                                            'transaction_id' => $payment->transaction_id,
+                                            'gateway' => $payment->payment_gateway ?? $payment->gateway,
+                                            'payment_method' => $payment->payment_method,
+                                            'amount' => number_format((float) $payment->amount, 2),
+                                            'currency' => $payment->currency ?? 'SAR',
+                                            'status' => $payment->status,
+                                            'created_at' => $payment->created_at ? $payment->created_at->format('Y-m-d H:i:s') : null,
+                                        ]) }}"
+                                        title="{{ app()->getLocale() == 'ar' ? 'عرض تفاصيل العملية' : 'View Payload' }}">
                                         <i class="fa-solid fa-eye text-primary"></i>
                                     </button>
                                 </div>
@@ -258,26 +297,49 @@
     </div>
 </div>
 
-<!-- Modal for Raw Response -->
+<!-- Modal for Raw Response & Human-Readable Summary -->
 <div class="modal fade" id="jsonModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content" style="background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
-            <div class="modal-header border-bottom p-4" style="border-color: var(--border-light) !important;">
+            <div class="modal-header border-bottom p-4 pb-3" style="border-color: var(--border-light) !important;">
                 <div>
                     <h5 class="modal-title font-bold mb-1" style="color: var(--text-main);">
-                        <i class="fa-solid fa-code text-primary me-2"></i> {{ app()->getLocale() == 'ar' ? 'استجابة وتفاصيل العملية (Gateway Payload)' : 'Gateway Response Payload' }}
+                        <i class="fa-solid fa-receipt text-primary me-2"></i> {{ app()->getLocale() == 'ar' ? 'تفاصيل واستجابة عملية الدفع' : 'Payment Details & Gateway Response' }}
                     </h5>
-                    <p class="text-muted text-xs mb-0">{{ app()->getLocale() == 'ar' ? 'البيانات الخام المستلمة من بوابة الدفع وتفاصيل التحويل.' : 'Raw transaction payload returned from gateway provider.' }}</p>
+                    <p class="text-muted text-xs mb-0">{{ app()->getLocale() == 'ar' ? 'عرض مبسط لأهم تفاصيل العملية أو الاستجابة الكاملة بصيغة JSON.' : 'Human-readable summary or raw JSON gateway payload.' }}</p>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <div class="modal-body p-4">
-                <div class="d-flex justify-content-end mb-2">
-                    <button type="button" class="btn btn-sm btn-secondary" id="copyJsonBtn">
-                        <i class="fa-regular fa-copy me-1"></i> {{ app()->getLocale() == 'ar' ? 'نسخ البيانات' : 'Copy JSON' }}
-                    </button>
+            <div class="modal-body p-4 pt-3">
+                <ul class="nav nav-pills gap-2 mb-3 pb-3 border-bottom" id="payloadTabs" role="tablist" style="border-color: var(--border-light) !important;">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active px-3 py-2 text-xs font-bold" id="summary-tab-btn" data-bs-toggle="tab" data-bs-target="#payloadSummaryPane" type="button" role="tab">
+                            <i class="fa-solid fa-list-ul me-1"></i> {{ app()->getLocale() == 'ar' ? 'ملخص واضح للعملية' : 'Clear Summary' }}
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link px-3 py-2 text-xs font-bold" id="raw-json-tab-btn" data-bs-toggle="tab" data-bs-target="#payloadJsonPane" type="button" role="tab">
+                            <i class="fa-solid fa-code me-1"></i> {{ app()->getLocale() == 'ar' ? 'الاستجابة الكاملة (JSON)' : 'Raw JSON' }}
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content">
+                    <!-- Tab 1: Human-Readable Summary -->
+                    <div class="tab-pane fade show active" id="payloadSummaryPane" role="tabpanel">
+                        <div id="paymentSummaryGrid" class="row g-3"></div>
+                    </div>
+
+                    <!-- Tab 2: Raw JSON -->
+                    <div class="tab-pane fade" id="payloadJsonPane" role="tabpanel">
+                        <div class="d-flex justify-content-end mb-2">
+                            <button type="button" class="btn btn-sm btn-secondary" id="copyJsonBtn">
+                                <i class="fa-regular fa-copy me-1"></i> {{ app()->getLocale() == 'ar' ? 'نسخ البيانات' : 'Copy JSON' }}
+                            </button>
+                        </div>
+                        <pre id="jsonContent" dir="ltr" class="p-3 rounded-lg border font-mono text-xs mb-0" style="background: var(--bg-input); color: var(--text-main); max-height: 440px; overflow-y: auto; border-color: var(--border-light) !important; text-align: left;"></pre>
+                    </div>
                 </div>
-                <pre id="jsonContent" class="p-3 rounded-lg border font-mono text-xs" style="background: var(--bg-input); color: var(--text-main); max-height: 480px; overflow-y: auto; border-color: var(--border-light) !important;"></pre>
             </div>
             <div class="modal-footer border-top p-3" style="border-color: var(--border-light) !important;">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ app()->getLocale() == 'ar' ? 'إغلاق' : 'Close' }}</button>
@@ -290,9 +352,94 @@
 @push('scripts')
 <script>
     document.addEventListener('DOMContentLoaded', function() {
+        const isAr = {{ app()->getLocale() == 'ar' ? 'true' : 'false' }};
+
+        function addSummaryCard(container, label, value, icon, highlightClass) {
+            if (value === undefined || value === null || value === '') return;
+            const col = document.createElement('div');
+            col.className = 'col-md-6';
+
+            const card = document.createElement('div');
+            card.className = 'p-3 rounded-lg border h-100';
+            card.style.background = 'var(--bg-input)';
+            card.style.borderColor = 'var(--border-light)';
+
+            const lbl = document.createElement('div');
+            lbl.className = 'text-xs text-muted mb-1 d-flex align-items-center gap-1';
+            lbl.innerHTML = `<i class="${icon} text-primary"></i> `;
+            const lblText = document.createElement('span');
+            lblText.textContent = label;
+            lbl.appendChild(lblText);
+
+            const val = document.createElement('div');
+            val.className = `font-bold text-sm ${highlightClass || ''}`;
+            val.style.color = highlightClass ? '' : 'var(--text-main)';
+            val.style.wordBreak = 'break-word';
+            val.textContent = String(value);
+
+            card.appendChild(lbl);
+            card.appendChild(val);
+            col.appendChild(card);
+            container.appendChild(col);
+        }
+
+        function renderSummary(raw, meta) {
+            const grid = document.getElementById('paymentSummaryGrid');
+            grid.innerHTML = '';
+
+            const obj = (raw && typeof raw === 'object') ? raw : {};
+            const card = obj.card || {};
+            const result = obj.result || {};
+            const customer = obj.customer || {};
+            const billing = obj.billing || {};
+            const threeDs = obj.threeDSecure || {};
+
+            const brand = obj.paymentBrand || card.brand || (meta && meta.payment_method) || '';
+            const last4 = card.last4Digits ? `•••• ${card.last4Digits}` : '';
+            const expiry = (card.expiryMonth && card.expiryYear) ? `${card.expiryMonth}/${card.expiryYear}` : '';
+
+            addSummaryCard(grid, isAr ? 'حالة العملية' : 'Status', (meta && meta.status) || obj.status, 'fa-solid fa-circle-info',
+                (meta && ['paid', 'completed', 'approved', 'success'].includes(meta.status)) ? 'text-success' : ((meta && meta.status === 'failed') ? 'text-danger' : 'text-warning'));
+            addSummaryCard(grid, isAr ? 'المبلغ والعملة' : 'Amount', `${obj.amount || (meta ? meta.amount : '')} ${obj.currency || (meta ? meta.currency : '')}`.trim(), 'fa-solid fa-coins');
+            addSummaryCard(grid, isAr ? 'بوابة الدفع' : 'Gateway', (meta && meta.gateway ? String(meta.gateway).toUpperCase() : ''), 'fa-solid fa-building-columns');
+            addSummaryCard(grid, isAr ? 'طريقة الدفع / نوع البطاقة' : 'Payment Brand / Method', brand ? String(brand).toUpperCase() : '', 'fa-solid fa-credit-card');
+            addSummaryCard(grid, isAr ? 'رقم البطاقة (آخر 4 أرقام)' : 'Card Last 4 Digits', last4, 'fa-regular fa-credit-card');
+            addSummaryCard(grid, isAr ? 'حامل البطاقة' : 'Card Holder', card.holder, 'fa-regular fa-user');
+            addSummaryCard(grid, isAr ? 'تاريخ الانتهاء' : 'Card Expiry', expiry, 'fa-regular fa-calendar');
+            addSummaryCard(grid, isAr ? 'رقم العملية (Transaction ID)' : 'Transaction ID', obj.id || (meta && meta.transaction_id), 'fa-solid fa-hashtag');
+            addSummaryCard(grid, isAr ? 'الرقم المرجعي للتاجر' : 'Merchant Transaction ID', obj.merchantTransactionId, 'fa-solid fa-receipt');
+            addSummaryCard(grid, isAr ? 'رمز نتيجة البوابة' : 'Result Code', result.code, 'fa-solid fa-terminal');
+            addSummaryCard(grid, isAr ? 'وصف نتيجة البوابة' : 'Result Description', result.description || obj.message || obj.description, 'fa-regular fa-comment-dots');
+            addSummaryCard(grid, isAr ? 'نوع العملية (Payment Type)' : 'Payment Type', obj.paymentType, 'fa-solid fa-arrow-right-arrow-left');
+            addSummaryCard(grid, isAr ? 'تاريخ ووقت الاستجابة' : 'Timestamp', obj.timestamp || (meta && meta.created_at), 'fa-regular fa-clock');
+            addSummaryCard(grid, isAr ? 'البريد الإلكتروني للعميل' : 'Customer Email', customer.email, 'fa-regular fa-envelope');
+            addSummaryCard(grid, isAr ? 'المدينة / الدولة' : 'Billing Location', [billing.city, billing.country].filter(Boolean).join(', '), 'fa-solid fa-location-dot');
+            addSummaryCard(grid, isAr ? 'حالة 3D Secure (ECI)' : '3D Secure (ECI)', threeDs.eci, 'fa-solid fa-shield-halved');
+
+            if (grid.children.length === 0) {
+                grid.innerHTML = `<div class="col-12 text-center py-4 text-muted text-sm">${isAr ? 'لا توجد حقول ملخص متاحة — راجع تبويب الاستجابة الكاملة (JSON).' : 'No summary fields found — check the Raw JSON tab.'}</div>`;
+            }
+        }
+
         $('.view-payment-json').on('click', function() {
-            const raw = $(this).data('json');
+            let raw = $(this).data('json');
+            if (typeof raw === 'string') {
+                try { raw = JSON.parse(raw); } catch (e) {}
+            }
+            let meta = $(this).data('meta');
+            if (typeof meta === 'string') {
+                try { meta = JSON.parse(meta); } catch (e) { meta = {}; }
+            }
+
+            renderSummary(raw, meta || {});
             $('#jsonContent').text(JSON.stringify(raw, null, 2));
+
+            // Always reset to Summary tab when opening modal
+            const summaryTab = document.getElementById('summary-tab-btn');
+            if (summaryTab && typeof bootstrap !== 'undefined') {
+                new bootstrap.Tab(summaryTab).show();
+            }
+
             const modal = new bootstrap.Modal(document.getElementById('jsonModal'));
             modal.show();
         });
@@ -300,7 +447,7 @@
         $('#copyJsonBtn').on('click', function() {
             const text = $('#jsonContent').text();
             navigator.clipboard.writeText(text).then(function() {
-                Notify.success('{{ app()->getLocale() == "ar" ? "تم نسخ البيانات إلى الحافظة" : "Copied to clipboard" }}');
+                Notify.success(isAr ? 'تم نسخ البيانات إلى الحافظة' : 'Copied to clipboard');
             });
         });
     });

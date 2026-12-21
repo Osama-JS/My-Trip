@@ -80,6 +80,11 @@
                             <i class="fa-solid fa-shield-halved me-1"></i> {{ __('Email Whitelist') }}
                         </button>
                     </li>
+                    <li class="nav-item">
+                        <button class="nav-link px-3 py-2 font-bold text-sm" data-bs-toggle="tab" data-bs-target="#about-us" type="button" role="tab">
+                            <i class="fa-solid fa-circle-info me-1"></i> {{ app()->getLocale() == 'ar' ? 'محتوى من نحن' : 'About Us' }}
+                        </button>
+                    </li>
                 </ul>
             </div>
 
@@ -182,6 +187,55 @@
                                     <div class="col-md-4">
                                         <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'رسالة الصيانة (بالإنجليزية)' : 'Maintenance Message (English)' }}</label>
                                         <textarea name="booking_operations_lock_message_en" class="form-control text-xs" rows="2" placeholder="{{ \App\Http\Middleware\CheckBookingOperationsLock::DEFAULT_MESSAGE_EN }}">{{ \App\Models\Setting::get('booking_operations_lock_message_en', \App\Http\Middleware\CheckBookingOperationsLock::DEFAULT_MESSAGE_EN) }}</textarea>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Dev Mode Banner, Auth Coming Soon & Brand Color -->
+                            <div class="mt-4 p-4 rounded-xl border" style="background: var(--bg-input); border-color: var(--border-light) !important;">
+                                <h6 class="font-bold text-xs text-uppercase text-primary mb-3">
+                                    <i class="fa-solid fa-bullhorn me-1"></i> {{ app()->getLocale() == 'ar' ? 'شريط وضع التطوير' : 'Development Banner' }}
+                                </h6>
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'حالة الشريط' : 'Banner Status' }}</label>
+                                        <select name="dev_mode_banner_status" class="form-select select2-init">
+                                            <option value="0" {{ \App\Models\Setting::get('dev_mode_banner_status', '0') == '0' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'معطل' : 'Disabled' }}</option>
+                                            <option value="1" {{ \App\Models\Setting::get('dev_mode_banner_status', '0') == '1' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'مفعل' : 'Enabled' }}</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'نص الشريط (عربي)' : 'Banner Text (Arabic)' }}</label>
+                                        <input type="text" class="form-control" name="dev_mode_banner_text_ar" value="{{ \App\Models\Setting::get('dev_mode_banner_text_ar', 'الموقع قيد التطوير والتجربة') }}">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'نص الشريط (إنجليزي)' : 'Banner Text (English)' }}</label>
+                                        <input type="text" class="form-control" name="dev_mode_banner_text_en" value="{{ \App\Models\Setting::get('dev_mode_banner_text_en', 'Website is under development') }}">
+                                    </div>
+                                </div>
+
+                                <hr class="my-4" style="border-color: var(--border-light);">
+                                <h6 class="font-bold text-xs text-uppercase text-primary mb-3">
+                                    <i class="fa-solid fa-door-closed me-1"></i> {{ app()->getLocale() == 'ar' ? 'حالة صفحات تسجيل الدخول والتسجيل (قريباً)' : 'Login & Register Pages Status (Coming Soon)' }}
+                                </h6>
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'حالة صفحات الدخول' : 'Auth Pages Status' }}</label>
+                                        <select name="auth_maintenance_mode" class="form-select select2-init">
+                                            <option value="0" {{ \App\Models\Setting::get('auth_maintenance_mode', '0') == '0' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'متاحة للجميع' : 'Available' }}</option>
+                                            <option value="1" {{ \App\Models\Setting::get('auth_maintenance_mode', '0') == '1' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'قريباً (Coming Soon)' : 'Coming Soon' }}</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'رمز تجاوز الأدمن (?secret=...)' : 'Admin Bypass Secret' }}</label>
+                                        <input type="text" class="form-control font-mono" dir="ltr" name="auth_maintenance_secret" value="{{ \App\Models\Setting::get('auth_maintenance_secret') }}" placeholder="e.g. admin123">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'اللون الأساسي للمنصة' : 'Primary Brand Color' }}</label>
+                                        <div class="input-group">
+                                            <input type="color" class="form-control form-control-color" name="primary_color" value="{{ \App\Models\Setting::get('primary_color', '#2563eb') }}" style="max-width: 56px;">
+                                            <input type="text" class="form-control font-mono" value="{{ \App\Models\Setting::get('primary_color', '#2563eb') }}" readonly dir="ltr">
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -300,6 +354,22 @@
                                 <label class="form-label font-bold text-xs"><i class="fa-brands fa-linkedin me-1 text-info"></i> LinkedIn URL</label>
                                 <input type="url" class="form-control" name="linkedin_url" value="{{ \App\Models\Setting::get('linkedin_url') }}">
                             </div>
+                            <div class="col-md-6">
+                                <label class="form-label font-bold text-xs"><i class="fa-brands fa-snapchat me-1 text-warning"></i> Snapchat URL</label>
+                                <input type="url" class="form-control" name="snapchat_url" value="{{ \App\Models\Setting::get('snapchat_url') }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label font-bold text-xs"><i class="fa-brands fa-tiktok me-1"></i> TikTok URL</label>
+                                <input type="url" class="form-control" name="tiktok_url" value="{{ \App\Models\Setting::get('tiktok_url') }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label font-bold text-xs"><i class="fa-solid fa-location-dot me-1 text-danger"></i> {{ app()->getLocale() == 'ar' ? 'العنوان (بالعربية)' : 'Address (Arabic)' }}</label>
+                                <input type="text" class="form-control" name="contact_address_ar" value="{{ \App\Models\Setting::get('contact_address_ar') }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label font-bold text-xs"><i class="fa-solid fa-location-dot me-1 text-danger"></i> {{ app()->getLocale() == 'ar' ? 'العنوان (بالإنجليزية)' : 'Address (English)' }}</label>
+                                <input type="text" class="form-control" name="contact_address_en" value="{{ \App\Models\Setting::get('contact_address_en') }}">
+                            </div>
                         </div>
                     </div>
 
@@ -324,34 +394,43 @@
                     <!-- 5. Markups & Pricing -->
                     <div class="tab-pane fade" id="pricing" role="tabpanel">
                         <h6 class="font-bold text-xs text-uppercase text-primary mb-3">
-                            <i class="fa-solid fa-coins me-1"></i> {{ app()->getLocale() == 'ar' ? 'هوامش الربح الافتراضية (%)' : 'Default Profit Markups (%)' }}
+                            <i class="fa-solid fa-coins me-1"></i> {{ app()->getLocale() == 'ar' ? 'هوامش الربح الفعلية (الطيران والفنادق والباقات)' : 'Profit Margins & Markups' }}
                         </h6>
                         <div class="row g-3">
                             <div class="col-md-4">
-                                <div class="p-3 rounded-lg border" style="background: var(--bg-input); border-color: var(--border-light) !important;">
-                                    <label class="form-label font-bold text-xs"><i class="fa-solid fa-plane text-primary me-1"></i> {{ app()->getLocale() == 'ar' ? 'هامش ربح تذاكر الطيران (%)' : 'Flight Markup (%)' }}</label>
-                                    <div class="input-group">
-                                        <input type="number" step="0.01" class="form-control" name="flight_markup_percentage" value="{{ \App\Models\Setting::get('flight_markup_percentage', 0) }}">
-                                        <span class="input-group-text">%</span>
+                                <div class="p-3 rounded-lg border h-100" style="background: var(--bg-input); border-color: var(--border-light) !important;">
+                                    <label class="form-label font-bold text-xs"><i class="fa-solid fa-plane text-primary me-1"></i> {{ app()->getLocale() == 'ar' ? 'هامش ربح تذاكر الطيران' : 'Flight Profit Margin' }}</label>
+                                    <div class="input-group mb-2">
+                                        <input type="number" step="0.01" min="0" class="form-control" name="flight_margin" value="{{ \App\Models\Setting::get('flight_margin', 0) }}">
+                                        <select name="flight_margin_type" class="form-select" style="max-width: 115px;">
+                                            <option value="percentage" {{ \App\Models\Setting::get('flight_margin_type', 'percentage') === 'percentage' ? 'selected' : '' }}>%</option>
+                                            <option value="fixed" {{ \App\Models\Setting::get('flight_margin_type') === 'fixed' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'ثابت (SAR)' : 'Fixed' }}</option>
+                                        </select>
                                     </div>
+                                    <small class="text-muted text-xs">{{ app()->getLocale() == 'ar' ? 'يُطبق على جميع حجوزات الطيران.' : 'Applied to all flight bookings.' }}</small>
                                 </div>
                             </div>
                             <div class="col-md-4">
-                                <div class="p-3 rounded-lg border" style="background: var(--bg-input); border-color: var(--border-light) !important;">
-                                    <label class="form-label font-bold text-xs"><i class="fa-solid fa-hotel text-success me-1"></i> {{ app()->getLocale() == 'ar' ? 'هامش ربح الفنادق (%)' : 'Hotel Markup (%)' }}</label>
-                                    <div class="input-group">
-                                        <input type="number" step="0.01" class="form-control" name="hotel_markup_percentage" value="{{ \App\Models\Setting::get('hotel_markup_percentage', 0) }}">
-                                        <span class="input-group-text">%</span>
+                                <div class="p-3 rounded-lg border h-100" style="background: var(--bg-input); border-color: var(--border-light) !important;">
+                                    <label class="form-label font-bold text-xs"><i class="fa-solid fa-hotel text-success me-1"></i> {{ app()->getLocale() == 'ar' ? 'هامش ربح الفنادق' : 'Hotel Profit Margin' }}</label>
+                                    <div class="input-group mb-2">
+                                        <input type="number" step="0.01" min="0" class="form-control" name="hotel_margin" value="{{ \App\Models\Setting::get('hotel_margin', 0) }}">
+                                        <select name="hotel_margin_type" class="form-select" style="max-width: 115px;">
+                                            <option value="percentage" {{ \App\Models\Setting::get('hotel_margin_type', 'percentage') === 'percentage' ? 'selected' : '' }}>%</option>
+                                            <option value="fixed" {{ \App\Models\Setting::get('hotel_margin_type') === 'fixed' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'ثابت (SAR)' : 'Fixed' }}</option>
+                                        </select>
                                     </div>
+                                    <small class="text-muted text-xs">{{ app()->getLocale() == 'ar' ? 'يُطبق على جميع حجوزات الفنادق.' : 'Applied to all hotel bookings.' }}</small>
                                 </div>
                             </div>
                             <div class="col-md-4">
-                                <div class="p-3 rounded-lg border" style="background: var(--bg-input); border-color: var(--border-light) !important;">
+                                <div class="p-3 rounded-lg border h-100" style="background: var(--bg-input); border-color: var(--border-light) !important;">
                                     <label class="form-label font-bold text-xs"><i class="fa-solid fa-suitcase-rolling text-warning me-1"></i> {{ app()->getLocale() == 'ar' ? 'هامش ربح الباقات السياحية (%)' : 'Trip Markup (%)' }}</label>
-                                    <div class="input-group">
-                                        <input type="number" step="0.01" class="form-control" name="trip_markup_percentage" value="{{ \App\Models\Setting::get('trip_markup_percentage', 0) }}">
+                                    <div class="input-group mb-2">
+                                        <input type="number" step="0.01" min="0" class="form-control" name="trip_markup_percentage" value="{{ \App\Models\Setting::get('trip_markup_percentage', 0) }}">
                                         <span class="input-group-text">%</span>
                                     </div>
+                                    <small class="text-muted text-xs">{{ app()->getLocale() == 'ar' ? 'نسبة مئوية للباقات السياحية.' : 'Percentage markup for tour packages.' }}</small>
                                 </div>
                             </div>
                         </div>
@@ -375,19 +454,362 @@
                     </div>
 
                     <!-- 7. Payment Gateways -->
+                    @php
+                        $hpActiveMode = \App\Services\HyperPayConfig::activeMode();
+                        $hpTestCfg = \App\Services\HyperPayConfig::forMode('test');
+                        $hpLiveCfg = \App\Services\HyperPayConfig::forMode('live');
+                        $hpHasTestToken = \App\Services\HyperPayConfig::hasStoredToken('test');
+                        $hpHasLiveToken = \App\Services\HyperPayConfig::hasStoredToken('live');
+                    @endphp
                     <div class="tab-pane fade" id="payments" role="tabpanel">
-                        <div class="p-4 rounded-xl border" style="background: var(--bg-input); border-color: var(--border-light) !important;">
-                            <h6 class="font-bold text-sm mb-2" style="color: var(--text-main);">
-                                <i class="fa-solid fa-credit-card text-primary me-2"></i> {{ app()->getLocale() == 'ar' ? 'خيارات بوابات الدفع الإلكتروني' : 'Payment Gateways Options' }}
-                            </h6>
-                            <p class="text-xs text-muted mb-3">{{ app()->getLocale() == 'ar' ? 'إدارة مفاتيح الربط وتفعيل البوابات النشطة (Moyasar, Tabby, المحفظة الرقمية).' : 'Configure active payment channels, wallet gateway settings, and automated webhooks.' }}</p>
+                        <div class="p-4 rounded-xl border mb-4" style="background: var(--bg-input); border-color: var(--border-light) !important;">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                <div>
+                                    <h6 class="font-bold text-sm mb-1" style="color: var(--text-main);">
+                                        <i class="fa-solid fa-credit-card text-primary me-2"></i> {{ app()->getLocale() == 'ar' ? 'إدارة بوابات الدفع الإلكتروني' : 'Payment Gateways Management' }}
+                                    </h6>
+                                    <p class="text-xs text-muted mb-0">{{ app()->getLocale() == 'ar' ? 'تحكم في بيئة HyperPay (Test / Live) مع تخزين مستقل ومشفّر لكل بيئة.' : 'Switch HyperPay between Test and Live with separate encrypted credentials.' }}</p>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <a href="{{ route('admin.payments.index') }}" class="btn btn-secondary btn-sm">
+                                        <i class="fa-solid fa-list-check me-1"></i> {{ app()->getLocale() == 'ar' ? 'سجل العمليات' : 'Payment Logs' }}
+                                    </a>
+                                    <a href="{{ route('admin.bank-accounts.index') }}" class="btn btn-primary btn-sm">
+                                        <i class="fa-solid fa-building-columns me-1"></i> {{ app()->getLocale() == 'ar' ? 'الحسابات البنكية' : 'Bank Accounts' }}
+                                    </a>
+                                </div>
+                            </div>
+
+                            <!-- Active Payment Methods Toggles -->
+                            <hr class="my-3" style="border-color: var(--border-light);">
+                            <div class="row g-2">
+                                @php
+                                    $paymentMethodsList = [
+                                        'mada' => [app()->getLocale() == 'ar' ? 'مدى (MADA)' : 'MADA', 'fa-credit-card text-success'],
+                                        'visa_master' => [app()->getLocale() == 'ar' ? 'فيزا / ماستركارد' : 'Visa / MasterCard', 'fa-cc-visa text-primary'],
+                                        'apple_pay' => ['Apple Pay', 'fa-brands fa-apple'],
+                                        'tabby' => [app()->getLocale() == 'ar' ? 'تابي (Tabby)' : 'Tabby', 'fa-bag-shopping text-info'],
+                                        'tamara' => [app()->getLocale() == 'ar' ? 'تمارا (Tamara)' : 'Tamara', 'fa-wallet text-primary'],
+                                        'tap' => [app()->getLocale() == 'ar' ? 'تاب (Tap)' : 'Tap', 'fa-bolt text-warning'],
+                                        'bank_transfer' => [app()->getLocale() == 'ar' ? 'التحويل البنكي' : 'Bank Transfer', 'fa-building-columns text-secondary'],
+                                    ];
+                                @endphp
+                                @foreach($paymentMethodsList as $pmKey => [$pmLabel, $pmIcon])
+                                    @php $pmEnabled = \App\Models\Setting::get("payment_{$pmKey}_enabled", '1') == '1'; @endphp
+                                    <div class="col-md-4 col-lg-3">
+                                        <div class="p-2 px-3 rounded-lg border d-flex align-items-center justify-content-between gap-2" style="background: var(--bg-card); border-color: var(--border-light) !important;">
+                                            <span class="text-xs font-bold text-nowrap"><i class="fa-solid {{ $pmIcon }} me-1"></i> {{ $pmLabel }}</span>
+                                            <select name="payment_{{ $pmKey }}_enabled" class="form-select form-select-sm text-xs" style="width: auto; min-width: 78px;">
+                                                <option value="1" {{ $pmEnabled ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'مفعل' : 'On' }}</option>
+                                                <option value="0" {{ !$pmEnabled ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'معطل' : 'Off' }}</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        <!-- Active Mode Switcher -->
+                        <div class="p-4 rounded-xl border mb-4" style="background: {{ $hpActiveMode === 'live' ? 'rgba(16, 185, 129, 0.06)' : 'rgba(245, 158, 11, 0.06)' }}; border-color: {{ $hpActiveMode === 'live' ? 'rgba(16, 185, 129, 0.35)' : 'rgba(245, 158, 11, 0.35)' }} !important;">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                                <div>
+                                    <h6 class="font-bold mb-1" style="color: var(--text-main);">
+                                        <i class="fa-solid fa-bolt {{ $hpActiveMode === 'live' ? 'text-success' : 'text-warning' }} me-1"></i>
+                                        {{ app()->getLocale() == 'ar' ? 'بيئة تشغيل HyperPay النشطة حالياً' : 'Active HyperPay Environment' }}
+                                    </h6>
+                                    <small class="text-xs text-muted">
+                                        {{ app()->getLocale() == 'ar'
+                                            ? 'تُحفظ مفاتيح الوضعين بشكل مستقل ومشفّر في قاعدة البيانات، ويمكنك التبديل بينهما فوراً دون إعادة إدخال المفاتيح.'
+                                            : 'Both Test and Live credentials are stored separately and encrypted. Switch anytime without re-entering keys.' }}
+                                    </small>
+                                </div>
+                                <span class="badge-v2 {{ $hpActiveMode === 'live' ? 'badge-success' : 'badge-warning' }}">
+                                    <i class="fa-solid {{ $hpActiveMode === 'live' ? 'fa-circle-check' : 'fa-flask' }}"></i>
+                                    {{ $hpActiveMode === 'live'
+                                        ? (app()->getLocale() == 'ar' ? 'وضع الإنتاج (LIVE)' : 'LIVE Mode Active')
+                                        : (app()->getLocale() == 'ar' ? 'وضع التجربة (TEST)' : 'TEST Mode Active') }}
+                                </span>
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'الوضع النشط (Active Mode)' : 'Active Mode' }}</label>
+                                    <select name="hyperpay_active_mode" class="form-select select2-init">
+                                        <option value="test" {{ $hpActiveMode === 'test' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'تجريبي (TEST - eu-test.oppwa.com)' : 'TEST (eu-test.oppwa.com)' }}</option>
+                                        <option value="live" {{ $hpActiveMode === 'live' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'إنتاج حقيقي (LIVE - eu-prod.oppwa.com)' : 'LIVE (eu-prod.oppwa.com)' }}</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'رابط المتجر (Merchant URL)' : 'Merchant URL' }}</label>
+                                    <input type="url" class="form-control text-xs" dir="ltr" name="hyperpay_merchant_url" value="{{ $hpLiveCfg['merchant_url'] }}" placeholder="https://flyvio.net">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'هاتف المتجر (Merchant Phone)' : 'Merchant Phone' }}</label>
+                                    <input type="text" class="form-control text-xs" dir="ltr" name="hyperpay_merchant_phone" value="{{ $hpLiveCfg['merchant_phone'] }}" placeholder="05XXXXXXXX">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row g-4">
+                            <!-- LIVE Credentials Card -->
+                            <div class="col-lg-6">
+                                <div class="p-4 rounded-xl border h-100" style="background: var(--bg-card); border-color: rgba(16, 185, 129, 0.35) !important;">
+                                    <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom" style="border-color: var(--border-light) !important;">
+                                        <h6 class="font-bold text-sm mb-0 text-success">
+                                            <i class="fa-solid fa-shield-halved me-1"></i> {{ app()->getLocale() == 'ar' ? 'بيانات الإنتاج (LIVE)' : 'LIVE Credentials' }}
+                                        </h6>
+                                        <span class="badge-v2 {{ $hpHasLiveToken ? 'badge-success' : 'badge-warning' }} text-xs">
+                                            {{ $hpHasLiveToken
+                                                ? (app()->getLocale() == 'ar' ? 'التوكن محفوظ ومشفّر' : 'Token Encrypted')
+                                                : (app()->getLocale() == 'ar' ? 'لم يُحفظ توكن في القاعدة' : 'No DB Token') }}
+                                        </span>
+                                    </div>
+                                    <div class="row g-3">
+                                        <div class="col-md-7">
+                                            <label class="form-label font-bold text-xs">Base URL</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="hyperpay_live_base_url" value="{{ $hpLiveCfg['base_url'] }}" placeholder="https://eu-prod.oppwa.com/v1/">
+                                        </div>
+                                        <div class="col-md-5">
+                                            <label class="form-label font-bold text-xs">Widget Host</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="hyperpay_live_widget_url" value="{{ $hpLiveCfg['widget_url'] }}" placeholder="eu-prod.oppwa.com">
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label font-bold text-xs">Access Token (Authorization) <small class="text-muted">— {{ app()->getLocale() == 'ar' ? 'اتركه فارغاً للاحتفاظ بالمفتاح المحفوظ' : 'Leave blank to keep stored token' }}</small></label>
+                                            <input type="password" class="form-control text-xs font-mono" dir="ltr" name="hyperpay_live_access_token" value="" autocomplete="new-password" placeholder="{{ $hpHasLiveToken ? '••••••••••••••••••••••••••••' : 'OGE4Mjk0MTg...' }}">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label font-bold text-xs">Entity ID (Visa / Master)</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="hyperpay_live_entity_id_visa_master" value="{{ $hpLiveCfg['entity_ids']['visa_master'] }}">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label font-bold text-xs">Entity ID (MADA)</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="hyperpay_live_entity_id_mada" value="{{ $hpLiveCfg['entity_ids']['mada'] }}">
+                                        </div>
+                                        <div class="col-md-8">
+                                            <label class="form-label font-bold text-xs">Entity ID (Apple Pay) <small class="text-muted">({{ app()->getLocale() == 'ar' ? 'اختياري' : 'Optional' }})</small></label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="hyperpay_live_entity_id_apple" value="{{ $hpLiveCfg['entity_ids']['apple_pay'] }}">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'العملة' : 'Currency' }}</label>
+                                            <input type="text" class="form-control text-xs font-mono text-uppercase" dir="ltr" name="hyperpay_live_currency" value="{{ $hpLiveCfg['currency'] }}" maxlength="3" placeholder="SAR">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- TEST Credentials Card -->
+                            <div class="col-lg-6">
+                                <div class="p-4 rounded-xl border h-100" style="background: var(--bg-card); border-color: rgba(245, 158, 11, 0.35) !important;">
+                                    <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom" style="border-color: var(--border-light) !important;">
+                                        <h6 class="font-bold text-sm mb-0 text-warning">
+                                            <i class="fa-solid fa-flask me-1"></i> {{ app()->getLocale() == 'ar' ? 'بيانات التجربة (TEST)' : 'TEST Credentials' }}
+                                        </h6>
+                                        <span class="badge-v2 {{ $hpHasTestToken ? 'badge-success' : 'badge-warning' }} text-xs">
+                                            {{ $hpHasTestToken
+                                                ? (app()->getLocale() == 'ar' ? 'التوكن محفوظ ومشفّر' : 'Token Encrypted')
+                                                : (app()->getLocale() == 'ar' ? 'لم يُحفظ توكن في القاعدة' : 'No DB Token') }}
+                                        </span>
+                                    </div>
+                                    <div class="row g-3">
+                                        <div class="col-md-7">
+                                            <label class="form-label font-bold text-xs">Base URL</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="hyperpay_test_base_url" value="{{ $hpTestCfg['base_url'] }}" placeholder="https://eu-test.oppwa.com/v1/">
+                                        </div>
+                                        <div class="col-md-5">
+                                            <label class="form-label font-bold text-xs">Widget Host</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="hyperpay_test_widget_url" value="{{ $hpTestCfg['widget_url'] }}" placeholder="eu-test.oppwa.com">
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label font-bold text-xs">Access Token (Authorization) <small class="text-muted">— {{ app()->getLocale() == 'ar' ? 'اتركه فارغاً للاحتفاظ بالمفتاح المحفوظ' : 'Leave blank to keep stored token' }}</small></label>
+                                            <input type="password" class="form-control text-xs font-mono" dir="ltr" name="hyperpay_test_access_token" value="" autocomplete="new-password" placeholder="{{ $hpHasTestToken ? '••••••••••••••••••••••••••••' : 'OGE4Mjk0MTg...' }}">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label font-bold text-xs">Entity ID (Visa / Master)</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="hyperpay_test_entity_id_visa_master" value="{{ $hpTestCfg['entity_ids']['visa_master'] }}">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label font-bold text-xs">Entity ID (MADA)</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="hyperpay_test_entity_id_mada" value="{{ $hpTestCfg['entity_ids']['mada'] }}">
+                                        </div>
+                                        <div class="col-md-5">
+                                            <label class="form-label font-bold text-xs">Entity ID (Apple Pay)</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="hyperpay_test_entity_id_apple" value="{{ $hpTestCfg['entity_ids']['apple_pay'] }}">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label font-bold text-xs">Test Mode Type</label>
+                                            <select name="hyperpay_test_mode_type" class="form-select text-xs">
+                                                <option value="EXTERNAL" {{ $hpTestCfg['test_mode_type'] === 'EXTERNAL' ? 'selected' : '' }}>EXTERNAL (3DS2)</option>
+                                                <option value="INTERNAL" {{ $hpTestCfg['test_mode_type'] === 'INTERNAL' ? 'selected' : '' }}>INTERNAL</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'العملة' : 'Currency' }}</label>
+                                            <input type="text" class="form-control text-xs font-mono text-uppercase" dir="ltr" name="hyperpay_test_currency" value="{{ $hpTestCfg['currency'] }}" maxlength="3" placeholder="SAR">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ═══ TABBY (Test / Live) ═══ -->
+                        @php
+                            $tabbyActiveMode = \App\Services\PaymentGatewayConfig::activeMode('tabby');
+                            $tabbyLive = \App\Services\PaymentGatewayConfig::tabby('live');
+                            $tabbyTest = \App\Services\PaymentGatewayConfig::tabby('test');
+                            $tabbyHasLiveSecret = \App\Services\PaymentGatewayConfig::hasStoredSecret('tabby_live_secret_key');
+                            $tabbyHasTestSecret = \App\Services\PaymentGatewayConfig::hasStoredSecret('tabby_test_secret_key');
+                        @endphp
+                        <hr class="my-4" style="border-color: var(--border-light);">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                            <div>
+                                <h6 class="font-bold mb-1" style="color: var(--text-main);">
+                                    <i class="fa-solid fa-bag-shopping text-info me-1"></i>
+                                    {{ app()->getLocale() == 'ar' ? 'إعدادات بوابة تابي (Tabby — Test / Live)' : 'Tabby Gateway (Test / Live)' }}
+                                </h6>
+                                <small class="text-xs text-muted">{{ app()->getLocale() == 'ar' ? 'مفاتيح Secret Key مشفّرة بالكامل داخل قاعدة البيانات.' : 'Secret keys are stored encrypted in the database.' }}</small>
+                            </div>
                             <div class="d-flex align-items-center gap-2">
-                                <a href="{{ route('admin.payments.index') }}" class="btn btn-secondary btn-sm">
-                                    <i class="fa-solid fa-list-check me-1"></i> {{ app()->getLocale() == 'ar' ? 'سجل العمليات' : 'Payment Logs' }}
-                                </a>
-                                <a href="{{ route('admin.bank-accounts.index') }}" class="btn btn-primary btn-sm">
-                                    <i class="fa-solid fa-building-columns me-1"></i> {{ app()->getLocale() == 'ar' ? 'الحسابات البنكية' : 'Bank Accounts' }}
-                                </a>
+                                <span class="badge-v2 {{ $tabbyActiveMode === 'live' ? 'badge-success' : 'badge-warning' }}">
+                                    {{ $tabbyActiveMode === 'live' ? 'LIVE' : 'TEST' }}
+                                </span>
+                                <select name="tabby_active_mode" class="form-select form-select-sm" style="width: auto; min-width: 145px;">
+                                    <option value="test" {{ $tabbyActiveMode === 'test' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'تجريبي (TEST)' : 'TEST Mode' }}</option>
+                                    <option value="live" {{ $tabbyActiveMode === 'live' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'إنتاج (LIVE)' : 'LIVE Mode' }}</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row g-4 mb-2">
+                            <div class="col-lg-6">
+                                <div class="p-4 rounded-xl border h-100" style="background: var(--bg-card); border-color: rgba(16, 185, 129, 0.35) !important;">
+                                    <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom" style="border-color: var(--border-light) !important;">
+                                        <h6 class="font-bold text-sm mb-0 text-success"><i class="fa-solid fa-circle-check me-1"></i> Tabby LIVE</h6>
+                                        <span class="badge-v2 {{ $tabbyHasLiveSecret ? 'badge-success' : 'badge-warning' }} text-xs">{{ $tabbyHasLiveSecret ? (app()->getLocale() == 'ar' ? 'مشفّر ومحفوظ' : 'Encrypted') : (app()->getLocale() == 'ar' ? 'غير محفوظ' : 'Not Saved') }}</span>
+                                    </div>
+                                    <div class="row g-3">
+                                        <div class="col-md-7">
+                                            <label class="form-label font-bold text-xs">Base URL</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="tabby_live_base_url" value="{{ $tabbyLive['base_url'] }}" placeholder="https://api.tabby.ai/api/v2">
+                                        </div>
+                                        <div class="col-md-5">
+                                            <label class="form-label font-bold text-xs">Merchant Code</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="tabby_live_merchant_code" value="{{ $tabbyLive['merchant_code'] }}">
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label font-bold text-xs">Public Key</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="tabby_live_public_key" value="{{ $tabbyLive['public_key'] }}" placeholder="pk_...">
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label font-bold text-xs">Secret Key <small class="text-muted">— {{ app()->getLocale() == 'ar' ? 'اتركه فارغاً للاحتفاظ به' : 'Leave blank to keep' }}</small></label>
+                                            <input type="password" class="form-control text-xs font-mono" dir="ltr" name="tabby_live_secret_key" value="" autocomplete="new-password" placeholder="{{ $tabbyHasLiveSecret ? '••••••••••••••••••••' : 'sk_...' }}">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-lg-6">
+                                <div class="p-4 rounded-xl border h-100" style="background: var(--bg-card); border-color: rgba(245, 158, 11, 0.35) !important;">
+                                    <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom" style="border-color: var(--border-light) !important;">
+                                        <h6 class="font-bold text-sm mb-0 text-warning"><i class="fa-solid fa-flask me-1"></i> Tabby TEST</h6>
+                                        <span class="badge-v2 {{ $tabbyHasTestSecret ? 'badge-success' : 'badge-warning' }} text-xs">{{ $tabbyHasTestSecret ? (app()->getLocale() == 'ar' ? 'مشفّر ومحفوظ' : 'Encrypted') : (app()->getLocale() == 'ar' ? 'غير محفوظ' : 'Not Saved') }}</span>
+                                    </div>
+                                    <div class="row g-3">
+                                        <div class="col-md-7">
+                                            <label class="form-label font-bold text-xs">Base URL</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="tabby_test_base_url" value="{{ $tabbyTest['base_url'] }}" placeholder="https://api.tabby.ai/api/v2">
+                                        </div>
+                                        <div class="col-md-5">
+                                            <label class="form-label font-bold text-xs">Merchant Code</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="tabby_test_merchant_code" value="{{ $tabbyTest['merchant_code'] }}">
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label font-bold text-xs">Public Key</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="tabby_test_public_key" value="{{ $tabbyTest['public_key'] }}" placeholder="pk_test_...">
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label font-bold text-xs">Secret Key <small class="text-muted">— {{ app()->getLocale() == 'ar' ? 'اتركه فارغاً للاحتفاظ به' : 'Leave blank to keep' }}</small></label>
+                                            <input type="password" class="form-control text-xs font-mono" dir="ltr" name="tabby_test_secret_key" value="" autocomplete="new-password" placeholder="{{ $tabbyHasTestSecret ? '••••••••••••••••••••' : 'sk_test_...' }}">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ═══ TAMARA (Test / Live) ═══ -->
+                        @php
+                            $tamaraActiveMode = \App\Services\PaymentGatewayConfig::activeMode('tamara');
+                            $tamaraLive = \App\Services\PaymentGatewayConfig::tamara('live');
+                            $tamaraTest = \App\Services\PaymentGatewayConfig::tamara('test');
+                            $tamaraHasLiveToken = \App\Services\PaymentGatewayConfig::hasStoredSecret('tamara_live_api_token');
+                            $tamaraHasTestToken = \App\Services\PaymentGatewayConfig::hasStoredSecret('tamara_test_api_token');
+                            $tamaraHasLiveNotif = \App\Services\PaymentGatewayConfig::hasStoredSecret('tamara_live_notification_key');
+                            $tamaraHasTestNotif = \App\Services\PaymentGatewayConfig::hasStoredSecret('tamara_test_notification_key');
+                        @endphp
+                        <hr class="my-4" style="border-color: var(--border-light);">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                            <div>
+                                <h6 class="font-bold mb-1" style="color: var(--text-main);">
+                                    <i class="fa-solid fa-wallet text-primary me-1"></i>
+                                    {{ app()->getLocale() == 'ar' ? 'إعدادات بوابة تمارا (Tamara — Test / Live)' : 'Tamara Gateway (Test / Live)' }}
+                                </h6>
+                                <small class="text-xs text-muted">{{ app()->getLocale() == 'ar' ? 'يتم تشفير API Token و Notification Key داخل قاعدة البيانات.' : 'API Token and Notification Key are stored encrypted in the database.' }}</small>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge-v2 {{ $tamaraActiveMode === 'live' ? 'badge-success' : 'badge-warning' }}">
+                                    {{ $tamaraActiveMode === 'live' ? 'LIVE' : 'TEST' }}
+                                </span>
+                                <select name="tamara_active_mode" class="form-select form-select-sm" style="width: auto; min-width: 145px;">
+                                    <option value="test" {{ $tamaraActiveMode === 'test' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'تجريبي (TEST)' : 'TEST Mode' }}</option>
+                                    <option value="live" {{ $tamaraActiveMode === 'live' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'إنتاج (LIVE)' : 'LIVE Mode' }}</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row g-4">
+                            <div class="col-lg-6">
+                                <div class="p-4 rounded-xl border h-100" style="background: var(--bg-card); border-color: rgba(16, 185, 129, 0.35) !important;">
+                                    <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom" style="border-color: var(--border-light) !important;">
+                                        <h6 class="font-bold text-sm mb-0 text-success"><i class="fa-solid fa-circle-check me-1"></i> Tamara LIVE</h6>
+                                        <span class="badge-v2 {{ $tamaraHasLiveToken ? 'badge-success' : 'badge-warning' }} text-xs">{{ $tamaraHasLiveToken ? (app()->getLocale() == 'ar' ? 'مشفّر ومحفوظ' : 'Encrypted') : (app()->getLocale() == 'ar' ? 'غير محفوظ' : 'Not Saved') }}</span>
+                                    </div>
+                                    <div class="row g-3">
+                                        <div class="col-12">
+                                            <label class="form-label font-bold text-xs">Base URL</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="tamara_live_base_url" value="{{ $tamaraLive['base_url'] }}" placeholder="https://api.tamara.co">
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label font-bold text-xs">API Token <small class="text-muted">— {{ app()->getLocale() == 'ar' ? 'اتركه فارغاً للاحتفاظ به' : 'Leave blank to keep' }}</small></label>
+                                            <input type="password" class="form-control text-xs font-mono" dir="ltr" name="tamara_live_api_token" value="" autocomplete="new-password" placeholder="{{ $tamaraHasLiveToken ? '••••••••••••••••••••' : 'Bearer token...' }}">
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label font-bold text-xs">Notification Key <small class="text-muted">{{ $tamaraHasLiveNotif ? '✓' : '' }}</small></label>
+                                            <input type="password" class="form-control text-xs font-mono" dir="ltr" name="tamara_live_notification_key" value="" autocomplete="new-password" placeholder="{{ $tamaraHasLiveNotif ? '••••••••••••••••••••' : 'Notification key...' }}">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-lg-6">
+                                <div class="p-4 rounded-xl border h-100" style="background: var(--bg-card); border-color: rgba(245, 158, 11, 0.35) !important;">
+                                    <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom" style="border-color: var(--border-light) !important;">
+                                        <h6 class="font-bold text-sm mb-0 text-warning"><i class="fa-solid fa-flask me-1"></i> Tamara TEST (Sandbox)</h6>
+                                        <span class="badge-v2 {{ $tamaraHasTestToken ? 'badge-success' : 'badge-warning' }} text-xs">{{ $tamaraHasTestToken ? (app()->getLocale() == 'ar' ? 'مشفّر ومحفوظ' : 'Encrypted') : (app()->getLocale() == 'ar' ? 'غير محفوظ' : 'Not Saved') }}</span>
+                                    </div>
+                                    <div class="row g-3">
+                                        <div class="col-12">
+                                            <label class="form-label font-bold text-xs">Base URL</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="tamara_test_base_url" value="{{ $tamaraTest['base_url'] }}" placeholder="https://api-sandbox.tamara.co">
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label font-bold text-xs">API Token <small class="text-muted">— {{ app()->getLocale() == 'ar' ? 'اتركه فارغاً للاحتفاظ به' : 'Leave blank to keep' }}</small></label>
+                                            <input type="password" class="form-control text-xs font-mono" dir="ltr" name="tamara_test_api_token" value="" autocomplete="new-password" placeholder="{{ $tamaraHasTestToken ? '••••••••••••••••••••' : 'Sandbox token...' }}">
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label font-bold text-xs">Notification Key <small class="text-muted">{{ $tamaraHasTestNotif ? '✓' : '' }}</small></label>
+                                            <input type="password" class="form-control text-xs font-mono" dir="ltr" name="tamara_test_notification_key" value="" autocomplete="new-password" placeholder="{{ $tamaraHasTestNotif ? '••••••••••••••••••••' : 'Notification key...' }}">
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -464,6 +886,104 @@
                                 <span id="email_whitelist_empty_hint" class="text-muted text-xs" style="display: none;">{{ __('No domains added yet.') }}</span>
                                 <div id="email_whitelist_chips" class="d-flex flex-wrap gap-2"></div>
                             </div>
+                        </div>
+                    </div>
+                    <!-- 9. About Us Content -->
+                    <div class="tab-pane fade" id="about-us" role="tabpanel">
+                        <h6 class="font-bold text-xs text-uppercase text-primary mb-3">
+                            <i class="fa-solid fa-book-open me-1"></i> {{ app()->getLocale() == 'ar' ? 'قصة المنصة' : 'Our Story' }}
+                        </h6>
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'العنوان (عربي)' : 'Story Title (Arabic)' }}</label>
+                                <input type="text" class="form-control" name="about_story_title_ar" value="{{ \App\Models\Setting::get('about_story_title_ar') }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'العنوان (إنجليزي)' : 'Story Title (English)' }}</label>
+                                <input type="text" class="form-control" name="about_story_title_en" value="{{ \App\Models\Setting::get('about_story_title_en') }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'الفقرة الأولى (عربي)' : 'Paragraph 1 (Arabic)' }}</label>
+                                <textarea class="form-control" name="about_story_desc_1_ar" rows="3">{{ \App\Models\Setting::get('about_story_desc_1_ar') }}</textarea>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'الفقرة الأولى (إنجليزي)' : 'Paragraph 1 (English)' }}</label>
+                                <textarea class="form-control" name="about_story_desc_1_en" rows="3">{{ \App\Models\Setting::get('about_story_desc_1_en') }}</textarea>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'الفقرة الثانية (عربي)' : 'Paragraph 2 (Arabic)' }}</label>
+                                <textarea class="form-control" name="about_story_desc_2_ar" rows="3">{{ \App\Models\Setting::get('about_story_desc_2_ar') }}</textarea>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'الفقرة الثانية (إنجليزي)' : 'Paragraph 2 (English)' }}</label>
+                                <textarea class="form-control" name="about_story_desc_2_en" rows="3">{{ \App\Models\Setting::get('about_story_desc_2_en') }}</textarea>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'صورة القصة' : 'Story Image' }}</label>
+                                <div class="d-flex align-items-center gap-3">
+                                    <img id="about-story-preview" src="{{ \App\Models\Setting::get('about_story_image') ? asset(\App\Models\Setting::get('about_story_image')) : asset('images/logo.png') }}" style="height: 64px; width: 96px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border-light);" alt="Story Image">
+                                    <input type="file" name="about_story_image" class="form-control text-xs" accept="image/*" onchange="previewImage(this, '#about-story-preview')">
+                                </div>
+                            </div>
+                        </div>
+
+                        <hr class="my-4" style="border-color: var(--border-light);">
+                        <h6 class="font-bold text-xs text-uppercase text-primary mb-3">
+                            <i class="fa-solid fa-bullseye me-1"></i> {{ app()->getLocale() == 'ar' ? 'الرسالة (Mission)' : 'Our Mission' }}
+                        </h6>
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'عنوان الرسالة (عربي)' : 'Mission Title (Arabic)' }}</label>
+                                <input type="text" class="form-control" name="mission_title_ar" value="{{ \App\Models\Setting::get('mission_title_ar') }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'عنوان الرسالة (إنجليزي)' : 'Mission Title (English)' }}</label>
+                                <input type="text" class="form-control" name="mission_title_en" value="{{ \App\Models\Setting::get('mission_title_en') }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'وصف الرسالة (عربي)' : 'Mission Description (Arabic)' }}</label>
+                                <textarea class="form-control" name="mission_desc_ar" rows="3">{{ \App\Models\Setting::get('mission_desc_ar') }}</textarea>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'وصف الرسالة (إنجليزي)' : 'Mission Description (English)' }}</label>
+                                <textarea class="form-control" name="mission_desc_en" rows="3">{{ \App\Models\Setting::get('mission_desc_en') }}</textarea>
+                            </div>
+                        </div>
+
+                        <hr class="my-4" style="border-color: var(--border-light);">
+                        <h6 class="font-bold text-xs text-uppercase text-primary mb-3">
+                            <i class="fa-solid fa-gem me-1"></i> {{ app()->getLocale() == 'ar' ? 'قيمنا الأساسية (1 - 4)' : 'Core Values (1 - 4)' }}
+                        </h6>
+                        <div class="row g-3">
+                            @for($i = 1; $i <= 4; $i++)
+                                <div class="col-lg-6">
+                                    <div class="p-3 rounded-xl border h-100" style="background: var(--bg-input); border-color: var(--border-light) !important;">
+                                        <div class="font-bold text-xs text-primary mb-2">{{ app()->getLocale() == 'ar' ? "القيمة #{$i}" : "Value #{$i}" }}</div>
+                                        <div class="row g-2">
+                                            <div class="col-12">
+                                                <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'الأيقونة (Font Awesome class)' : 'Icon Class' }}</label>
+                                                <input type="text" class="form-control text-xs font-mono" dir="ltr" name="value_{{ $i }}_icon" value="{{ \App\Models\Setting::get("value_{$i}_icon") }}" placeholder="fas fa-star">
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'العنوان (عربي)' : 'Title (AR)' }}</label>
+                                                <input type="text" class="form-control text-xs" name="value_{{ $i }}_title_ar" value="{{ \App\Models\Setting::get("value_{$i}_title_ar") }}">
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'العنوان (إنجليزي)' : 'Title (EN)' }}</label>
+                                                <input type="text" class="form-control text-xs" name="value_{{ $i }}_title_en" value="{{ \App\Models\Setting::get("value_{$i}_title_en") }}">
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'الوصف (عربي)' : 'Desc (AR)' }}</label>
+                                                <textarea class="form-control text-xs" name="value_{{ $i }}_desc_ar" rows="2">{{ \App\Models\Setting::get("value_{$i}_desc_ar") }}</textarea>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'الوصف (إنجليزي)' : 'Desc (EN)' }}</label>
+                                                <textarea class="form-control text-xs" name="value_{{ $i }}_desc_en" rows="2">{{ \App\Models\Setting::get("value_{$i}_desc_en") }}</textarea>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endfor
                         </div>
                     </div>
                 </div>

@@ -15,10 +15,11 @@ class TabbyPaymentService implements PaymentGatewayInterface
 
     public function __construct()
     {
-        $this->baseUrl = rtrim(config('services.tabby.base_url'), '/');
-        $this->publicKey = config('services.tabby.public_key');
-        $this->secretKey = config('services.tabby.secret_key');
-        $this->merchantCode = config('services.tabby.merchant_code');
+        $cfg = PaymentGatewayConfig::tabby();
+        $this->baseUrl = rtrim($cfg['base_url'], '/');
+        $this->publicKey = $cfg['public_key'];
+        $this->secretKey = $cfg['secret_key'];
+        $this->merchantCode = $cfg['merchant_code'];
     }
 
     /**
