@@ -14,48 +14,12 @@ class RoleSeeder extends Seeder
      */
     public function run(): void
     {
-       // Create roles
-        $superAdmin = Role::firstOrCreate(['name' => 'super-admin']);
-        $admin = Role::firstOrCreate(['name' => 'admin']);
-        $manager = Role::firstOrCreate(['name' => 'manager']);
-        $agent = Role::firstOrCreate(['name' => 'agent']);
-        $customer = Role::firstOrCreate(['name' => 'customer']);
-
-        // Super Admin gets all permissions
-        $superAdmin->givePermissionTo(Permission::all());
-
-        // Admin gets most permissions except role/permission management
-        $admin->givePermissionTo([
-            'view dashboard',
-            'manage users', 'view users', 'create users', 'edit users',
-            'view roles',
-            'manage trips', 'view trips', 'create trips', 'edit trips',
-            'manage trip_categories', 'manage trip_itinerary',
-            'manage bookings', 'view bookings', 'edit bookings', 'cancel bookings', 'upload tickets', 'send tickets',
-            'view payments', 'view bank_transfers', 'approve bank_transfers', 'reject bank_transfers',
-            'manage banners', 'manage pages', 'manage locations', 'manage countries', 'manage cities',
-            'manage companies', 'manage company_codes',
-            'view subscribers', 'manage subscribers',
-            'view notifications', 'send notifications',
-            'view questions', 'manage questions',
-            'manage settings', 'view system_health', 'manage backups',
-            'view hotels', 'manage hotels', 'create hotels', 'edit hotels',
-            'view flights', 'manage flights', 'create flights', 'edit flights',
-            'view insurance', 'manage insurance', 'cancel insurance',
-            'view wallets', 'manage wallets',
-            'view support_tickets', 'manage support_tickets',
-            'view commissions', 'view reports',
-        ]);
-
-        // Manager gets operational permissions
-        $manager->givePermissionTo([
-            'view dashboard',
-            'view trips', 'manage trips',
-            'view bookings', 'manage bookings', 'upload tickets',
-            'view bank_transfers',
-            'view subscribers',
-            'send notifications',
-            'view hotels', 'view flights', 'view support_tickets',
-        ]);
+        // Create base roles idempotently.
+        // Granular permission assignments are managed by GranularPermissionsSeeder.
+        Role::firstOrCreate(['name' => 'super-admin', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'manager', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'agent', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'customer', 'guard_name' => 'web']);
     }
 }

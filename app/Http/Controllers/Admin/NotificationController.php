@@ -21,9 +21,10 @@ class NotificationController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:view notifications', only: ['index', 'getData', 'searchUsers']),
-            new Middleware('permission:send notifications', only: ['send']),
-            new Middleware('permission:delete notifications', only: ['destroy']),
+            new Middleware('permission:notifications.view', only: ['index', 'getData', 'searchUsers', 'headerFeed']),
+            new Middleware('permission:notifications.send', only: ['send']),
+            new Middleware('permission:notifications.mark_read', only: ['markAsRead', 'markAllRead']),
+            new Middleware('permission:notifications.delete', only: ['destroy']),
         ];
     }
     protected NotificationService $notificationService;

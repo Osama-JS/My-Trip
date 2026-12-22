@@ -16,7 +16,12 @@ class BannerController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:manage banners'),
+            new Middleware('permission:banners.view', only: ['index', 'getData', 'show']),
+            new Middleware('permission:banners.create', only: ['create', 'store']),
+            new Middleware('permission:banners.edit', only: ['edit', 'update']),
+            new Middleware('permission:banners.toggle_status', only: ['toggleStatus']),
+            new Middleware('permission:banners.reorder', only: ['reorder']),
+            new Middleware('permission:banners.delete', only: ['destroy']),
         ];
     }
      /**

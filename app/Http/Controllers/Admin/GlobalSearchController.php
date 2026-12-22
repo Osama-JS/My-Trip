@@ -18,7 +18,7 @@ class GlobalSearchController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:view dashboard'),
+            new Middleware('permission:global_search.use|dashboard.view'),
         ];
     }
     public function search(Request $request)

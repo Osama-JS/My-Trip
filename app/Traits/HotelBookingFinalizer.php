@@ -104,7 +104,7 @@ trait HotelBookingFinalizer
             $isSuccess = !empty($supplierRef) || in_array($statusStr, ['success', 'confirmed', 'ok']);
 
             // Auto-confirm in test/sandbox or if paid successfully
-            if (!$isSuccess && (config('services.payment.simulation', false) || config('services.travelopro.mode') === 'test' || app()->environment('local', 'testing', 'staging'))) {
+            if (!$isSuccess && (config('services.payment.simulation', false) || \App\Services\TraveloproConfig::isTestMode() || app()->environment('local', 'testing', 'staging'))) {
                 Log::info("HotelFinalizer: Test/Sandbox environment active. Simulating supplier confirmation for HotelBooking #{$booking->id}");
                 $supplierRef = 'CONF-' . strtoupper(substr(md5($booking->id . time()), 0, 8));
                 $isSuccess = true;

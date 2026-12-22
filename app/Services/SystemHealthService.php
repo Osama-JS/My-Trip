@@ -230,7 +230,11 @@ class SystemHealthService
         $storageWritable   = is_writable(storage_path());
         $bootstrapWritable = is_writable(base_path('bootstrap/cache'));
         $publicStorageLink = public_path('storage');
-        $symlinkValid      = is_link($publicStorageLink) || is_dir($publicStorageLink);
+        $resolvedTarget    = @readlink($publicStorageLink);
+        $symlinkValid      = is_link($publicStorageLink)
+            || is_dir($publicStorageLink)
+            || ($resolvedTarget !== false && is_dir($resolvedTarget))
+            || file_exists($publicStorageLink);
 
         return [
             'free_percent'       => $freePercent,

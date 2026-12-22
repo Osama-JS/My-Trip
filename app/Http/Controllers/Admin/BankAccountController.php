@@ -15,8 +15,11 @@ class BankAccountController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:view payments|manage payments', only: ['index', 'getData', 'show']),
-            new Middleware('permission:manage payments', only: ['store', 'update', 'toggleActive', 'destroy']),
+            new Middleware('permission:bank_accounts.view', only: ['index', 'getData', 'show']),
+            new Middleware('permission:bank_accounts.create', only: ['create', 'store']),
+            new Middleware('permission:bank_accounts.edit', only: ['edit', 'update']),
+            new Middleware('permission:bank_accounts.toggle_status', only: ['toggleActive']),
+            new Middleware('permission:bank_accounts.delete', only: ['destroy']),
         ];
     }
     /**

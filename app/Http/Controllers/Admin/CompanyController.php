@@ -14,7 +14,11 @@ class CompanyController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:manage companies'),
+            new Middleware('permission:companies.view', only: ['index', 'getData', 'show', 'getActivecompanies']),
+            new Middleware('permission:companies.create', only: ['create', 'store']),
+            new Middleware('permission:companies.edit', only: ['edit', 'update']),
+            new Middleware('permission:companies.toggle_status', only: ['toggleStatus']),
+            new Middleware('permission:companies.delete', only: ['destroy']),
         ];
     }
      /**

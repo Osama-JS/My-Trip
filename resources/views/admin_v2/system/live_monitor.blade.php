@@ -88,49 +88,44 @@
 @php $isAr = app()->getLocale() == 'ar'; @endphp
 <div class="container-fluid p-0">
 
-    <!-- Live Control Hero -->
-    <div class="live-hero">
-        <div class="row align-items-center gy-3">
-            <div class="col-lg-6">
-                <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                    <span class="badge bg-success text-white py-2 px-3 rounded-pill d-inline-flex align-items-center gap-2">
-                        <span class="live-pulse-dot bg-white"></span>
-                        <span>LIVE</span>
-                    </span>
-                    <span class="badge bg-white bg-opacity-25 text-white">
-                        <i class="fa-regular fa-clock me-1"></i>
-                        {{ $isAr ? 'آخر تحديث:' : 'Updated:' }}
-                        <strong id="liveUpdatedAt">--:--:--</strong>
-                    </span>
-                </div>
-                <h2 class="text-white fw-bold mb-1" style="font-size: 1.45rem;">
-                    {{ $isAr ? 'المراقبة الحية للمستخدمين والمنصة' : 'Live System & Users Monitor' }}
-                </h2>
-                <p class="text-light text-opacity-75 mb-0" style="font-size: 0.86rem;">
-                    {{ $isAr ? 'متابعة فورية للزوار الحاليين، مستخدمي منصة الويب، ومستخدمي تطبيق الجوال لحظة بلحظة.' : 'Real-time visibility into active guests, web platform users, and mobile app sessions.' }}
-                </p>
+    <!-- Header (matching /admin/payments style) -->
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
+        <div>
+            <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--text-main); margin: 0;">
+                    <i class="fa-solid fa-signal text-primary me-2"></i> {{ $isAr ? 'المراقبة الحية للمستخدمين والمنصة' : 'Live System & Users Monitor' }}
+                </h1>
+                <span class="badge-v2 badge-success d-inline-flex align-items-center gap-1">
+                    <span class="live-pulse-dot" style="width: 7px; height: 7px;"></span>
+                    <span>LIVE</span>
+                </span>
             </div>
+            <p style="color: var(--text-muted); font-size: 0.875rem; margin: 0;">
+                {{ $isAr ? 'متابعة فورية للزوار الحاليين، مستخدمي منصة الويب، ومستخدمي تطبيق الجوال لحظة بلحظة.' : 'Real-time visibility into active guests, web platform users, and mobile app sessions.' }}
+                <span class="mx-2 opacity-50">•</span>
+                <i class="fa-regular fa-clock me-1"></i>
+                {{ $isAr ? 'آخر تحديث:' : 'Updated:' }}
+                <strong id="liveUpdatedAt" class="font-mono">--:--:--</strong>
+            </p>
+        </div>
 
-            <div class="col-lg-6">
-                <div class="d-flex justify-content-lg-end align-items-center flex-wrap gap-2">
-                    <select id="windowFilter" class="form-select form-select-sm no-select2 bg-dark text-white border-light border-opacity-25" style="width: auto; min-width: 145px;">
-                        <option value="1">{{ $isAr ? 'آخر دقيقة' : 'Last 1 Minute' }}</option>
-                        <option value="5" selected>{{ $isAr ? 'آخر 5 دقائق' : 'Last 5 Minutes' }}</option>
-                        <option value="15">{{ $isAr ? 'آخر 15 دقيقة' : 'Last 15 Minutes' }}</option>
-                        <option value="60">{{ $isAr ? 'آخر ساعة' : 'Last 1 Hour' }}</option>
-                    </select>
+        <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem;">
+            <select id="windowFilter" class="form-select no-select2" style="width: auto; min-width: 145px; height: 38px; border-radius: var(--radius-md); font-size: 0.82rem; font-weight: 700;">
+                <option value="1">{{ $isAr ? 'آخر دقيقة' : 'Last 1 Minute' }}</option>
+                <option value="5" selected>{{ $isAr ? 'آخر 5 دقائق' : 'Last 5 Minutes' }}</option>
+                <option value="15">{{ $isAr ? 'آخر 15 دقيقة' : 'Last 15 Minutes' }}</option>
+                <option value="60">{{ $isAr ? 'آخر ساعة' : 'Last 1 Hour' }}</option>
+            </select>
 
-                    <label class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-white bg-opacity-10 text-white small mb-0" style="cursor: pointer;">
-                        <input class="form-check-input mt-0" type="checkbox" id="autoRefreshToggle" checked>
-                        <span>{{ $isAr ? 'تحديث تلقائي (10ث)' : 'Auto (10s)' }}</span>
-                    </label>
+            <label class="d-inline-flex align-items-center gap-2 px-3 border mb-0" style="height: 38px; border-radius: var(--radius-md); background: var(--bg-card); border-color: var(--border-color) !important; color: var(--text-main); font-size: 0.8rem; font-weight: 700; cursor: pointer;">
+                <input class="form-check-input mt-0" type="checkbox" id="autoRefreshToggle" checked>
+                <span>{{ $isAr ? 'تحديث تلقائي (10ث)' : 'Auto (10s)' }}</span>
+            </label>
 
-                    <button type="button" class="btn btn-light btn-sm rounded-pill px-3 font-bold" id="btnRefreshLive">
-                        <i class="fa-solid fa-arrows-rotate me-1" id="iconRefreshLive"></i>
-                        {{ __('Refresh') }}
-                    </button>
-                </div>
-            </div>
+            <button type="button" class="btn btn-primary" id="btnRefreshLive" style="background: var(--primary); border: none; border-radius: var(--radius-md); font-weight: 700; height: 38px;">
+                <i class="fa-solid fa-arrows-rotate me-1" id="iconRefreshLive"></i>
+                {{ __('Refresh') }}
+            </button>
         </div>
     </div>
 

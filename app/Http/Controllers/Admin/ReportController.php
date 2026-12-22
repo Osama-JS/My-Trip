@@ -17,7 +17,8 @@ class ReportController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:manage settings|view dashboard'),
+            new Middleware('permission:reports.api_logs.view', only: ['apiLogs', 'apiLogDetail', 'apiLogDetailLegacy']),
+            new Middleware('permission:reports.search_logs.view', only: ['searchLogs']),
         ];
     }
 

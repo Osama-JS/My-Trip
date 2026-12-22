@@ -33,7 +33,7 @@
             </a>
         </li>
 
-        @can('view subscribers')
+        @can('subscribers.view')
         <li class="menu-item {{ request()->is('admin/subscribers*') ? 'active' : '' }}">
             <a href="{{ route('admin.subscribers.index') }}" class="menu-link">
                 <i class="fa-solid fa-users menu-icon text-info"></i>
@@ -47,7 +47,7 @@
         <li class="menu-category">{{ app()->getLocale() == 'ar' ? 'خدمات السفر والحجوزات' : 'Travel & Bookings' }}</li>
 
         <!-- Flights (Dropdown) -->
-        @canany(['view flights', 'manage flights'])
+        @canany(['flights.bookings.view', 'flights.analytics.view', 'flights.profits.view', 'flights.bookings.create'])
         <li class="menu-item has-submenu {{ request()->is('admin/bookings/flights*') ? 'open active' : '' }}">
             <a class="menu-link">
                 <i class="fa-solid fa-plane menu-icon text-primary"></i>
@@ -64,7 +64,7 @@
         @endcanany
 
         <!-- Hotels (Dropdown) -->
-        @canany(['view hotels', 'manage hotels'])
+        @canany(['hotels.bookings.view', 'hotels.analytics.view', 'hotels.profits.view'])
         <li class="menu-item has-submenu {{ request()->is('admin/bookings/hotels*') ? 'open active' : '' }}">
             <a class="menu-link">
                 <i class="fa-solid fa-hotel menu-icon text-success"></i>
@@ -74,14 +74,14 @@
             </a>
             <ul class="submenu">
                 <li><a href="{{ route('admin.bookings.hotels.index') }}" class="menu-link {{ request()->routeIs('admin.bookings.hotels.index') ? 'active' : '' }}"><i class="fa-solid fa-list me-1"></i> {{ app()->getLocale() == 'ar' ? 'حجوزات الفنادق' : 'Hotel Bookings' }}</a></li>
+                <li><a href="{{ route('admin.bookings.hotels.analytics') }}" class="menu-link {{ request()->routeIs('admin.bookings.hotels.analytics') ? 'active' : '' }}"><i class="fa-solid fa-chart-pie me-1"></i> {{ app()->getLocale() == 'ar' ? 'تحليلات الفنادق' : 'Hotel Analytics' }}</a></li>
                 <li><a href="{{ route('admin.bookings.hotels.profits') }}" class="menu-link {{ request()->routeIs('admin.bookings.hotels.profits') ? 'active' : '' }}"><i class="fa-solid fa-dollar-sign text-success me-1"></i> {{ app()->getLocale() == 'ar' ? 'أرباح الفنادق' : 'Hotel Profits' }}</a></li>
-                <li><a href="{{ route('admin.bookings.hotels.analytics') }}" class="menu-link {{ request()->routeIs('admin.bookings.hotels.analytics') ? 'active' : '' }}"><i class="fa-solid fa-chart-pie me-1"></i> {{ app()->getLocale() == 'ar' ? 'التحليلات' : 'Analytics' }}</a></li>
             </ul>
         </li>
         @endcanany
 
         <!-- Tour Packages (Dropdown) -->
-        @canany(['view trips', 'manage trips', 'manage trip_categories'])
+        @canany(['trips.view', 'trips.create', 'trips.edit', 'trip_categories.view'])
         <li class="menu-item has-submenu {{ request()->is('admin/trips*') || request()->is('admin/trip-*') ? 'open active' : '' }}">
             <a class="menu-link">
                 <i class="fa-solid fa-umbrella-beach menu-icon text-warning"></i>
@@ -100,7 +100,7 @@
         @endcanany
 
         <!-- Travel Insurance (Dropdown) -->
-        @canany(['manage bookings'])
+        @canany(['trip_bookings.view', 'trip_bookings.analytics.view', 'trip_bookings.profits.view'])
         <li class="menu-item has-submenu {{ request()->is('admin/insurance*') ? 'open active' : '' }}">
             <a class="menu-link">
                 <i class="fa-solid fa-shield-halved menu-icon text-info"></i>
@@ -119,7 +119,7 @@
         <li class="menu-category">{{ app()->getLocale() == 'ar' ? 'الشركات والوجهات' : 'Companies & Locations' }}</li>
 
         <!-- Companies (Dropdown) -->
-        @can('manage companies')
+        @canany(['companies.view', 'company_codes.view', 'company_agents.view'])
         <li class="menu-item has-submenu {{ request()->is('admin/companies*') || request()->is('admin/companycodes*') ? 'open active' : '' }}">
             <a class="menu-link">
                 <i class="fa-solid fa-briefcase menu-icon text-primary"></i>
@@ -128,14 +128,18 @@
                 <i class="fa-solid fa-chevron-left menu-arrow"></i>
             </a>
             <ul class="submenu">
+                @can('companies.view')
                 <li><a href="{{ route('admin.companies.index') }}" class="menu-link"><i class="fa-solid fa-building me-1"></i> {{ app()->getLocale() == 'ar' ? 'إدارة الشركات' : 'Manage Companies' }}</a></li>
+                @endcan
+                @can('company_codes.view')
                 <li><a href="{{ route('admin.companycodes.index') }}" class="menu-link"><i class="fa-solid fa-barcode me-1"></i> {{ app()->getLocale() == 'ar' ? 'أكواد الشركات' : 'Company Codes' }}</a></li>
+                @endcan
             </ul>
         </li>
-        @endcan
+        @endcanany
 
         <!-- Locations (Dropdown) -->
-        @can('manage locations')
+        @canany(['countries.view', 'cities.view'])
         <li class="menu-item has-submenu {{ request()->is('admin/countries*') || request()->is('admin/cities*') ? 'open active' : '' }}">
             <a class="menu-link">
                 <i class="fa-solid fa-location-dot menu-icon text-danger"></i>
@@ -143,14 +147,18 @@
                 <i class="fa-solid fa-chevron-left menu-arrow"></i>
             </a>
             <ul class="submenu">
+                @can('countries.view')
                 <li><a href="{{ route('admin.countries.index') }}" class="menu-link"><i class="fa-solid fa-globe me-1"></i> {{ app()->getLocale() == 'ar' ? 'الدول' : 'Countries' }}</a></li>
+                @endcan
+                @can('cities.view')
                 <li><a href="{{ route('admin.cities.index') }}" class="menu-link"><i class="fa-solid fa-city me-1"></i> {{ app()->getLocale() == 'ar' ? 'المدن' : 'Cities' }}</a></li>
+                @endcan
             </ul>
         </li>
-        @endcan
+        @endcanany
 
         <!-- 4. Financial Management -->
-        @canany(['view payments', 'manage payments', 'view bank_transfers'])
+        @canany(['payments.view', 'bank_transfers.view', 'bank_accounts.view', 'wallets.view', 'support.view'])
         <li class="menu-category">{{ app()->getLocale() == 'ar' ? 'الإدارة المالية' : 'Financial Management' }}</li>
 
         <li class="menu-item has-submenu {{ request()->is('admin/payments*') || request()->is('admin/bank-*') || request()->is('admin/wallets*') || request()->is('admin/support*') ? 'open active' : '' }}">
@@ -160,11 +168,13 @@
                 <i class="fa-solid fa-chevron-left menu-arrow"></i>
             </a>
             <ul class="submenu">
-                @canany(['view payments', 'manage payments'])
+                @can('payments.view')
                 <li><a href="{{ route('admin.payments.index') }}" class="menu-link"><i class="fa-solid fa-money-bill-wave me-1"></i> {{ app()->getLocale() == 'ar' ? 'سجلات الدفع' : 'Payment Records' }}</a></li>
-                @endcanany
-                @canany(['view bank_transfers', 'approve bank_transfers'])
+                @endcan
+                @can('bank_accounts.view')
                 <li><a href="{{ route('admin.bank-accounts.index') }}" class="menu-link"><i class="fa-solid fa-university me-1"></i> {{ app()->getLocale() == 'ar' ? 'الحسابات البنكية' : 'Bank Accounts' }}</a></li>
+                @endcan
+                @canany(['bank_transfers.view', 'bank_transfers.approve', 'bank_transfers.reject'])
                 <li>
                     <a href="{{ route('admin.bank-transfers.index') }}" class="menu-link">
                         <i class="fa-solid fa-right-left me-1"></i> {{ app()->getLocale() == 'ar' ? 'مراجعة التحويلات البنكية' : 'Bank Transfers' }}
@@ -175,7 +185,10 @@
                     </a>
                 </li>
                 @endcanany
+                @can('wallets.view')
                 <li><a href="{{ route('admin.wallets.index') }}" class="menu-link"><i class="fa-solid fa-wallet me-1"></i> {{ app()->getLocale() == 'ar' ? 'إدارة المحافظ' : 'Wallets Management' }}</a></li>
+                @endcan
+                @can('support.view')
                 <li>
                     <a href="{{ route('admin.support.index') }}" class="menu-link">
                         <i class="fa-solid fa-headset me-1"></i> {{ app()->getLocale() == 'ar' ? 'تذاكر الدعم الفني' : 'Support Tickets' }}
@@ -185,12 +198,13 @@
                         @endif
                     </a>
                 </li>
+                @endcan
             </ul>
         </li>
         @endcanany
 
         <!-- 5. Access Control & Security -->
-        @canany(['manage users', 'view users', 'manage roles', 'view roles', 'manage permissions', 'view permissions'])
+        @canany(['users.view', 'roles.view', 'permissions.view'])
         <li class="menu-category">{{ app()->getLocale() == 'ar' ? 'الأمان والصلاحيات' : 'Access & Security' }}</li>
 
         <li class="menu-item has-submenu {{ request()->is('admin/users*') || request()->is('admin/roles*') || request()->is('admin/permissions*') ? 'open active' : '' }}">
@@ -200,23 +214,23 @@
                 <i class="fa-solid fa-chevron-left menu-arrow"></i>
             </a>
             <ul class="submenu">
-                @canany(['manage users', 'view users'])
+                @can('users.view')
                 <li><a href="{{ route('admin.users.index') }}" class="menu-link"><i class="fa-solid fa-users me-1"></i> {{ app()->getLocale() == 'ar' ? 'المستخدمين' : 'Users' }}</a></li>
-                @endcanany
+                @endcan
                 
-                @canany(['manage roles', 'view roles'])
+                @can('roles.view')
                 <li><a href="{{ route('admin.roles.index') }}" class="menu-link"><i class="fa-solid fa-user-shield me-1"></i> {{ app()->getLocale() == 'ar' ? 'الأدوار' : 'Roles' }}</a></li>
-                @endcanany
+                @endcan
                 
-                @canany(['manage permissions', 'view permissions'])
+                @can('permissions.view')
                 <li><a href="{{ route('admin.permissions.index') }}" class="menu-link"><i class="fa-solid fa-key me-1"></i> {{ app()->getLocale() == 'ar' ? 'الصلاحيات' : 'Permissions' }}</a></li>
-                @endcanany
+                @endcan
             </ul>
         </li>
         @endcanany
 
         <!-- 6. Reports & System Logs -->
-        @can('manage settings')
+        @canany(['reports.api_logs.view', 'reports.search_logs.view', 'reports.audit_logs.view', 'system.health.view', 'system.live_monitor.view', 'system.status.view'])
         <li class="menu-category">{{ app()->getLocale() == 'ar' ? 'التقارير وسجلات النظام' : 'Reports & Logs' }}</li>
 
         <li class="menu-item has-submenu {{ request()->is('admin/reports*') ? 'open active' : '' }}">
@@ -226,6 +240,9 @@
                 <i class="fa-solid fa-chevron-left menu-arrow"></i>
             </a>
             <ul class="submenu">
+                @can('reports.audit_logs.view')
+                <li><a href="{{ route('admin.reports.audit_logs') }}" class="menu-link"><i class="fa-solid fa-clipboard-list text-warning me-1"></i> {{ app()->getLocale() == 'ar' ? 'سجل رقابة العمليات' : 'Audit Logs' }}</a></li>
+                @endcan
                 <li><a href="{{ route('admin.reports.api_logs') }}" class="menu-link"><i class="fa-solid fa-code me-1"></i> {{ app()->getLocale() == 'ar' ? 'سجلات الـ API Logs' : 'API Logs' }}</a></li>
                 <li><a href="{{ route('admin.reports.search_logs') }}" class="menu-link"><i class="fa-solid fa-chart-bar me-1"></i> {{ app()->getLocale() == 'ar' ? 'إحصائيات البحث' : 'Search Statistics' }}</a></li>
             </ul>
@@ -244,10 +261,10 @@
                 <li><a href="{{ route('admin.system.status') }}" class="menu-link"><i class="fa-solid fa-tower-broadcast text-info me-1"></i> {{ app()->getLocale() == 'ar' ? 'حالة النظام والخدمات المباشرة' : 'Live System Status' }}</a></li>
             </ul>
         </li>
-        @endcan
+        @endcanany
 
         <!-- 8. Platform Administration & Settings -->
-        @canany(['manage settings', 'manage pages', 'manage questions', 'manage banners'])
+        @canany(['settings.access', 'settings.general.view', 'settings.media.view', 'settings.contact.view', 'settings.apps.view', 'settings.pricing.view', 'settings.ai.view', 'settings.payments.view', 'settings.travelopro.view', 'settings.email_whitelist.view', 'settings.about_us.view', 'commissions.view', 'pages.view', 'questions.view', 'banners.view'])
         <li class="menu-category">{{ app()->getLocale() == 'ar' ? 'الإعدادات والإدارة' : 'Settings & Admin' }}</li>
 
         <li class="menu-item has-submenu {{ request()->is('admin/settings*') || request()->is('admin/pages*') || request()->is('admin/questions*') || request()->is('admin/commissions*') || request()->is('admin/banners*') ? 'open active' : '' }}">
@@ -257,17 +274,19 @@
                 <i class="fa-solid fa-chevron-left menu-arrow"></i>
             </a>
             <ul class="submenu">
-                @can('manage pages')
+                @can('pages.view')
                 <li><a href="{{ route('admin.pages.index') }}" class="menu-link"><i class="fa-solid fa-file-lines me-1"></i> {{ app()->getLocale() == 'ar' ? 'إدارة الصفحات' : 'Manage Pages' }}</a></li>
                 @endcan
-                @can('manage questions')
+                @can('questions.view')
                 <li><a href="{{ route('admin.questions.index') }}" class="menu-link"><i class="fa-solid fa-circle-question me-1"></i> {{ app()->getLocale() == 'ar' ? 'الأسئلة الشائعة' : 'Questions' }}</a></li>
                 @endcan
-                @can('manage settings')
+                @canany(['settings.access', 'settings.general.view', 'settings.media.view', 'settings.contact.view', 'settings.apps.view', 'settings.pricing.view', 'settings.ai.view', 'settings.payments.view', 'settings.travelopro.view', 'settings.email_whitelist.view', 'settings.about_us.view'])
                 <li><a href="{{ route('admin.settings.index') }}" class="menu-link"><i class="fa-solid fa-gear me-1"></i> {{ app()->getLocale() == 'ar' ? 'إعدادات المنصة' : 'Platform Settings' }}</a></li>
+                @endcanany
+                @can('commissions.view')
                 <li><a href="{{ route('admin.commissions.index') }}" class="menu-link"><i class="fa-solid fa-hand-holding-dollar me-1"></i> {{ app()->getLocale() == 'ar' ? 'عمولات المنصة' : 'Platform Commissions' }}</a></li>
                 @endcan
-                @can('manage banners')
+                @can('banners.view')
                 <li><a href="{{ route('admin.banners.index') }}" class="menu-link"><i class="fa-solid fa-image me-1"></i> {{ app()->getLocale() == 'ar' ? 'البانرات الإعلانية' : 'Banners' }}</a></li>
                 @endcan
             </ul>

@@ -76,6 +76,11 @@
                         </button>
                     </li>
                     <li class="nav-item">
+                        <button class="nav-link px-3 py-2 font-bold text-sm" data-bs-toggle="tab" data-bs-target="#travelopro" type="button" role="tab">
+                            <i class="fa-solid fa-plane-departure me-1"></i> {{ app()->getLocale() == 'ar' ? 'الربط مع Travelopro' : 'Travelopro API' }}
+                        </button>
+                    </li>
+                    <li class="nav-item">
                         <button class="nav-link px-3 py-2 font-bold text-sm" data-bs-toggle="tab" data-bs-target="#email-whitelist" type="button" role="tab">
                             <i class="fa-solid fa-shield-halved me-1"></i> {{ __('Email Whitelist') }}
                         </button>
@@ -816,6 +821,131 @@
 
                     <!-- 8. Email Whitelist -->
                     @php
+                        $tpActiveMode = \App\Services\TraveloproConfig::activeMode();
+                        $tpLive = \App\Services\TraveloproConfig::forMode('live');
+                        $tpTest = \App\Services\TraveloproConfig::forMode('test');
+                        $tpHasLivePass = \App\Services\TraveloproConfig::hasStoredPassword('live');
+                        $tpHasTestPass = \App\Services\TraveloproConfig::hasStoredPassword('test');
+                    @endphp
+                    <div class="tab-pane fade" id="travelopro" role="tabpanel">
+                        <!-- Active Mode Switcher -->
+                        <div class="p-4 rounded-xl border mb-4" style="background: {{ $tpActiveMode === 'live' ? 'rgba(16, 185, 129, 0.06)' : 'rgba(245, 158, 11, 0.06)' }}; border-color: {{ $tpActiveMode === 'live' ? 'rgba(16, 185, 129, 0.35)' : 'rgba(245, 158, 11, 0.35)' }} !important;">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                                <div>
+                                    <h6 class="font-bold mb-1" style="color: var(--text-main);">
+                                        <i class="fa-solid fa-plane-departure {{ $tpActiveMode === 'live' ? 'text-success' : 'text-warning' }} me-1"></i>
+                                        {{ app()->getLocale() == 'ar' ? 'بيئة تشغيل Travelopro النشطة (طيران وفنادق)' : 'Active Travelopro Environment (Flights & Hotels)' }}
+                                    </h6>
+                                    <small class="text-xs text-muted">
+                                        {{ app()->getLocale() == 'ar'
+                                            ? 'تُحفظ بيانات Test و Live بشكل مستقل ومشفّر في قاعدة البيانات، والتبديل بينهما فوري لكل من الطيران والفنادق.'
+                                            : 'Test and Live credentials are stored separately and encrypted. Switching applies immediately to both flights and hotels.' }}
+                                    </small>
+                                </div>
+                                <span class="badge-v2 {{ $tpActiveMode === 'live' ? 'badge-success' : 'badge-warning' }}">
+                                    <i class="fa-solid {{ $tpActiveMode === 'live' ? 'fa-circle-check' : 'fa-flask' }}"></i>
+                                    {{ $tpActiveMode === 'live'
+                                        ? (app()->getLocale() == 'ar' ? 'وضع الإنتاج (LIVE)' : 'LIVE Mode Active')
+                                        : (app()->getLocale() == 'ar' ? 'وضع التجربة (TEST)' : 'TEST Mode Active') }}
+                                </span>
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'البيئة الفعالة (Active Mode)' : 'Active Mode' }}</label>
+                                    <select name="travelopro_active_mode" class="form-select select2-init">
+                                        <option value="test" {{ $tpActiveMode === 'test' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'تجريبي (TEST)' : 'TEST Mode' }}</option>
+                                        <option value="live" {{ $tpActiveMode === 'live' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'إنتاج حقيقي (LIVE)' : 'LIVE Mode' }}</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'مهلة الاتصال بالثواني (Timeout)' : 'Request Timeout (seconds)' }}</label>
+                                    <input type="number" min="15" max="300" class="form-control text-xs font-mono" dir="ltr" name="travelopro_timeout" value="{{ $tpLive['timeout'] }}">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row g-4">
+                            <!-- Travelopro LIVE Card -->
+                            <div class="col-lg-6">
+                                <div class="p-4 rounded-xl border h-100" style="background: var(--bg-card); border-color: rgba(16, 185, 129, 0.35) !important;">
+                                    <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom" style="border-color: var(--border-light) !important;">
+                                        <h6 class="font-bold text-sm mb-0 text-success">
+                                            <i class="fa-solid fa-shield-halved me-1"></i> {{ app()->getLocale() == 'ar' ? 'بيانات الإنتاج (LIVE)' : 'LIVE Credentials' }}
+                                        </h6>
+                                        <span class="badge-v2 {{ $tpHasLivePass ? 'badge-success' : 'badge-warning' }} text-xs">
+                                            {{ $tpHasLivePass
+                                                ? (app()->getLocale() == 'ar' ? 'كلمة المرور مشفّرة ومحفوظة' : 'Password Encrypted')
+                                                : (app()->getLocale() == 'ar' ? 'غير محفوظة في القاعدة' : 'No DB Password') }}
+                                        </span>
+                                    </div>
+                                    <div class="row g-3">
+                                        <div class="col-md-7">
+                                            <label class="form-label font-bold text-xs">User ID</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="travelopro_live_user_id" value="{{ $tpLive['user_id'] }}">
+                                        </div>
+                                        <div class="col-md-5">
+                                            <label class="form-label font-bold text-xs">Access</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="travelopro_live_access" value="{{ $tpLive['access'] }}" placeholder="Production">
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label font-bold text-xs">Password <small class="text-muted">— {{ app()->getLocale() == 'ar' ? 'اتركه فارغاً للاحتفاظ بكلمة المرور المحفوظة' : 'Leave blank to keep stored password' }}</small></label>
+                                            <input type="password" class="form-control text-xs font-mono" dir="ltr" name="travelopro_live_password" value="" autocomplete="new-password" placeholder="{{ $tpHasLivePass ? '••••••••••••••••••••' : 'Enter live password...' }}">
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label font-bold text-xs">Flight API Base URL</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="travelopro_live_flight_url" value="{{ $tpLive['flight_url'] }}" placeholder="https://travelnext.works/api/aeroVE5-prod">
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label font-bold text-xs">Hotel API Base URL</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="travelopro_live_hotel_url" value="{{ $tpLive['hotel_url'] }}" placeholder="https://travelnext.works/api/hotel-api-v6-prod">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Travelopro TEST Card -->
+                            <div class="col-lg-6">
+                                <div class="p-4 rounded-xl border h-100" style="background: var(--bg-card); border-color: rgba(245, 158, 11, 0.35) !important;">
+                                    <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom" style="border-color: var(--border-light) !important;">
+                                        <h6 class="font-bold text-sm mb-0 text-warning">
+                                            <i class="fa-solid fa-flask me-1"></i> {{ app()->getLocale() == 'ar' ? 'بيانات التجربة (TEST)' : 'TEST Credentials' }}
+                                        </h6>
+                                        <span class="badge-v2 {{ $tpHasTestPass ? 'badge-success' : 'badge-warning' }} text-xs">
+                                            {{ $tpHasTestPass
+                                                ? (app()->getLocale() == 'ar' ? 'كلمة المرور مشفّرة ومحفوظة' : 'Password Encrypted')
+                                                : (app()->getLocale() == 'ar' ? 'غير محفوظة في القاعدة' : 'No DB Password') }}
+                                        </span>
+                                    </div>
+                                    <div class="row g-3">
+                                        <div class="col-md-7">
+                                            <label class="form-label font-bold text-xs">User ID</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="travelopro_test_user_id" value="{{ $tpTest['user_id'] }}">
+                                        </div>
+                                        <div class="col-md-5">
+                                            <label class="form-label font-bold text-xs">Access</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="travelopro_test_access" value="{{ $tpTest['access'] }}" placeholder="Test">
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label font-bold text-xs">Password <small class="text-muted">— {{ app()->getLocale() == 'ar' ? 'اتركه فارغاً للاحتفاظ بكلمة المرور المحفوظة' : 'Leave blank to keep stored password' }}</small></label>
+                                            <input type="password" class="form-control text-xs font-mono" dir="ltr" name="travelopro_test_password" value="" autocomplete="new-password" placeholder="{{ $tpHasTestPass ? '••••••••••••••••••••' : 'Enter test password...' }}">
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label font-bold text-xs">Flight API Base URL</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="travelopro_test_flight_url" value="{{ $tpTest['flight_url'] }}" placeholder="https://travelnext.works/api/aeroVE5">
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label font-bold text-xs">Hotel API Base URL</label>
+                                            <input type="text" class="form-control text-xs font-mono" dir="ltr" name="travelopro_test_hotel_url" value="{{ $tpTest['hotel_url'] }}" placeholder="https://travelnext.works/api/hotel-api-v6">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 8. Email Whitelist -->
+                    @php
                         $whitelistEnabledVal = old('email_whitelist_enabled', \App\Models\Setting::get('email_whitelist_enabled', '0'));
                         $whitelistLoginVal = old('email_whitelist_enforce_on_login', \App\Models\Setting::get('email_whitelist_enforce_on_login', '0'));
                         $whitelistDomainsVal = old('email_whitelist_domains', \App\Models\Setting::get('email_whitelist_domains', '[]'));
@@ -990,8 +1120,13 @@
             </div>
 
             <!-- Footer Save Bar -->
-            <div class="p-3 border-top d-flex justify-content-end gap-2" style="background: var(--bg-input); border-color: var(--border-light) !important;">
-                <button type="submit" class="btn btn-primary">
+            <input type="hidden" name="admin_confirm_password" id="adminConfirmPasswordInput" value="">
+            <div class="p-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2" style="background: var(--bg-input); border-color: var(--border-light) !important;">
+                <small class="text-muted text-xs">
+                    <i class="fa-solid fa-lock text-primary me-1"></i>
+                    {{ app()->getLocale() == 'ar' ? 'سيُطلب منك إدخال كلمة مرور حسابك لتأكيد أي تعديل في الإعدادات.' : 'You will be asked for your admin password to confirm any settings changes.' }}
+                </small>
+                <button type="submit" class="btn btn-primary" id="saveSettingsBtn">
                     <i class="fa-solid fa-save me-1"></i> {{ app()->getLocale() == 'ar' ? 'حفظ كافة التغييرات' : 'Save All Changes' }}
                 </button>
             </div>
@@ -1011,6 +1146,76 @@
             reader.readAsDataURL(input.files[0]);
         }
     }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const form = document.getElementById('settings-form');
+        const passInput = document.getElementById('adminConfirmPasswordInput');
+        if (!form || !passInput) return;
+
+        let confirmed = false;
+
+        form.addEventListener('submit', function (e) {
+            if (confirmed) {
+                confirmed = false;
+                return;
+            }
+            e.preventDefault();
+
+            const isAr = {{ app()->getLocale() == 'ar' ? 'true' : 'false' }};
+
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'warning',
+                    title: isAr ? 'تأكيد الهوية لحفظ الإعدادات' : 'Confirm Admin Password',
+                    text: isAr
+                        ? 'أدخل كلمة مرور حسابك لتأكيد تطبيق التغييرات على إعدادات المنصة:'
+                        : 'Please enter your admin password to confirm saving settings changes:',
+                    input: 'password',
+                    inputPlaceholder: isAr ? 'كلمة مرور المشرف' : 'Admin password',
+                    inputAttributes: {
+                        autocapitalize: 'off',
+                        autocorrect: 'off',
+                        autocomplete: 'current-password'
+                    },
+                    showCancelButton: true,
+                    confirmButtonText: isAr ? 'تأكيد وحفظ' : 'Confirm & Save',
+                    cancelButtonText: isAr ? 'إلغاء' : 'Cancel',
+                    confirmButtonColor: '#2563eb',
+                    preConfirm: (password) => {
+                        if (!password || !password.trim()) {
+                            Swal.showValidationMessage(isAr ? 'يرجى إدخال كلمة المرور.' : 'Password is required.');
+                            return false;
+                        }
+                        return password;
+                    }
+                }).then((result) => {
+                    if (result.isConfirmed && result.value) {
+                        passInput.value = result.value;
+                        confirmed = true;
+                        form.submit();
+                    }
+                });
+            } else {
+                const pwd = window.prompt(isAr ? 'أدخل كلمة مرور المشرف لتأكيد الحفظ:' : 'Enter admin password to confirm:');
+                if (pwd && pwd.trim()) {
+                    passInput.value = pwd;
+                    confirmed = true;
+                    form.submit();
+                }
+            }
+        });
+
+        @if($errors->has('admin_confirm_password'))
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'error',
+                    title: {{ app()->getLocale() == 'ar' ? "'فشل التحقق'" : "'Verification Failed'" }},
+                    text: @json($errors->first('admin_confirm_password')),
+                    confirmButtonColor: '#dc2626'
+                });
+            }
+        @endif
+    });
 </script>
 @include('admin.settings.partials.email_whitelist_scripts')
 @endpush

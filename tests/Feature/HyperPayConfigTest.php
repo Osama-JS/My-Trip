@@ -101,4 +101,37 @@ class HyperPayConfigTest extends TestCase
         $this->assertSame('https://api-sandbox.tamara.co', \App\Services\PaymentGatewayConfig::tamara()['base_url']);
         $this->assertSame('tok_test_tamara', \App\Services\PaymentGatewayConfig::tamara()['api_token']);
     }
+
+    public function test_travelopro_stores_encrypted_passwords_and_switches_modes(): void
+    {
+        \App\Services\TraveloproConfig::storeEncryptedPassword('live', 'TP_LIVE_PASS_789');
+        \App\Services\TraveloproConfig::storeEncryptedPassword('test', 'TP_TEST_PASS_123');
+
+        Setting::set('travelopro_live_user_id', 'live_user');
+        Setting::set('travelopro_live_access', 'Production');
+        Setting::set('travelopro_live_flight_url', \App\Services\TraveloproConfig::normalizeFlightBaseUrl('https://travelnext.works/api/aeroVE5/availability'));
+        Setting::set('travelopro_live_hotel_url', \App\Services\TraveloproConfig::normalizeHotelBaseUrl('travelnext.works/api/hotel-api-v6/'));
+
+        Setting::set('travelopro_test_user_id', 'test_user');
+        Setting::set('travelopro_test_access', 'Test');
+
+        $this->assertNotSame('TP_LIVE_PASS_789', Setting::get('travelopro_live_password'));
+        $this->assertNotSame('TP_TEST_PASS_123', Setting::get('travelopro_test_password'));
+
+        Setting::set('travelopro_active_mode', 'live');
+        $live = \App\Services\TraveloproConfig::active();
+        $this->assertTrue($live['is_live']);
+        $this->assertSame('live_user', $live['user_id']);
+        $this->assertSame('TP_LIVE_PASS_789', $live['password']);
+        $this->assertSame('Production', $live['access']);
+        $this->assertSame('https://travelnext.works/api/aeroVE5', $live['flight_url']);
+        $this->assertSame('https://travelnext.works/api/hotel-api-v6', $live['hotel_url']);
+
+        Setting::set('travelopro_active_mode', 'test');
+        $test = \App\Services\TraveloproConfig::active();
+        $this->assertFalse($test['is_live']);
+        $this->assertSame('test_user', $test['user_id']);
+        $this->assertSame('TP_TEST_PASS_123', $test['password']);
+        $this->assertSame('Test', $test['access']);
+    }
 }

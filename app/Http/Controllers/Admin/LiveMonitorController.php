@@ -14,7 +14,7 @@ class LiveMonitorController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:manage settings|view dashboard'),
+            new Middleware('permission:system.live_monitor.view'),
         ];
     }
 

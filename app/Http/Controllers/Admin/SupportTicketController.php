@@ -16,8 +16,10 @@ class SupportTicketController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:view questions|manage questions|manage settings', only: ['index', 'show']),
-            new Middleware('permission:manage questions|manage settings', only: ['reply', 'updateStatus', 'assign']),
+            new Middleware('permission:support.view', only: ['index', 'show']),
+            new Middleware('permission:support.reply', only: ['reply']),
+            new Middleware('permission:support.update_status', only: ['updateStatus']),
+            new Middleware('permission:support.assign', only: ['assign']),
         ];
     }
     protected NotificationService $notificationService;
@@ -28,30 +30,61 @@ class SupportTicketController extends Controller implements HasMiddleware
     }
     public function index(Request $request)
     {
-        $query = SupportTicket::with(['user', 'assignedAdmin'])->latest();
+        $query = SupportTicket::with(['user', 'assignedAdmin'])
+            ->withCount('messages')
+            ->latest();
 
-        if ($request->has('status') && !empty($request->status)) {
+        if ($request->filled('status') && in_array($request->status, ['open', 'pending', 'closed', 'resolved'], true)) {
             $query->where('status', $request->status);
         }
 
-        if ($request->has('priority') && !empty($request->priority)) {
+        if ($request->filled('priority') && in_array($request->priority, ['high', 'medium', 'low', 'urgent'], true)) {
             $query->where('priority', $request->priority);
         }
 
-        if ($request->has('search') && !empty($request->search)) {
-            $query->where(function($q) use ($request) {
-                $q->where('subject', 'like', '%' . $request->search . '%')
-                  ->orWhereHas('user', function($uq) use ($request) {
-                      $uq->where('first_name', 'like', '%' . $request->search . '%')
-                         ->orWhere('last_name', 'like', '%' . $request->search . '%')
-                         ->orWhere('email', 'like', '%' . $request->search . '%');
+        if ($request->filled('assigned')) {
+            if ($request->assigned === 'unassigned') {
+                $query->whereNull('assigned_to');
+            } elseif ($request->assigned === 'me') {
+                $query->where('assigned_to', auth()->id());
+            }
+        }
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->search);
+            $query->where(function ($q) use ($search) {
+                $q->where('subject', 'like', '%' . $search . '%')
+                  ->orWhere('id', is_numeric($search) ? (int) $search : -1)
+                  ->orWhereHas('user', function ($uq) use ($search) {
+                      $uq->where('first_name', 'like', '%' . $search . '%')
+                         ->orWhere('last_name', 'like', '%' . $search . '%')
+                         ->orWhere('email', 'like', '%' . $search . '%');
                   });
             });
         }
 
-        $tickets = $query->paginate(in_array((int) request('per_page'), [10, 15, 25, 50, 100]) ? (int) request('per_page') : 15)->withQueryString();
+        $statsRow = SupportTicket::selectRaw("
+            COUNT(*) as total,
+            SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) as open_count,
+            SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_count,
+            SUM(CASE WHEN status IN ('closed', 'resolved') THEN 1 ELSE 0 END) as closed_count,
+            SUM(CASE WHEN priority IN ('high', 'urgent') AND status NOT IN ('closed', 'resolved') THEN 1 ELSE 0 END) as high_open_count,
+            SUM(CASE WHEN assigned_to IS NULL AND status NOT IN ('closed', 'resolved') THEN 1 ELSE 0 END) as unassigned_count
+        ")->first();
 
-        return view('admin.support.index', compact('tickets'));
+        $stats = [
+            'total' => (int) ($statsRow->total ?? 0),
+            'open' => (int) ($statsRow->open_count ?? 0),
+            'pending' => (int) ($statsRow->pending_count ?? 0),
+            'closed' => (int) ($statsRow->closed_count ?? 0),
+            'high_open' => (int) ($statsRow->high_open_count ?? 0),
+            'unassigned' => (int) ($statsRow->unassigned_count ?? 0),
+        ];
+
+        $perPage = in_array((int) $request->input('per_page'), [10, 15, 25, 50, 100], true) ? (int) $request->input('per_page') : 15;
+        $tickets = $query->paginate($perPage)->withQueryString();
+
+        return view('admin.support.index', compact('tickets', 'stats'));
     }
 
     public function show($id)

@@ -14,8 +14,8 @@ class AdminUserSeeder extends Seeder
      */
     public function run(): void
     {
-        // Create Super Admin User
-        $superAdmin = User::updateOrCreate(
+        // Create Super Admin User (preserve existing accounts & passwords)
+        $superAdmin = User::firstOrCreate(
             ['email' => 'admin@system.com'],
             [
                 'first_name' => 'Super',
@@ -30,7 +30,7 @@ class AdminUserSeeder extends Seeder
         $superAdmin->assignRole('super-admin');
 
         // Create additional admin user
-        $admin = User::updateOrCreate(
+        $admin = User::firstOrCreate(
             ['email' => 'admin@example.com'],
             [
                 'first_name' => 'Admin',
@@ -45,7 +45,7 @@ class AdminUserSeeder extends Seeder
         $admin->assignRole('admin');
 
         // Create manager user
-        $manager = User::updateOrCreate(
+        $manager = User::firstOrCreate(
             ['email' => 'manager@example.com'],
             [
                 'first_name' => 'Manager',
@@ -59,7 +59,7 @@ class AdminUserSeeder extends Seeder
         // Assign manager role
         $manager->assignRole('manager');
 
-        $agent = User::updateOrCreate(
+        $agent = User::firstOrCreate(
             ['email' => 'company@example.com'],
             [
                 'first_name' => 'Company',
@@ -74,7 +74,7 @@ class AdminUserSeeder extends Seeder
         $agent->assignRole('agent');
 
 
-        $customer = User::updateOrCreate(
+        $customer = User::firstOrCreate(
             ['email' => 'customer@example.com'],
             [
                 'first_name' => 'Customer',

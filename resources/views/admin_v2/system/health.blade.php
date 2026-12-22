@@ -4,27 +4,155 @@
 
 @push('styles')
 <style>
-    .health-hero-v2 {
-        background: linear-gradient(135deg, #091026 0%, #0d2259 50%, #1e3a8a 100%);
-        border-radius: var(--radius-lg);
-        padding: 28px;
-        color: #fff;
-        position: relative;
-        overflow: hidden;
-        margin-bottom: 25px;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.12);
-    }
     .pulse-dot-v2 {
-        width: 10px;
-        height: 10px;
+        width: 8px;
+        height: 8px;
         border-radius: 50%;
         display: inline-block;
         animation: pulse-green-v2 2s infinite;
     }
     @keyframes pulse-green-v2 {
         0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
-        70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+        70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); }
         100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
+    .health-tabs-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-lg);
+        padding: 0.45rem;
+        margin-bottom: 1.5rem;
+        overflow-x: auto;
+        scrollbar-width: thin;
+    }
+    #healthTabs {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 0.35rem;
+        border: none;
+        margin: 0;
+    }
+    #healthTabs .nav-link {
+        border: none !important;
+        border-radius: var(--radius-md);
+        color: var(--text-muted);
+        background: transparent;
+        font-size: 0.84rem;
+        font-weight: 700;
+        padding: 0.6rem 1rem;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        transition: all 0.2s ease;
+    }
+    #healthTabs .nav-link:hover {
+        color: var(--primary);
+        background: var(--bg-hover);
+    }
+    #healthTabs .nav-link.active {
+        color: #ffffff;
+        background: var(--primary);
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    }
+    #healthTabs .nav-link.active .badge {
+        background: rgba(255, 255, 255, 0.22) !important;
+        color: #ffffff !important;
+    }
+    .ops-action-tile {
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+        width: 100%;
+        padding: 0.85rem 1rem;
+        border-radius: 12px;
+        background: var(--bg-input);
+        border: 1px solid var(--border-color);
+        text-align: start;
+        cursor: pointer;
+        transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+    .ops-action-tile:hover {
+        transform: translateY(-2px);
+        background: var(--bg-card);
+        border-color: var(--primary);
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+    }
+    .ops-action-tile:active {
+        transform: translateY(0);
+    }
+    .ops-action-tile.tone-danger:hover {
+        border-color: #ef4444;
+    }
+    .ops-action-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+        flex-shrink: 0;
+    }
+    .ops-action-icon.bg-blue   { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
+    .ops-action-icon.bg-green  { background: rgba(16, 185, 129, 0.12); color: #10b981; }
+    .ops-action-icon.bg-violet { background: rgba(139, 92, 246, 0.12); color: #8b5cf6; }
+    .ops-action-icon.bg-amber  { background: rgba(245, 158, 11, 0.14); color: #d97706; }
+    .ops-action-icon.bg-rose   { background: rgba(239, 68, 68, 0.12); color: #ef4444; }
+    .ops-action-icon.bg-teal   { background: rgba(20, 184, 166, 0.12); color: #0d9488; }
+    .ops-action-text {
+        flex: 1;
+        min-width: 0;
+    }
+    .ops-action-text strong {
+        display: block;
+        font-size: 0.86rem;
+        font-weight: 800;
+        color: var(--text-main);
+        line-height: 1.3;
+    }
+    .ops-action-text small {
+        display: block;
+        font-size: 0.74rem;
+        color: var(--text-muted);
+        line-height: 1.35;
+        margin-top: 2px;
+    }
+    .ops-action-tile.is-loading,
+    button.is-loading {
+        opacity: 0.72;
+        cursor: wait !important;
+        pointer-events: none;
+    }
+    .ops-action-tile.is-loading {
+        border-color: var(--primary);
+        background: var(--bg-card);
+    }
+    .btn-fix-inline {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.35rem 0.9rem;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #b45309;
+        background: rgba(245, 158, 11, 0.14);
+        border: 1px solid rgba(245, 158, 11, 0.35);
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .btn-fix-inline:hover {
+        background: #f59e0b;
+        border-color: #f59e0b;
+        color: #ffffff;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(245, 158, 11, 0.28);
+    }
+    [data-theme="dark"] .btn-fix-inline {
+        color: #fbbf24;
+        background: rgba(245, 158, 11, 0.16);
+        border-color: rgba(245, 158, 11, 0.35);
     }
     .terminal-window-v2 {
         background: #090d16;
@@ -62,55 +190,45 @@
 @section('content')
 <div class="container-fluid p-0">
 
-    <!-- Hero Banner -->
-    <div class="health-hero-v2">
-        <div class="row align-items-center gy-3">
-            <div class="col-lg-7">
-                <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                    @php
-                        $statusClass = match($health['overview']['status'] ?? 'healthy') {
-                            'healthy' => 'bg-success text-white',
-                            'warning' => 'bg-warning text-dark',
-                            'critical' => 'bg-danger text-white',
-                            'maintenance' => 'bg-info text-white',
-                            default => 'bg-secondary text-white'
-                        };
-                    @endphp
-                    <span class="badge {{ $statusClass }} py-2 px-3 rounded-pill d-inline-flex align-items-center gap-2" id="hero-status-badge">
-                        <span class="pulse-dot-v2 bg-white"></span>
-                        <i class="{{ $health['overview']['icon'] ?? 'fas fa-heartbeat' }}"></i>
-                        <span id="hero-status-label">{{ $health['overview']['label'] ?? 'Healthy' }}</span>
-                    </span>
-                    <span class="badge bg-white bg-opacity-25 text-white">
-                        <i class="fa-solid fa-server me-1"></i> Laravel v{{ $health['environment']['laravel_version'] ?? '11' }}
-                    </span>
-                    <span class="badge bg-white bg-opacity-25 text-white">
-                        <i class="fa-brands fa-php me-1"></i> PHP {{ $health['environment']['php_version'] ?? '8.2' }}
-                    </span>
-                    <span class="badge bg-white bg-opacity-25 text-white">
-                        <i class="fa-solid fa-globe me-1"></i> {{ strtoupper($health['environment']['app_env'] ?? 'local') }}
-                    </span>
-                </div>
-                <h2 class="text-white fw-bold mb-1" style="font-size: 1.5rem;">{{ __('System Health & Maintenance Hub') }}</h2>
-                <p class="text-light text-opacity-75 mb-0" style="font-size: 0.88rem;" id="hero-status-message">
-                    {{ $health['overview']['message'] ?? '' }}
-                </p>
+    <!-- Header (matching /admin/payments style) -->
+    @php
+        $statusClass = match($health['overview']['status'] ?? 'healthy') {
+            'healthy' => 'badge-v2 badge-success',
+            'warning' => 'badge-v2 badge-warning',
+            'critical' => 'badge-v2 badge-danger',
+            'maintenance' => 'badge-v2 badge-info',
+            default => 'badge-v2'
+        };
+    @endphp
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
+        <div>
+            <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--text-main); margin: 0;">
+                    <i class="fa-solid fa-heart-pulse text-primary me-2"></i> {{ __('System Health & Maintenance Hub') }}
+                </h1>
+                <span class="{{ $statusClass }} d-inline-flex align-items-center gap-1" id="hero-status-badge">
+                    <span class="pulse-dot-v2" style="background: currentColor;"></span>
+                    <span id="hero-status-label">{{ $health['overview']['label'] ?? 'Healthy' }}</span>
+                </span>
             </div>
-            <div class="col-lg-5 text-lg-end">
-                <div class="d-flex justify-content-lg-end align-items-center gap-2 flex-wrap">
-                    @if(Route::has('system.status.public'))
-                    <a href="{{ route('system.status.public') }}" target="_blank" class="btn btn-outline-light btn-sm rounded-pill px-3">
-                        <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> {{ __('Public Status Page') }}
-                    </a>
-                    @endif
-                    <button type="button" class="btn btn-light btn-sm rounded-pill px-3 font-bold" id="btn-refresh-health">
-                        <i class="fa-solid fa-arrows-rotate me-1" id="refresh-spinner"></i> {{ __('Refresh Metrics') }}
-                    </button>
-                </div>
-                <small class="text-white text-opacity-50 d-block mt-2">
-                    <i class="fa-regular fa-clock me-1"></i> {{ __('Server Time:') }} <span id="live-server-time">{{ $health['server']['server_time'] ?? now()->toTimeString() }}</span>
-                </small>
-            </div>
+            <p style="color: var(--text-muted); font-size: 0.875rem; margin: 0;">
+                <span id="hero-status-message">{{ $health['overview']['message'] ?? '' }}</span>
+                <span class="mx-2 opacity-50">•</span>
+                <span class="font-mono text-xs">Laravel v{{ $health['environment']['laravel_version'] ?? '12' }} · PHP {{ $health['environment']['php_version'] ?? '8.3' }} · {{ strtoupper($health['environment']['app_env'] ?? 'local') }}</span>
+                <span class="mx-2 opacity-50">•</span>
+                <i class="fa-regular fa-clock me-1"></i><span id="live-server-time" class="font-mono text-xs">{{ $health['server']['server_time'] ?? now()->toTimeString() }}</span>
+            </p>
+        </div>
+
+        <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+            @if(Route::has('system.status.public'))
+                <a href="{{ route('system.status.public') }}" target="_blank" class="btn btn-secondary" style="border-radius: var(--radius-md); font-weight: 700;">
+                    <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> {{ __('Public Status Page') }}
+                </a>
+            @endif
+            <button type="button" class="btn btn-primary" id="btn-refresh-health" style="background: var(--primary); border: none; border-radius: var(--radius-md); font-weight: 700;">
+                <i class="fa-solid fa-arrows-rotate me-1" id="refresh-spinner"></i> {{ __('Refresh Metrics') }}
+            </button>
         </div>
     </div>
 
@@ -212,42 +330,49 @@
         </div>
     </div>
 
-    <!-- Navigation Tabs -->
-    <ul class="nav nav-tabs mb-4 border-bottom" id="healthTabs" role="tablist" style="border-color: var(--border-light) !important;">
-        <li class="nav-item">
-            <button class="nav-link active font-bold py-2 px-3 border-0" data-bs-toggle="tab" data-bs-target="#tab-overview" type="button" role="tab" style="border-bottom: 2px solid var(--primary) !important; color: var(--text-main);">
-                <i class="fa-solid fa-heart-pulse me-2"></i> {{ __('System Components & Environment') }}
-            </button>
-        </li>
-        <li class="nav-item">
-            <button class="nav-link font-bold py-2 px-3 border-0" data-bs-toggle="tab" data-bs-target="#tab-ops" type="button" role="tab" style="color: var(--text-muted);">
-                <i class="fa-solid fa-screwdriver-wrench me-2"></i> {{ __('Maintenance & Quick Operations') }}
-            </button>
-        </li>
-        <li class="nav-item">
-            <button class="nav-link font-bold py-2 px-3 border-0" data-bs-toggle="tab" data-bs-target="#tab-logs" type="button" role="tab" style="color: var(--text-muted);">
-                <i class="fa-solid fa-file-code me-2"></i> {{ __('Live Error Logs') }}
-                @if(($health['logs_summary']['error_count'] ?? 0) > 0)
-                    <span class="badge bg-danger rounded-pill ms-1" id="tab-logs-error-badge">{{ $health['logs_summary']['error_count'] }}</span>
-                @else
-                    <span class="badge bg-danger rounded-pill ms-1 d-none" id="tab-logs-error-badge">0</span>
-                @endif
-            </button>
-        </li>
-        <li class="nav-item">
-            <button class="nav-link font-bold py-2 px-3 border-0" data-bs-toggle="tab" data-bs-target="#tab-backups" type="button" role="tab" style="color: var(--text-muted);">
-                <i class="fa-solid fa-database me-2"></i> {{ __('Instant Backup Hub') }}
-                @if(($backupStats['total_count'] ?? 0) > 0)
-                    <span class="badge bg-success rounded-pill ms-1">{{ $backupStats['total_count'] }}</span>
-                @endif
-            </button>
-        </li>
-        <li class="nav-item">
-            <button class="nav-link font-bold py-2 px-3 border-0" data-bs-toggle="tab" data-bs-target="#tab-benchmark" type="button" role="tab" style="color: var(--text-muted);">
-                <i class="fa-solid fa-network-wired me-2"></i> {{ __('Suppliers & APIs Benchmark') }}
-            </button>
-        </li>
-    </ul>
+    <!-- Navigation Tabs (Upgraded Pill Card Bar) -->
+    <div class="health-tabs-card">
+        <ul class="nav nav-pills" id="healthTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-overview" type="button" role="tab">
+                    <i class="fa-solid fa-heart-pulse"></i>
+                    <span>{{ __('System Components & Environment') }}</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-ops" type="button" role="tab">
+                    <i class="fa-solid fa-screwdriver-wrench"></i>
+                    <span>{{ __('Maintenance & Quick Operations') }}</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-logs" type="button" role="tab">
+                    <i class="fa-solid fa-file-code"></i>
+                    <span>{{ __('Live Error Logs') }}</span>
+                    @if(($health['logs_summary']['error_count'] ?? 0) > 0)
+                        <span class="badge bg-danger rounded-pill" id="tab-logs-error-badge">{{ $health['logs_summary']['error_count'] }}</span>
+                    @else
+                        <span class="badge bg-danger rounded-pill d-none" id="tab-logs-error-badge">0</span>
+                    @endif
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-backups" type="button" role="tab">
+                    <i class="fa-solid fa-database"></i>
+                    <span>{{ __('Instant Backup Hub') }}</span>
+                    @if(($backupStats['total_count'] ?? 0) > 0)
+                        <span class="badge bg-success rounded-pill">{{ $backupStats['total_count'] }}</span>
+                    @endif
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-benchmark" type="button" role="tab">
+                    <i class="fa-solid fa-network-wired"></i>
+                    <span>{{ __('Suppliers & APIs Benchmark') }}</span>
+                </button>
+            </li>
+        </ul>
+    </div>
 
     <!-- Tab Contents -->
     <div class="tab-content" id="healthTabsContent">
@@ -330,8 +455,9 @@
                                                     <i class="fa-solid fa-circle-check me-1"></i> {{ __('Ready') }}
                                                 </span>
                                             @else
-                                                <button class="btn btn-warning btn-sm rounded-pill action-trigger px-3" data-action="storage-link">
-                                                    <i class="fa-solid fa-link me-1"></i> {{ __('Fix Symlink') }}
+                                                <button type="button" class="btn-fix-inline action-trigger" data-action="storage-link">
+                                                    <i class="fa-solid fa-link"></i>
+                                                    <span>{{ __('Fix Symlink') }}</span>
                                                 </button>
                                             @endif
                                         </td>
@@ -462,113 +588,73 @@
             </div>
         </div>
 
-        <!-- TAB 2: Maintenance & Operations -->
+        <!-- TAB 2: Performance & Cache Control -->
         <div class="tab-pane fade" id="tab-ops" role="tabpanel">
             <div class="row g-4">
-                <div class="col-lg-6">
+                <div class="col-12">
                     <div class="admin-card p-4 h-100">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                             <h6 style="font-weight: 800; color: var(--text-main); margin: 0;">
-                                <i class="fa-solid fa-shield-virus text-warning me-2"></i> {{ __('Smart Maintenance Mode') }}
+                                <i class="fa-solid fa-bolt text-primary me-2"></i> {{ __('One-Click Performance & Cache Control') }}
                             </h6>
-                            <span class="badge {{ ($health['maintenance']['is_down'] ?? false) ? 'bg-danger' : 'bg-success' }} rounded-pill px-3 py-2 font-bold">
-                                {{ ($health['maintenance']['is_down'] ?? false) ? __('DOWN (Maintenance)') : __('LIVE (Online)') }}
-                            </span>
+                            <a href="{{ route('admin.settings.index') }}" class="btn btn-secondary btn-sm" style="border-radius: var(--radius-md); font-weight: 700;">
+                                <i class="fa-solid fa-sliders me-1"></i> {{ app()->getLocale() == 'ar' ? 'إدارة أوضاع الصيانة من الإعدادات' : 'Manage Maintenance Modes in Settings' }}
+                            </a>
                         </div>
 
-                        <p class="text-muted small">
-                            {{ __('When maintenance mode is enabled, visitors will see a 503 screen, while administrators can bypass it using a secret token.') }}
-                        </p>
-
-                        @if($health['maintenance']['is_down'] ?? false)
-                            <div class="p-3 mb-3 rounded-3" style="background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.2);">
-                                <strong class="text-main d-block mb-1">{{ __('Site is currently in Maintenance Mode') }}</strong>
-                                @if(!empty($health['maintenance']['message']))
-                                    <p class="text-muted small mb-2">{{ $health['maintenance']['message'] }}</p>
-                                @endif
-                                @if(!empty($health['maintenance']['secret']))
-                                    <div class="input-group my-2">
-                                        <input type="text" class="form-control form-control-sm" id="bypass-url-input" value="{{ url('/' . $health['maintenance']['secret']) }}" readonly>
-                                        <button class="btn btn-dark btn-sm" type="button" id="btn-copy-bypass">
-                                            <i class="fa-solid fa-copy me-1"></i> {{ __('Copy URL') }}
-                                        </button>
-                                    </div>
-                                @endif
-                            </div>
-
-                            <button type="button" class="btn btn-success w-100 font-bold py-2" id="btn-disable-maintenance">
-                                <i class="fa-solid fa-power-off me-2"></i> {{ __('Disable Maintenance Mode (Bring Site Online)') }}
-                            </button>
-                        @else
-                            <form id="form-enable-maintenance">
-                                <div class="mb-3">
-                                    <label class="form-label font-bold text-sm">{{ __('Custom Visitor Message') }}</label>
-                                    <input type="text" class="form-control form-control-sm" name="message" placeholder="{{ __('We are performing scheduled maintenance. We will be back shortly.') }}">
-                                </div>
-                                <div class="row g-2 mb-3">
-                                    <div class="col-md-6">
-                                        <label class="form-label font-bold text-sm">{{ __('Secret Bypass Token') }}</label>
-                                        <div class="input-group input-group-sm">
-                                            <input type="text" class="form-control" name="secret" id="maintenance-secret-input" value="{{ Str::random(16) }}">
-                                            <button class="btn btn-outline-secondary" type="button" id="btn-gen-secret" title="Generate">
-                                                <i class="fa-solid fa-shuffle"></i>
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label font-bold text-sm">{{ __('Retry-After (Seconds)') }}</label>
-                                        <input type="number" class="form-control form-control-sm" name="retry" value="60" min="10">
-                                    </div>
-                                </div>
-                                <button type="submit" class="btn btn-danger w-100 font-bold py-2">
-                                    <i class="fa-solid fa-wrench me-2"></i> {{ __('Enable Maintenance Mode') }}
-                                </button>
-                            </form>
-                        @endif
-                    </div>
-                </div>
-
-                <div class="col-lg-6">
-                    <div class="admin-card p-4 h-100">
-                        <h6 style="font-weight: 800; color: var(--text-main); margin-bottom: 1.25rem;">
-                            <i class="fa-solid fa-bolt text-primary me-2"></i> {{ __('One-Click Performance & Cache Control') }}
-                        </h6>
-
-                        <div class="row g-2 mb-3">
+                        <div class="row g-3 mb-3">
                             <div class="col-sm-6">
-                                <button class="btn btn-outline-primary w-100 p-2 text-start action-trigger" data-action="clear-cache" style="border-radius: 10px;">
-                                    <strong class="d-block text-main">{{ __('Clear App Cache') }}</strong>
-                                    <small class="text-muted">{{ __('Purge memory and cache') }}</small>
+                                <button type="button" class="ops-action-tile action-trigger" data-action="clear-cache">
+                                    <span class="ops-action-icon bg-blue"><i class="fa-solid fa-broom"></i></span>
+                                    <span class="ops-action-text">
+                                        <strong>{{ __('Clear App Cache') }}</strong>
+                                        <small>{{ __('Purge memory and cache') }}</small>
+                                    </span>
                                 </button>
                             </div>
                             <div class="col-sm-6">
-                                <button class="btn btn-outline-primary w-100 p-2 text-start action-trigger" data-action="cache-config" style="border-radius: 10px;">
-                                    <strong class="d-block text-main">{{ __('Cache Config') }}</strong>
-                                    <small class="text-muted">{{ __('Build unified config') }}</small>
+                                <button type="button" class="ops-action-tile action-trigger" data-action="cache-config">
+                                    <span class="ops-action-icon bg-green"><i class="fa-solid fa-sliders"></i></span>
+                                    <span class="ops-action-text">
+                                        <strong>{{ __('Cache Config') }}</strong>
+                                        <small>{{ __('Build unified config') }}</small>
+                                    </span>
                                 </button>
                             </div>
                             <div class="col-sm-6">
-                                <button class="btn btn-outline-primary w-100 p-2 text-start action-trigger" data-action="cache-route" style="border-radius: 10px;">
-                                    <strong class="d-block text-main">{{ __('Cache Routes') }}</strong>
-                                    <small class="text-muted">{{ __('Optimize URL routing') }}</small>
+                                <button type="button" class="ops-action-tile action-trigger" data-action="cache-route">
+                                    <span class="ops-action-icon bg-violet"><i class="fa-solid fa-route"></i></span>
+                                    <span class="ops-action-text">
+                                        <strong>{{ __('Cache Routes') }}</strong>
+                                        <small>{{ __('Optimize URL routing') }}</small>
+                                    </span>
                                 </button>
                             </div>
                             <div class="col-sm-6">
-                                <button class="btn btn-outline-primary w-100 p-2 text-start action-trigger" data-action="clear-view" style="border-radius: 10px;">
-                                    <strong class="d-block text-main">{{ __('Clear Views') }}</strong>
-                                    <small class="text-muted">{{ __('Recompile Blade templates') }}</small>
+                                <button type="button" class="ops-action-tile action-trigger" data-action="clear-view">
+                                    <span class="ops-action-icon bg-amber"><i class="fa-solid fa-layer-group"></i></span>
+                                    <span class="ops-action-text">
+                                        <strong>{{ __('Clear Views') }}</strong>
+                                        <small>{{ __('Recompile Blade templates') }}</small>
+                                    </span>
                                 </button>
                             </div>
                             <div class="col-sm-6">
-                                <button class="btn btn-outline-primary w-100 p-2 text-start action-trigger" data-action="optimize-clear" style="border-radius: 10px;">
-                                    <strong class="d-block text-main">{{ __('Flush All (Reset)') }}</strong>
-                                    <small class="text-muted">{{ __('Wipe config, routes & views') }}</small>
+                                <button type="button" class="ops-action-tile tone-danger action-trigger" data-action="optimize-clear">
+                                    <span class="ops-action-icon bg-rose"><i class="fa-solid fa-rotate-left"></i></span>
+                                    <span class="ops-action-text">
+                                        <strong>{{ __('Flush All (Reset)') }}</strong>
+                                        <small>{{ __('Wipe config, routes & views') }}</small>
+                                    </span>
                                 </button>
                             </div>
                             <div class="col-sm-6">
-                                <button class="btn btn-outline-primary w-100 p-2 text-start action-trigger" data-action="storage-link" style="border-radius: 10px;">
-                                    <strong class="d-block text-main">{{ __('Fix Storage Link') }}</strong>
-                                    <small class="text-muted">{{ __('Re-link public/storage') }}</small>
+                                <button type="button" class="ops-action-tile action-trigger" data-action="storage-link">
+                                    <span class="ops-action-icon bg-teal"><i class="fa-solid fa-link"></i></span>
+                                    <span class="ops-action-text">
+                                        <strong>{{ __('Fix Storage Link') }}</strong>
+                                        <small>{{ __('Re-link public/storage') }}</small>
+                                    </span>
                                 </button>
                             </div>
                         </div>
@@ -931,14 +1017,55 @@ document.addEventListener('DOMContentLoaded', function () {
         term.innerHTML = html + term.innerHTML;
     }
 
+    // Universal button loading helper (works on .ops-action-tile and standard buttons)
+    function setBtnLoading(el, loading) {
+        if (!el) return;
+        const isAr = {{ app()->getLocale() == 'ar' ? 'true' : 'false' }};
+        if (loading) {
+            el.disabled = true;
+            el.classList.add('is-loading');
+            el.setAttribute('aria-busy', 'true');
+            const iconBox = el.querySelector('.ops-action-icon i');
+            if (iconBox) {
+                if (!iconBox.dataset.origClass) iconBox.dataset.origClass = iconBox.className;
+                iconBox.className = 'fa-solid fa-circle-notch fa-spin';
+            } else {
+                const icon = el.querySelector('i');
+                if (icon) {
+                    if (!icon.dataset.origClass) icon.dataset.origClass = icon.className;
+                    icon.className = 'fa-solid fa-circle-notch fa-spin' + (icon.classList.contains('me-1') ? ' me-1' : (icon.classList.contains('me-2') ? ' me-2' : ''));
+                } else if (!el.dataset.origHtml) {
+                    el.dataset.origHtml = el.innerHTML;
+                    el.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin me-1"></i> ${isAr ? 'جاري التنفيذ...' : 'Processing...'}`;
+                }
+            }
+        } else {
+            el.disabled = false;
+            el.classList.remove('is-loading');
+            el.removeAttribute('aria-busy');
+            const iconBox = el.querySelector('.ops-action-icon i');
+            if (iconBox && iconBox.dataset.origClass) {
+                iconBox.className = iconBox.dataset.origClass;
+            } else {
+                const icon = el.querySelector('i');
+                if (icon && icon.dataset.origClass) {
+                    icon.className = icon.dataset.origClass;
+                } else if (el.dataset.origHtml) {
+                    el.innerHTML = el.dataset.origHtml;
+                    delete el.dataset.origHtml;
+                }
+            }
+        }
+    }
+
     // 1. Execute Maintenance / Cache Action
     document.querySelectorAll('.action-trigger').forEach(el => {
         el.addEventListener('click', async function (e) {
             e.preventDefault();
             const action = this.getAttribute('data-action');
-            if (!action) return;
+            if (!action || this.classList.contains('is-loading')) return;
 
-            this.disabled = true;
+            setBtnLoading(this, true);
             try {
                 const data = await safeFetchJson("{{ route('admin.system.actions.cache') }}", {
                     method: 'POST',
@@ -954,7 +1081,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 notifyError(err.message);
                 logToTerminal(action, err.message, true);
             } finally {
-                this.disabled = false;
+                setBtnLoading(this, false);
             }
         });
     });
@@ -965,7 +1092,7 @@ document.addEventListener('DOMContentLoaded', function () {
         btnRefresh.addEventListener('click', async function () {
             const spinner = document.getElementById('refresh-spinner');
             if (spinner) spinner.classList.add('fa-spin');
-            btnRefresh.disabled = true;
+            setBtnLoading(btnRefresh, true);
 
             try {
                 const res = await safeFetchJson("{{ route('admin.system.data') }}");
@@ -1060,7 +1187,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 notifyError(err.message);
             } finally {
                 if (spinner) spinner.classList.remove('fa-spin');
-                btnRefresh.disabled = false;
+                setBtnLoading(btnRefresh, false);
             }
         });
     }
@@ -1112,7 +1239,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!ok) return;
 
             const submitBtn = formEnableMaint.querySelector('button[type="submit"]');
-            if (submitBtn) submitBtn.disabled = true;
+            setBtnLoading(submitBtn, true);
 
             try {
                 const fd = new FormData(formEnableMaint);
@@ -1132,7 +1259,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 setTimeout(() => location.reload(), 1000);
             } catch (err) {
                 notifyError(err.message);
-                if (submitBtn) submitBtn.disabled = false;
+                setBtnLoading(submitBtn, false);
             }
         });
     }
@@ -1140,7 +1267,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const btnDisableMaint = document.getElementById('btn-disable-maintenance');
     if (btnDisableMaint) {
         btnDisableMaint.addEventListener('click', async function () {
-            btnDisableMaint.disabled = true;
+            setBtnLoading(btnDisableMaint, true);
             try {
                 const data = await safeFetchJson("{{ route('admin.system.actions.maintenance') }}", {
                     method: 'POST',
@@ -1152,7 +1279,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 setTimeout(() => location.reload(), 900);
             } catch (err) {
                 notifyError(err.message);
-                btnDisableMaint.disabled = false;
+                setBtnLoading(btnDisableMaint, false);
             }
         });
     }
@@ -1209,7 +1336,7 @@ document.addEventListener('DOMContentLoaded', function () {
             );
             if (!ok) return;
 
-            btnClearLogs.disabled = true;
+            setBtnLoading(btnClearLogs, true);
             try {
                 const data = await safeFetchJson("{{ route('admin.system.logs.clear') }}", {
                     method: 'POST',
@@ -1235,7 +1362,7 @@ document.addEventListener('DOMContentLoaded', function () {
             } catch (err) {
                 notifyError(err.message);
             } finally {
-                btnClearLogs.disabled = false;
+                setBtnLoading(btnClearLogs, false);
             }
         });
     }
@@ -1244,7 +1371,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const btnRetryJobs = document.getElementById('btn-retry-failed-jobs');
     if (btnRetryJobs) {
         btnRetryJobs.addEventListener('click', async function () {
-            btnRetryJobs.disabled = true;
+            setBtnLoading(btnRetryJobs, true);
             try {
                 const data = await safeFetchJson("{{ route('admin.system.jobs.retry') }}", {
                     method: 'POST',
@@ -1255,7 +1382,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 setTimeout(() => location.reload(), 900);
             } catch (err) {
                 notifyError(err.message);
-                btnRetryJobs.disabled = false;
+                setBtnLoading(btnRetryJobs, false);
             }
         });
     }
@@ -1270,7 +1397,7 @@ document.addEventListener('DOMContentLoaded', function () {
             );
             if (!ok) return;
 
-            btnFlushJobs.disabled = true;
+            setBtnLoading(btnFlushJobs, true);
             try {
                 const data = await safeFetchJson("{{ route('admin.system.jobs.flush') }}", {
                     method: 'POST',
@@ -1281,7 +1408,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 setTimeout(() => location.reload(), 900);
             } catch (err) {
                 notifyError(err.message);
-                btnFlushJobs.disabled = false;
+                setBtnLoading(btnFlushJobs, false);
             }
         });
     }
@@ -1375,7 +1502,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (btnBench) {
         btnBench.addEventListener('click', async function () {
             const icon = document.getElementById('icon-run-benchmark');
-            btnBench.disabled = true;
+            setBtnLoading(btnBench, true);
             if (icon) icon.classList.add('fa-spin');
 
             try {
@@ -1405,7 +1532,7 @@ document.addEventListener('DOMContentLoaded', function () {
             } catch (err) {
                 notifyError(err.message);
             } finally {
-                btnBench.disabled = false;
+                setBtnLoading(btnBench, false);
                 if (icon) icon.classList.remove('fa-spin');
             }
         });

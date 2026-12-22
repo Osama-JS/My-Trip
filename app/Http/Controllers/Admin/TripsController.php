@@ -23,11 +23,14 @@ class TripsController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:view trips|manage trips', only: ['index', 'getData', 'show', 'stats', 'pricing', 'getImages']),
-            new Middleware('permission:create trips|manage trips', only: ['create', 'store', 'imagestore']),
-            new Middleware('permission:edit trips|manage trips', only: ['edit', 'update', 'toggleStatus', 'renew', 'setPrimaryImage']),
-            new Middleware('permission:delete trips|manage trips', only: ['destroy', 'imagedestroy']),
-            new Middleware('permission:manage trip_itinerary|manage trips', only: ['itinerary', 'storeItinerary', 'destroyItinerary', 'updateItinerary', 'reorderItinerary']),
+            new Middleware('permission:trips.view', only: ['index', 'getData', 'show', 'stats', 'pricing', 'getImages']),
+            new Middleware('permission:trips.create', only: ['create', 'store']),
+            new Middleware('permission:trips.edit', only: ['edit', 'update']),
+            new Middleware('permission:trips.toggle_status', only: ['toggleStatus']),
+            new Middleware('permission:trips.renew', only: ['renew']),
+            new Middleware('permission:trips.images.manage', only: ['imagestore', 'imagedestroy', 'setPrimaryImage']),
+            new Middleware('permission:trips.delete', only: ['destroy']),
+            new Middleware('permission:trips.itinerary.manage', only: ['itinerary', 'storeItinerary', 'destroyItinerary', 'updateItinerary', 'reorderItinerary']),
         ];
     }
     public function index()

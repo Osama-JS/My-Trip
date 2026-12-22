@@ -43,6 +43,16 @@ class AppServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Gate::before(function ($user, $ability) {
             return $user->hasRole('super-admin') ? true : null;
         });
+
+        // Automatically capture every Eloquent mutation performed in admin sessions
+        foreach (['created', 'updated', 'deleted'] as $eventName) {
+            \Illuminate\Support\Facades\Event::listen("eloquent.{$eventName}: *", function (string $event, array $payload) use ($eventName) {
+                $model = $payload[0] ?? null;
+                if ($model instanceof \Illuminate\Database\Eloquent\Model) {
+                    \App\Services\AuditService::recordModelEvent($eventName, $model);
+                }
+            });
+        }
     }
 
     /**

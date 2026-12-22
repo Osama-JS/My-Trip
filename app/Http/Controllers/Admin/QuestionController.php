@@ -14,8 +14,11 @@ class QuestionController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:view questions|manage questions', only: ['index', 'getData', 'show']),
-            new Middleware('permission:manage questions', only: ['store', 'update', 'toggleStatus', 'destroy']),
+            new Middleware('permission:questions.view', only: ['index', 'getData', 'show']),
+            new Middleware('permission:questions.create', only: ['create', 'store']),
+            new Middleware('permission:questions.edit', only: ['edit', 'update']),
+            new Middleware('permission:questions.toggle_status', only: ['toggleStatus']),
+            new Middleware('permission:questions.delete', only: ['destroy']),
         ];
     }
     /**

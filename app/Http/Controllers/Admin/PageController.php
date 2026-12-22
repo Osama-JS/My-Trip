@@ -14,7 +14,11 @@ class PageController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:manage pages'),
+            new Middleware('permission:pages.view', only: ['index', 'show']),
+            new Middleware('permission:pages.create', only: ['create', 'store']),
+            new Middleware('permission:pages.edit', only: ['edit', 'update']),
+            new Middleware('permission:pages.toggle_status', only: ['toggleStatus']),
+            new Middleware('permission:pages.delete', only: ['destroy']),
         ];
     }
     /**

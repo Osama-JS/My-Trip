@@ -15,7 +15,11 @@ class CountryController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:manage locations|manage countries'),
+            new Middleware('permission:countries.view', only: ['index', 'getData', 'show', 'getActiveCountries']),
+            new Middleware('permission:countries.create', only: ['create', 'store']),
+            new Middleware('permission:countries.edit', only: ['edit', 'update']),
+            new Middleware('permission:countries.toggle_status', only: ['toggleStatus']),
+            new Middleware('permission:countries.delete', only: ['destroy']),
         ];
     }
    /**

@@ -32,12 +32,13 @@ class SyncAirports extends Command
         
         if ($result['status'] === 'success') {
             $this->info("Successfully synced {$result['count']} airports.");
+            return self::SUCCESS;
         } elseif ($result['status'] === 'warning') {
             $this->warn($result['message'] . " Seeded " . ($result['count'] ?? 0) . " fallback airports.");
+            return self::SUCCESS;
         } else {
             $this->error($result['message']);
+            return self::FAILURE;
         }
-
-        return 0;
     }
 }

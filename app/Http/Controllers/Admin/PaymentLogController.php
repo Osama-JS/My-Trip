@@ -13,7 +13,8 @@ class PaymentLogController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:view payments|manage payments', only: ['index', 'show']),
+            new Middleware('permission:payments.view', only: ['index']),
+            new Middleware('permission:payments.view|payments.payload.view', only: ['show']),
         ];
     }
     /**

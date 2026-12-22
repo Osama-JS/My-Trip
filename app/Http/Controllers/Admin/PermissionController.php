@@ -14,10 +14,10 @@ class PermissionController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:view permissions', only: ['index', 'getData', 'show']),
-            new Middleware('permission:create permissions', only: ['create', 'store']),
-            new Middleware('permission:edit permissions', only: ['edit', 'update']),
-            new Middleware('permission:delete permissions', only: ['destroy']),
+            new Middleware('permission:permissions.view', only: ['index', 'getData', 'show']),
+            new Middleware('permission:permissions.create', only: ['create', 'store']),
+            new Middleware('permission:permissions.edit', only: ['edit', 'update']),
+            new Middleware('permission:permissions.delete', only: ['destroy']),
         ];
     }
 

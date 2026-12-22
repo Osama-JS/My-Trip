@@ -15,18 +15,19 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // Run seeders in order
+        // Run core production-safe, idempotent seeders in order.
+        // Demo/sample seeders (TourPackageSeeder, ComprehensiveTripSeeder,
+        // DummyBookingsSeeder, TripSeeder, TripItinerarySeeder) are intentionally
+        // excluded so re-running DatabaseSeeder never duplicates or pollutes live data.
         $this->call([
-            PermissionSeeder::class,
             RoleSeeder::class,
+            GranularPermissionsSeeder::class,
             AdminUserSeeder::class,
             SettingSeeder::class,
             CompanySeeder::class,
             BannerSeeder::class,
             CountrySeeder::class,
             QuestionSeeder::class,
-            TourPackageSeeder::class,
-
         ]);
     }
 }

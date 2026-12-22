@@ -15,7 +15,7 @@ class TranslationController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:view dashboard|manage settings|manage trips|create trips|edit trips'),
+            new Middleware('permission:content.translate|trips.create|trips.edit|pages.create|pages.edit'),
         ];
     }
 

@@ -190,13 +190,12 @@ class TraveloproService
 
     public function __construct()
     {
-        $this->userId  = config('services.travelopro.user_id');
-        $this->password = config('services.travelopro.password');
-        $this->access  = config('services.travelopro.access');
+        $cfg = TraveloproConfig::active();
 
-        // Derive base URL by stripping the /availability suffix if present
-        $configUrl = config('services.travelopro.url');
-        $this->baseUrl = rtrim(preg_replace('#/availability$#', '', $configUrl), '/');
+        $this->userId   = $cfg['user_id'];
+        $this->password = $cfg['password'];
+        $this->access   = $cfg['access'];
+        $this->baseUrl  = $cfg['flight_url'];
     }
 
     /**
@@ -213,7 +212,7 @@ class TraveloproService
      */
     private function httpClient(?int $timeout = null): \Illuminate\Http\Client\PendingRequest
     {
-        $timeout = $timeout ?? (int)config('services.travelopro.timeout', 90);
+        $timeout = $timeout ?? TraveloproConfig::active()['timeout'];
         $verifySsl = env('TRAVELOPRO_VERIFY_SSL');
         if ($verifySsl !== null) {
             $verify = filter_var($verifySsl, FILTER_VALIDATE_BOOLEAN);
@@ -475,14 +474,20 @@ class TraveloproService
 
         if (!empty($list)) {
             $data = [];
+            $knownCodes = [];
             foreach ($list as $item) {
-                $code = substr($item['AirportCode'] ?? $item['airport_code'] ?? 'UNK', 0, 10);
+                $rawCode = trim((string) ($item['AirportCode'] ?? $item['airport_code'] ?? ''));
+                if ($rawCode === '') {
+                    continue;
+                }
+                $code = substr($rawCode, 0, 10);
+                $knownCodes[$code] = true;
                 $data[] = [
                     'airport_code' => $code,
                     'airport_name' => $item['AirportName'] ?? $item['airport_name'] ?? null,
-                    'city_code' => substr($item['CityCode'] ?? $item['City'] ?? $item['city_code'] ?? 'UNK', 0, 10),
+                    'city_code' => substr(trim((string) ($item['CityCode'] ?? $item['City'] ?? $item['city_code'] ?? '')), 0, 10),
                     'city_name' => $item['CityName'] ?? $item['City'] ?? $item['city_name'] ?? null,
-                    'country_code' => substr($item['CountryCode'] ?? $item['Country'] ?? $item['country_code'] ?? 'UNK', 0, 10),
+                    'country_code' => substr(trim((string) ($item['CountryCode'] ?? $item['Country'] ?? $item['country_code'] ?? '')), 0, 10),
                     'country_name' => $item['CountryName'] ?? $item['Country'] ?? $item['country_name'] ?? null,
                     'created_at' => now(),
                     'updated_at' => now(),
@@ -496,11 +501,11 @@ class TraveloproService
             if (!empty($data)) {
                 \App\Models\Airport::upsert($data, ['airport_code'], ['airport_name', 'city_code', 'city_name', 'country_code', 'country_name', 'updated_at']);
             }
-            $syncResult = ['status' => 'success', 'count' => count($list), 'message' => 'Flights synced successfully (EN pass)'];
+            $syncResult = ['status' => 'success', 'count' => count($knownCodes), 'message' => 'Airports synced successfully (EN pass)'];
         }
 
         // --- SECOND PASS: Arabic Names (Optional/Conditional) ---
-        if (!empty($list)) {
+        if (!empty($list) && !empty($knownCodes)) {
             try {
                 $responseAr = $this->getAirportList(['requiredLanguage' => 'ARA'], $force);
                 $listAr = isset($responseAr[0]['AirportCode']) ? $responseAr : ($responseAr['Airports']['Airport'] ?? []);
@@ -508,7 +513,14 @@ class TraveloproService
                 if (!empty($listAr)) {
                     $dataAr = [];
                     foreach ($listAr as $item) {
-                        $code = substr($item['AirportCode'] ?? $item['airport_code'] ?? 'UNK', 0, 10);
+                        $rawCode = trim((string) ($item['AirportCode'] ?? $item['airport_code'] ?? ''));
+                        if ($rawCode === '') {
+                            continue;
+                        }
+                        $code = substr($rawCode, 0, 10);
+                        if (!isset($knownCodes[$code])) {
+                            continue;
+                        }
                         $dataAr[] = [
                             'airport_code' => $code,
                             'airport_name_ar' => $item['AirportName'] ?? $item['airport_name'] ?? null,
@@ -525,7 +537,7 @@ class TraveloproService
                     if (!empty($dataAr)) {
                         \App\Models\Airport::upsert($dataAr, ['airport_code'], ['airport_name_ar', 'city_name_ar', 'country_name_ar', 'updated_at']);
                     }
-                    $syncResult['message'] = 'Flights synced successfully (EN & AR pass)';
+                    $syncResult['message'] = 'Airports synced successfully (EN & AR pass)';
                 }
             } catch (\Exception $e) {
                 Log::warning("Airport sync (AR pass) failed: " . $e->getMessage());

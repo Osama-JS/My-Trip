@@ -198,7 +198,7 @@ class CountrySeeder extends Seeder
         ];
 
         foreach ($countries as $c) {
-            $country = \App\Models\Country::updateOrCreate(
+            $country = \App\Models\Country::firstOrCreate(
                 ['iso' => $c[0]],
                 [
                     'name_ar' => $c[2],
@@ -210,7 +210,7 @@ class CountrySeeder extends Seeder
 
             if (!empty($c[4]) && is_array($c[4])) {
                 foreach ($c[4] as $cityData) {
-                    \App\Models\City::updateOrCreate(
+                    \App\Models\City::firstOrCreate(
                         ['country_id' => $country->id, 'title_en' => $cityData['title_en']],
                         [
                             'title_ar' => $cityData['title_ar'],

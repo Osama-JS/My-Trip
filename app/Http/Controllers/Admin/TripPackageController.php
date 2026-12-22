@@ -16,7 +16,7 @@ class TripPackageController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:edit trips|manage trips', only: ['store', 'update', 'destroy']),
+            new Middleware('permission:trips.packages.manage', only: ['store', 'update', 'destroy']),
         ];
     }
     /**

@@ -17,20 +17,22 @@ class BookingController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:view bookings|manage bookings', only: ['index', 'show', 'invoice']),
-            new Middleware('permission:view flights|manage flights|view bookings|manage bookings', only: [
-                'flightBookings', 'getFlightData', 'flightAnalytics', 'flightProfits', 'getFlightProfitsData',
-                'ongoingFlights', 'availableFlights', 'getAirports', 'getAirlines', 'showFlight'
+            new Middleware('permission:bookings.general.view', only: ['index', 'show']),
+            new Middleware('permission:bookings.general.view|flights.bookings.invoice|hotels.bookings.invoice', only: ['invoice']),
+            new Middleware('permission:flights.bookings.view', only: [
+                'flightBookings', 'getFlightData', 'ongoingFlights', 'availableFlights',
+                'getAirports', 'getAirlines', 'showFlight'
             ]),
-            new Middleware('permission:create flights|manage flights|manage bookings', only: [
-                'searchFlights', 'validateFare', 'createBooking'
-            ]),
-            new Middleware('permission:view hotels|manage hotels|view bookings|manage bookings', only: [
-                'hotelBookings', 'getHotelData', 'hotelProfits', 'getHotelProfitsData', 'hotelAnalytics', 'showHotel', 'downloadHotelVoucher'
-            ]),
-            new Middleware('permission:edit hotels|manage hotels|manage bookings', only: [
-                'getPaidHotelBookings', 'retryHotelSupplierBooking', 'forceConfirmHotelBooking'
-            ]),
+            new Middleware('permission:flights.analytics.view', only: ['flightAnalytics']),
+            new Middleware('permission:flights.profits.view', only: ['flightProfits', 'getFlightProfitsData']),
+            new Middleware('permission:flights.bookings.search', only: ['searchFlights', 'validateFare']),
+            new Middleware('permission:flights.bookings.create', only: ['createBooking']),
+            new Middleware('permission:hotels.bookings.view', only: ['hotelBookings', 'getHotelData', 'showHotel', 'getPaidHotelBookings']),
+            new Middleware('permission:hotels.bookings.voucher', only: ['downloadHotelVoucher']),
+            new Middleware('permission:hotels.analytics.view', only: ['hotelAnalytics']),
+            new Middleware('permission:hotels.profits.view', only: ['hotelProfits', 'getHotelProfitsData']),
+            new Middleware('permission:hotels.bookings.retry_supplier', only: ['retryHotelSupplierBooking']),
+            new Middleware('permission:hotels.bookings.force_confirm', only: ['forceConfirmHotelBooking']),
         ];
     }
     protected $traveloproService;
@@ -352,7 +354,7 @@ class BookingController extends Controller implements HasMiddleware
         $query = Booking::whereNotNull('platform_profit')->where('platform_profit', '>', 0)
             ->whereHas('flightBooking')
             ->whereIn('status', ['confirmed', 'paid']);
-            
+
         if ($request->filled('date_from')) {
             $query->whereDate('created_at', '>=', $request->date_from);
         }
@@ -360,9 +362,21 @@ class BookingController extends Controller implements HasMiddleware
             $query->whereDate('created_at', '<=', $request->date_to);
         }
 
-        $totalProfit = $query->sum('platform_profit');
-        
-        return view('admin.bookings.flights.profits', compact('totalProfit'));
+        $totalProfit = (float) (clone $query)->sum('platform_profit');
+        $totalRevenue = (float) (clone $query)->sum('total_amount');
+        $bookingsCount = (int) (clone $query)->count();
+        $totalCost = max(0, $totalRevenue - $totalProfit);
+        $avgProfit = $bookingsCount > 0 ? ($totalProfit / $bookingsCount) : 0;
+        $marginPercent = $totalCost > 0 ? (($totalProfit / $totalCost) * 100) : 0;
+
+        return view('admin.bookings.flights.profits', compact(
+            'totalProfit',
+            'totalRevenue',
+            'totalCost',
+            'bookingsCount',
+            'avgProfit',
+            'marginPercent'
+        ));
     }
 
     public function getFlightProfitsData(Request $request)
@@ -436,7 +450,7 @@ class BookingController extends Controller implements HasMiddleware
     {
         $query = HotelBooking::whereNotNull('platform_profit')->where('platform_profit', '>', 0)
             ->whereIn('status', ['confirmed', 'paid']);
-            
+
         if ($request->filled('date_from')) {
             $query->whereDate('created_at', '>=', $request->date_from);
         }
@@ -444,9 +458,21 @@ class BookingController extends Controller implements HasMiddleware
             $query->whereDate('created_at', '<=', $request->date_to);
         }
 
-        $totalProfit = $query->sum('platform_profit');
-        
-        return view('admin.bookings.hotels.profits', compact('totalProfit'));
+        $totalProfit = (float) (clone $query)->sum('platform_profit');
+        $totalRevenue = (float) (clone $query)->sum('total_price');
+        $bookingsCount = (int) (clone $query)->count();
+        $totalCost = max(0, $totalRevenue - $totalProfit);
+        $avgProfit = $bookingsCount > 0 ? ($totalProfit / $bookingsCount) : 0;
+        $marginPercent = $totalCost > 0 ? (($totalProfit / $totalCost) * 100) : 0;
+
+        return view('admin.bookings.hotels.profits', compact(
+            'totalProfit',
+            'totalRevenue',
+            'totalCost',
+            'bookingsCount',
+            'avgProfit',
+            'marginPercent'
+        ));
     }
 
     public function getHotelProfitsData(Request $request)

@@ -15,8 +15,8 @@ class WalletController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:view payments|manage payments', only: ['index', 'show']),
-            new Middleware('permission:manage payments', only: ['addTransaction']),
+            new Middleware('permission:wallets.view', only: ['index', 'show']),
+            new Middleware('permission:wallets.credit_debit', only: ['addTransaction']),
         ];
     }
     protected $walletService;
@@ -28,19 +28,45 @@ class WalletController extends Controller implements HasMiddleware
 
     public function index(Request $request)
     {
-        $query = Wallet::with('user');
-        
-        if ($request->has('search') && $request->search != '') {
-            $query->whereHas('user', function($q) use ($request) {
-                $q->where('first_name', 'like', '%' . $request->search . '%')
-                  ->orWhere('last_name', 'like', '%' . $request->search . '%')
-                  ->orWhere('email', 'like', '%' . $request->search . '%')
-                  ->orWhere('phone', 'like', '%' . $request->search . '%');
+        $query = Wallet::with('user')->withCount('transactions');
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->search);
+            $query->whereHas('user', function ($q) use ($search) {
+                $q->where('first_name', 'like', "%{$search}%")
+                  ->orWhere('last_name', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('phone', 'like', "%{$search}%");
             });
         }
 
+        if ($request->filled('status') && in_array($request->status, ['active', 'frozen', 'suspended', 'inactive'], true)) {
+            $query->where('status', $request->status);
+        }
+
+        if ($request->input('balance_filter') === 'positive') {
+            $query->where('balance', '>', 0);
+        } elseif ($request->input('balance_filter') === 'zero') {
+            $query->where('balance', '<=', 0);
+        }
+
+        match ($request->input('sort')) {
+            'balance_asc' => $query->orderBy('balance', 'asc'),
+            'latest'      => $query->latest('id'),
+            default       => $query->orderByDesc('balance'),
+        };
+
         $wallets = $query->paginate(in_array((int) request('per_page'), [10, 15, 25, 50, 100]) ? (int) request('per_page') : 15)->withQueryString();
-        return view('admin.wallets.index', compact('wallets'));
+
+        $stats = [
+            'total_balance'    => (float) Wallet::sum('balance'),
+            'total_wallets'    => (int) Wallet::count(),
+            'positive_wallets' => (int) Wallet::where('balance', '>', 0)->count(),
+            'total_credits'    => (float) \App\Models\WalletTransaction::where('type', 'credit')->sum('amount'),
+            'total_debits'     => (float) \App\Models\WalletTransaction::where('type', 'debit')->sum('amount'),
+        ];
+
+        return view('admin.wallets.index', compact('wallets', 'stats'));
     }
 
     public function show($id)

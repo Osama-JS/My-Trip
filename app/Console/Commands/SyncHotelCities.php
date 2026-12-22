@@ -37,12 +37,13 @@ class SyncHotelCities extends Command
         if ($result['status'] === 'success') {
             $this->info("Successfully synced {$result['count']} hotel cities.");
             $this->info("Message: " . $result['message']);
+            return self::SUCCESS;
         } elseif ($result['status'] === 'warning') {
             $this->warn($result['message'] . " Seeded " . ($result['count'] ?? 0) . " fallback cities.");
+            return self::SUCCESS;
         } else {
             $this->error($result['message']);
+            return self::FAILURE;
         }
-
-        return 0;
     }
 }

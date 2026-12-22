@@ -14,11 +14,15 @@ class AuditLog extends Model
     protected $fillable = [
         'actor_id',
         'action',
+        'description',
         'auditable_type',
+        'table_name',
         'auditable_id',
         'old_values',
         'new_values',
         'ip_address',
+        'http_method',
+        'url',
         'user_agent',
         'created_at',
     ];

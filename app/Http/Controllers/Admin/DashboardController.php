@@ -12,7 +12,7 @@ class DashboardController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:view dashboard'),
+            new Middleware('permission:dashboard.view'),
         ];
     }
     /**

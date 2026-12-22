@@ -21,7 +21,17 @@ class SystemHealthController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:manage settings'),
+            new Middleware('permission:system.health.view', only: ['index', 'statusData']),
+            new Middleware('permission:system.cache.manage', only: ['executeAction']),
+            new Middleware('permission:system.logs.view', only: ['logs']),
+            new Middleware('permission:system.logs.clear', only: ['clearLogs']),
+            new Middleware('permission:system.jobs.retry', only: ['retryFailedJobs']),
+            new Middleware('permission:system.jobs.flush', only: ['flushFailedJobs']),
+            new Middleware('permission:system.backups.create', only: ['createBackup']),
+            new Middleware('permission:system.backups.download', only: ['downloadBackup']),
+            new Middleware('permission:system.backups.delete', only: ['deleteBackup']),
+            new Middleware('permission:system.benchmark.run', only: ['runBenchmark']),
+            new Middleware('permission:settings.general.edit', only: ['toggleMaintenance']),
         ];
     }
     protected SystemHealthService $healthService;

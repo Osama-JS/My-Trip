@@ -18,11 +18,16 @@ class TripBookingController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:view bookings|manage bookings', only: ['index', 'getData', 'show', 'analytics', 'profits', 'getProfitsData']),
-            new Middleware('permission:edit bookings|manage bookings', only: ['updateStatus', 'updateBookingState']),
-            new Middleware('permission:upload tickets|manage bookings', only: ['uploadTicket']),
-            new Middleware('permission:send tickets|manage bookings', only: ['sendTicket']),
-            new Middleware('permission:delete bookings|manage bookings', only: ['destroy']),
+            new Middleware('permission:trip_bookings.view', only: ['index', 'getData', 'show']),
+            new Middleware('permission:trip_bookings.create', only: ['create', 'store']),
+            new Middleware('permission:trip_bookings.edit', only: ['edit', 'update']),
+            new Middleware('permission:trip_bookings.update_status', only: ['updateStatus']),
+            new Middleware('permission:trip_bookings.update_state', only: ['updateBookingState']),
+            new Middleware('permission:trip_bookings.upload_ticket', only: ['uploadTicket']),
+            new Middleware('permission:trip_bookings.send_ticket', only: ['sendTicket']),
+            new Middleware('permission:trip_bookings.delete', only: ['destroy']),
+            new Middleware('permission:trip_bookings.analytics.view', only: ['analytics']),
+            new Middleware('permission:trip_bookings.profits.view', only: ['profits', 'getProfitsData']),
         ];
     }
     protected $notificationService;

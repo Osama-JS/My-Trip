@@ -16,7 +16,7 @@ class CommissionController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:view payments|manage settings'),
+            new Middleware('permission:commissions.view'),
         ];
     }
     public function index()

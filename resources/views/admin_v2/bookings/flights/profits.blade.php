@@ -3,107 +3,133 @@
 @section('title', app()->getLocale() == 'ar' ? 'تقرير أرباح الطيران' : 'Flight Profits Report')
 
 @section('content')
-<div class="content-body-inner">
-    <!-- Page Header -->
-    <div class="page-header d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+@php $isAr = app()->getLocale() == 'ar'; @endphp
+<div class="container-fluid p-0">
+    <!-- Unified Header (matching /admin/payments) -->
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
         <div>
-            <h1 class="page-title mb-1">
-                <i class="fa-solid fa-coins text-warning me-2"></i>
-                {{ app()->getLocale() == 'ar' ? 'تقرير أرباح حجوزات الطيران' : 'Flight Profits Report' }}
+            <h1 style="font-size: 1.5rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.25rem;">
+                <i class="fa-solid fa-plane text-primary me-2"></i> {{ $isAr ? 'تقرير أرباح حجوزات الطيران' : 'Flight Profits Report' }}
             </h1>
-            <p class="text-muted mb-0">
-                {{ app()->getLocale() == 'ar' ? 'متابعة أرباح المنصة وعمولات التذاكر المصدرة وتفاصيل المبيعات' : 'Track platform profits, ticket commissions, and net earnings' }}
+            <p style="color: var(--text-muted); font-size: 0.875rem; margin: 0;">
+                {{ $isAr ? 'تحليل شامل لصافي أرباح المنصة، إجمالي المبيعات، تكلفة المزود، ومتوسط الربح لكل تذكرة مؤكدة.' : 'Comprehensive breakdown of net profits, gross sales, supplier costs, and average margin per confirmed flight.' }}
             </p>
         </div>
-        <div class="d-flex align-items-center gap-2">
-            <a href="{{ route('admin.bookings.flights.index') }}" class="btn-v2 btn-secondary">
-                <i class="fa-solid fa-plane me-1"></i>
-                {{ app()->getLocale() == 'ar' ? 'حجوزات الطيران' : 'Flight Bookings' }}
+
+        <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+            <button type="button" id="btnExportCsv" class="btn btn-secondary" style="border-radius: var(--radius-md); font-weight: 700;">
+                <i class="fa-solid fa-file-csv text-success me-1"></i> {{ $isAr ? 'تصدير CSV' : 'Export CSV' }}
+            </button>
+            <button type="button" onclick="window.print()" class="btn btn-secondary" style="border-radius: var(--radius-md); font-weight: 700;">
+                <i class="fa-solid fa-print me-1"></i> {{ $isAr ? 'طباعة' : 'Print' }}
+            </button>
+            <a href="{{ route('admin.bookings.flights.analytics') }}" class="btn btn-secondary" style="border-radius: var(--radius-md); font-weight: 700;">
+                <i class="fa-solid fa-chart-line me-1"></i> {{ $isAr ? 'التحليلات' : 'Analytics' }}
             </a>
-            <a href="{{ route('admin.bookings.flights.analytics') }}" class="btn-v2 btn-info">
-                <i class="fa-solid fa-chart-line me-1"></i>
-                {{ app()->getLocale() == 'ar' ? 'التحليلات' : 'Analytics' }}
+            <a href="{{ route('admin.bookings.flights.index') }}" class="btn btn-primary" style="background: var(--primary); border: none; border-radius: var(--radius-md); font-weight: 700;">
+                <i class="fa-solid fa-list-check me-1"></i> {{ $isAr ? 'حجوزات الطيران' : 'Flight Bookings' }}
             </a>
         </div>
     </div>
 
-    <!-- Summary KPI Cards -->
-    <div class="row g-3 mb-4">
-        <div class="col-md-4">
-            <div class="v2-card p-4">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-muted text-xs font-bold">{{ app()->getLocale() == 'ar' ? 'صافي أرباح المنصة' : 'Total Platform Profit' }}</span>
-                    <span class="w-10 h-10 rounded-xl bg-success-subtle text-success d-inline-flex align-items-center justify-content-center">
-                        <i class="fa-solid fa-dollar-sign text-lg"></i>
-                    </span>
-                </div>
-                <h2 class="font-extrabold text-2xl mb-1 text-success">
-                    +{{ number_format($totalProfit ?? 0, 2) }} <span class="text-sm font-semibold text-muted">SAR</span>
-                </h2>
-                <small class="text-muted text-xs">
-                    <i class="fa-solid fa-shield-check text-success me-1"></i>
-                    {{ app()->getLocale() == 'ar' ? 'محسوب للحجوزات المؤكدة والمدفوعة' : 'Calculated for confirmed and paid bookings' }}
-                </small>
+    <!-- 4-Card KPI Summary Grid -->
+    <div class="stat-grid mb-4">
+        <div class="stat-card">
+            <div class="stat-info">
+                <div class="stat-label">{{ $isAr ? 'صافي أرباح المنصة' : 'Net Platform Profit' }}</div>
+                <div class="stat-value text-success">+{{ number_format($totalProfit ?? 0, 2) }} <span style="font-size: 0.82rem; font-weight: 600; color: var(--text-muted);">SAR</span></div>
+                <div class="stat-trend trend-up"><i class="fa-solid fa-percent"></i> {{ $isAr ? 'نسبة الهامش:' : 'Margin:' }} {{ number_format($marginPercent ?? 0, 1) }}%</div>
             </div>
+            <div class="stat-icon icon-success"><i class="fa-solid fa-hand-holding-dollar"></i></div>
         </div>
-        <div class="col-md-8">
-            <div class="v2-card p-4 h-100">
-                <h6 class="font-bold text-sm mb-3 d-flex align-items-center gap-2">
-                    <i class="fa-solid fa-filter text-primary"></i>
-                    {{ app()->getLocale() == 'ar' ? 'تصفية حسب الفترة الزمنية' : 'Filter by Date Range' }}
-                </h6>
-                <form id="profit-filter-form" class="row g-2 align-items-end">
-                    <div class="col-sm-5">
-                        <label class="form-label text-xs font-bold">{{ app()->getLocale() == 'ar' ? 'من تاريخ' : 'From Date' }}</label>
-                        <input type="text" id="profit_date_from" name="date_from" class="form-control" data-datepicker="true" placeholder="YYYY-MM-DD" value="{{ request('date_from') }}">
-                    </div>
-                    <div class="col-sm-5">
-                        <label class="form-label text-xs font-bold">{{ app()->getLocale() == 'ar' ? 'إلى تاريخ' : 'To Date' }}</label>
-                        <input type="text" id="profit_date_to" name="date_to" class="form-control" data-datepicker="true" placeholder="YYYY-MM-DD" value="{{ request('date_to') }}">
-                    </div>
-                    <div class="col-sm-2 d-flex gap-1">
-                        <button type="submit" class="btn-v2 btn-primary w-100" title="{{ app()->getLocale() == 'ar' ? 'تطبيق' : 'Apply' }}">
-                            <i class="fa-solid fa-magnifying-glass"></i>
-                        </button>
-                        <button type="button" id="resetProfitFilter" class="btn-v2 btn-secondary" title="{{ app()->getLocale() == 'ar' ? 'إلغاء' : 'Reset' }}">
-                            <i class="fa-solid fa-rotate-left"></i>
-                        </button>
-                    </div>
-                </form>
+
+        <div class="stat-card">
+            <div class="stat-info">
+                <div class="stat-label">{{ $isAr ? 'إجمالي المبيعات (الإيرادات)' : 'Gross Revenue' }}</div>
+                <div class="stat-value text-primary">{{ number_format($totalRevenue ?? 0, 2) }} <span style="font-size: 0.82rem; font-weight: 600; color: var(--text-muted);">SAR</span></div>
+                <div class="stat-trend"><i class="fa-solid fa-ticket"></i> {{ number_format($bookingsCount ?? 0) }} {{ $isAr ? 'حجز رابح' : 'profitable bookings' }}</div>
             </div>
+            <div class="stat-icon icon-primary"><i class="fa-solid fa-coins"></i></div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-info">
+                <div class="stat-label">{{ $isAr ? 'إجمالي تكلفة المزود' : 'Supplier Base Cost' }}</div>
+                <div class="stat-value">{{ number_format($totalCost ?? 0, 2) }} <span style="font-size: 0.82rem; font-weight: 600; color: var(--text-muted);">SAR</span></div>
+                <div class="stat-trend"><i class="fa-solid fa-building"></i> {{ $isAr ? 'تكلفة التذاكر الصافية' : 'Net ticket cost' }}</div>
+            </div>
+            <div class="stat-icon icon-info"><i class="fa-solid fa-receipt"></i></div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-info">
+                <div class="stat-label">{{ $isAr ? 'متوسط الربح لكل حجز' : 'Avg. Profit / Booking' }}</div>
+                <div class="stat-value text-warning">{{ number_format($avgProfit ?? 0, 2) }} <span style="font-size: 0.82rem; font-weight: 600; color: var(--text-muted);">SAR</span></div>
+                <div class="stat-trend"><i class="fa-solid fa-chart-simple"></i> {{ $isAr ? 'للحجوزات المؤكدة والمدفوعة' : 'Confirmed & paid only' }}</div>
+            </div>
+            <div class="stat-icon icon-warning"><i class="fa-solid fa-chart-pie"></i></div>
         </div>
     </div>
 
-    <!-- Profits Table Card (Pure V2Table, Zero DataTables) -->
-    <div class="v2-card">
-        <div class="v2-card-header d-flex flex-wrap align-items-center justify-content-between gap-3 p-3 border-bottom">
-            <div class="d-flex align-items-center gap-2">
-                <i class="fa-solid fa-table-list text-primary"></i>
-                <h6 class="mb-0 font-bold">{{ app()->getLocale() == 'ar' ? 'سجل الأرباح التفصيلي' : 'Profit Transactions Log' }}</h6>
+    <!-- Filter Card with Quick Date Presets -->
+    <div class="v2-filter-card mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div class="font-bold text-sm" style="color: var(--text-main);">
+                <i class="fa-solid fa-filter text-primary me-1"></i> {{ $isAr ? 'تصفية الأرباح حسب الفترة الزمنية' : 'Filter Profits by Date Range' }}
             </div>
-            <div class="d-flex align-items-center gap-2">
-                <div class="v2-search-box">
-                    <i class="fa-solid fa-magnifying-glass v2-search-icon"></i>
-                    <input type="text" id="custom-search" class="form-control v2-search-input" placeholder="{{ app()->getLocale() == 'ar' ? 'بحث بالمرجع أو العميل...' : 'Search reference or customer...' }}">
-                </div>
-                <button type="button" id="refreshProfitsBtn" class="btn-v2 btn-secondary" title="{{ app()->getLocale() == 'ar' ? 'تحديث' : 'Refresh' }}">
+            <div class="d-flex flex-wrap gap-1">
+                <a href="{{ route('admin.bookings.flights.profits', ['date_from' => now()->toDateString(), 'date_to' => now()->toDateString()]) }}" class="btn btn-sm {{ request('date_from') === now()->toDateString() && request('date_to') === now()->toDateString() ? 'btn-primary' : 'btn-secondary' }} rounded-pill px-3">{{ $isAr ? 'اليوم' : 'Today' }}</a>
+                <a href="{{ route('admin.bookings.flights.profits', ['date_from' => now()->subDays(6)->toDateString(), 'date_to' => now()->toDateString()]) }}" class="btn btn-sm {{ request('date_from') === now()->subDays(6)->toDateString() ? 'btn-primary' : 'btn-secondary' }} rounded-pill px-3">{{ $isAr ? 'آخر 7 أيام' : 'Last 7 Days' }}</a>
+                <a href="{{ route('admin.bookings.flights.profits', ['date_from' => now()->startOfMonth()->toDateString(), 'date_to' => now()->toDateString()]) }}" class="btn btn-sm {{ request('date_from') === now()->startOfMonth()->toDateString() ? 'btn-primary' : 'btn-secondary' }} rounded-pill px-3">{{ $isAr ? 'هذا الشهر' : 'This Month' }}</a>
+                <a href="{{ route('admin.bookings.flights.profits') }}" class="btn btn-sm {{ !request('date_from') && !request('date_to') ? 'btn-primary' : 'btn-secondary' }} rounded-pill px-3">{{ $isAr ? 'الكل' : 'All Time' }}</a>
+            </div>
+        </div>
+        <form action="{{ route('admin.bookings.flights.profits') }}" method="GET" class="row g-3 align-items-end">
+            <div class="col-md-4 col-sm-6">
+                <label class="form-label text-xs font-bold">{{ $isAr ? 'من تاريخ' : 'From Date' }}</label>
+                <input type="date" id="profit_date_from" name="date_from" class="form-control" value="{{ request('date_from') }}">
+            </div>
+            <div class="col-md-4 col-sm-6">
+                <label class="form-label text-xs font-bold">{{ $isAr ? 'إلى تاريخ' : 'To Date' }}</label>
+                <input type="date" id="profit_date_to" name="date_to" class="form-control" value="{{ request('date_to') }}">
+            </div>
+            <div class="col-md-4 col-sm-12 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-fill" style="background: var(--primary); border: none; border-radius: var(--radius-md); font-weight: 700; height: 38px;">
+                    <i class="fa-solid fa-magnifying-glass me-1"></i> {{ $isAr ? 'تطبيق الفلترة' : 'Apply Filter' }}
+                </button>
+                <a href="{{ route('admin.bookings.flights.profits') }}" class="btn btn-icon" style="height: 38px; width: 38px; flex-shrink: 0;" title="{{ $isAr ? 'إعادة ضبط' : 'Reset' }}">
+                    <i class="fa-solid fa-rotate-left"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Unified Profits Table Card -->
+    <div class="admin-card p-0" style="overflow: hidden;">
+        <div class="card-header-flex p-3 m-0" style="background: var(--bg-card); border-bottom: 1px solid var(--border-color);">
+            <div class="card-title">
+                <i class="fa-solid fa-table-list text-primary me-2"></i> {{ $isAr ? 'سجل أرباح حجوزات الطيران التفصيلي' : 'Detailed Flight Profit Records' }}
+            </div>
+            <div class="v2-header-tools d-flex align-items-center gap-2">
+                <input type="text" id="custom-search" class="form-control form-control-sm" style="min-width: 220px;" placeholder="{{ $isAr ? 'بحث برقم الحجز أو العميل...' : 'Search ref or customer...' }}">
+                <button type="button" id="refreshProfitsBtn" class="btn btn-sm btn-icon" style="height: 34px; width: 34px;" title="{{ $isAr ? 'تحديث' : 'Refresh' }}">
                     <i class="fa-solid fa-arrows-rotate"></i>
                 </button>
             </div>
         </div>
 
-        <div class="table-responsive">
+        <div class="v2-table-responsive">
             <table id="flight-profits-table" class="v2-table w-100">
                 <thead>
                     <tr>
                         <th style="width: 80px;">#</th>
-                        <th>{{ app()->getLocale() == 'ar' ? 'رقم الحجز' : 'Reference' }}</th>
-                        <th>{{ app()->getLocale() == 'ar' ? 'العميل' : 'Customer' }}</th>
-                        <th>{{ app()->getLocale() == 'ar' ? 'تاريخ الحجز' : 'Date' }}</th>
-                        <th class="text-end">{{ app()->getLocale() == 'ar' ? 'سعر المزود' : 'Base Price' }}</th>
-                        <th class="text-end">{{ app()->getLocale() == 'ar' ? 'المبلغ الإجمالي' : 'Total Amount' }}</th>
-                        <th class="text-end">{{ app()->getLocale() == 'ar' ? 'ربح المنصة' : 'Profit' }}</th>
-                        <th class="text-center" style="width: 100px;">{{ app()->getLocale() == 'ar' ? 'الإجراءات' : 'Actions' }}</th>
+                        <th>{{ $isAr ? 'رقم الحجز' : 'Reference' }}</th>
+                        <th>{{ $isAr ? 'العميل' : 'Customer' }}</th>
+                        <th>{{ $isAr ? 'تاريخ الحجز' : 'Date' }}</th>
+                        <th class="text-end">{{ $isAr ? 'تكلفة المزود' : 'Base Price' }}</th>
+                        <th class="text-end">{{ $isAr ? 'المبلغ الإجمالي' : 'Total Amount' }}</th>
+                        <th class="text-end">{{ $isAr ? 'ربح المنصة' : 'Profit' }}</th>
+                        <th class="text-center" style="width: 100px;">{{ $isAr ? 'الإجراءات' : 'Actions' }}</th>
                     </tr>
                 </thead>
                 <tbody></tbody>
@@ -115,15 +141,16 @@
 
 @push('scripts')
 <script>
-let flightProfitsTable;
-
 document.addEventListener('DOMContentLoaded', function() {
-    flightProfitsTable = new V2Table('#flight-profits-table', {
+    const isAr = {{ $isAr ? 'true' : 'false' }};
+    const showUrlTemplate = "{{ route('admin.bookings.flights.show', ':id') }}";
+
+    const table = new V2Table('#flight-profits-table', {
         ajax: {
             url: "{{ route('admin.bookings.flights.profits.data') }}",
             data: function(d) {
-                d.date_from = $('#profit_date_from').val();
-                d.date_to = $('#profit_date_to').val();
+                d.date_from = document.getElementById('profit_date_from').value;
+                d.date_to = document.getElementById('profit_date_to').value;
             }
         },
         searchInput: '#custom-search',
@@ -134,46 +161,37 @@ document.addEventListener('DOMContentLoaded', function() {
             { data: 'id', className: 'font-mono' },
             { data: 'reference', className: 'font-mono font-bold' },
             { data: 'customer' },
-            { data: 'date', className: 'text-xs text-muted' },
+            { data: 'date', className: 'text-xs text-muted font-mono' },
             { data: 'base_price', className: 'text-end font-mono' },
             { data: 'total_amount', className: 'text-end font-mono font-bold' },
-            { data: 'profit', className: 'text-end font-mono font-bold' },
-            { 
-                data: 'actions', 
-                orderable: false, 
-                searchable: false, 
+            { data: 'profit', className: 'text-end font-mono font-bold text-success' },
+            {
+                data: 'actions',
+                orderable: false,
+                searchable: false,
                 className: 'text-center',
                 render: function(data, row) {
                     if (!row) return data || '';
-                    const showUrlTemplate = "{{ route('admin.bookings.flights.show', ':id') }}";
-                    const showUrl = showUrlTemplate.replace(':id', row.id);
-                    const isAr = document.documentElement.lang === 'ar';
-                    return `
-                        <div class="v2-actions-inline">
-                            <a href="${showUrl}" class="v2-action-btn v2-action-btn-view" title="${isAr ? 'عرض التفاصيل' : 'View'}">
-                                <i class="fa-solid fa-eye text-primary"></i>
-                            </a>
-                        </div>
-                    `;
+                    const url = showUrlTemplate.replace(':id', row.id);
+                    return `<a href="${url}" class="v2-action-btn v2-action-btn-view" title="${isAr ? 'عرض تفاصيل الحجز' : 'View Booking'}"><i class="fa-solid fa-eye text-primary"></i></a>`;
                 }
             }
         ]
     });
 
-    $('#profit-filter-form').on('submit', function(e) {
-        e.preventDefault();
-        flightProfitsTable.reload(true);
-    });
+    document.getElementById('refreshProfitsBtn')?.addEventListener('click', () => table.reload());
 
-    $('#resetProfitFilter').on('click', function() {
-        $('#profit_date_from').val('');
-        $('#profit_date_to').val('');
-        flightProfitsTable.reload(true);
-    });
-
-    $('#refreshProfitsBtn').on('click', function() {
-        flightProfitsTable.reload();
-        Notify.info('{{ app()->getLocale() == "ar" ? "تم تحديث البيانات" : "Data refreshed" }}');
+    document.getElementById('btnExportCsv')?.addEventListener('click', () => {
+        const rows = [];
+        document.querySelectorAll('#flight-profits-table tr').forEach(tr => {
+            const cols = Array.from(tr.querySelectorAll('th, td')).slice(0, -1).map(td => '"' + td.innerText.replace(/\s+/g, ' ').trim().replace(/"/g, '""') + '"');
+            if (cols.length) rows.push(cols.join(','));
+        });
+        const blob = new Blob(["\uFEFF" + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'flight-profits-{{ now()->format("Y-m-d") }}.csv';
+        link.click();
     });
 });
 </script>

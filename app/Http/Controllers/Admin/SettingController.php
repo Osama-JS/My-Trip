@@ -15,8 +15,23 @@ class SettingController extends Controller implements HasMiddleware
 {
     public static function middleware(): array
     {
+        $viewAny = implode('|', [
+            'settings.access',
+            'settings.general.view', 'settings.media.view', 'settings.contact.view',
+            'settings.apps.view', 'settings.pricing.view', 'settings.ai.view',
+            'settings.payments.view', 'settings.travelopro.view',
+            'settings.email_whitelist.view', 'settings.about_us.view',
+        ]);
+        $editAny = implode('|', [
+            'settings.general.edit', 'settings.media.edit', 'settings.contact.edit',
+            'settings.apps.edit', 'settings.pricing.edit', 'settings.ai.edit',
+            'settings.payments.edit', 'settings.travelopro.edit',
+            'settings.email_whitelist.edit', 'settings.about_us.edit',
+        ]);
+
         return [
-            new Middleware('permission:manage settings'),
+            new Middleware("permission:{$viewAny}", only: ['index']),
+            new Middleware("permission:{$editAny}", only: ['update']),
         ];
     }
     public function index()
@@ -101,10 +116,41 @@ class SettingController extends Controller implements HasMiddleware
                 'tamara_live_base_url'             => 'nullable|string|max:255',
                 'tamara_live_api_token'            => 'nullable|string|max:2000',
                 'tamara_live_notification_key'     => 'nullable|string|max:500',
+                'travelopro_active_mode'           => 'nullable|in:test,live',
+                'travelopro_timeout'               => 'nullable|integer|min:15|max:300',
+                'travelopro_test_user_id'          => 'nullable|string|max:200',
+                'travelopro_test_password'         => 'nullable|string|max:500',
+                'travelopro_test_access'           => 'nullable|string|max:60',
+                'travelopro_test_flight_url'       => 'nullable|string|max:255',
+                'travelopro_test_hotel_url'        => 'nullable|string|max:255',
+                'travelopro_live_user_id'          => 'nullable|string|max:200',
+                'travelopro_live_password'         => 'nullable|string|max:500',
+                'travelopro_live_access'           => 'nullable|string|max:60',
+                'travelopro_live_flight_url'       => 'nullable|string|max:255',
+                'travelopro_live_hotel_url'        => 'nullable|string|max:255',
+                'admin_confirm_password'           => 'required|string',
+            ], [
+                'admin_confirm_password.required' => app()->getLocale() == 'ar'
+                    ? 'يجب إدخال كلمة مرور المشرف لتأكيد حفظ الإعدادات.'
+                    : 'Please enter your admin password to confirm settings changes.',
             ]);
+
+            // Verify authenticated admin's password before mutating ANY setting
+            $adminUser = $request->user();
+            if (!$adminUser || !\Illuminate\Support\Facades\Hash::check((string) $request->input('admin_confirm_password'), $adminUser->password)) {
+                \App\Services\AuditService::log('settings.password_confirmation_failed', null, null, [
+                    'actor_email' => $adminUser?->email,
+                ]);
+                throw ValidationException::withMessages([
+                    'admin_confirm_password' => app()->getLocale() == 'ar'
+                        ? 'كلمة المرور غير صحيحة. لم يتم حفظ أي تغيير.'
+                        : 'Incorrect password. No settings were changed.',
+                ]);
+            }
 
             $data = $request->except([
                 '_token',
+                'admin_confirm_password',
                 'site_logo',
                 'site_logo_light',
                 'site_logo_dark',
@@ -118,7 +164,21 @@ class SettingController extends Controller implements HasMiddleware
                 'tamara_live_api_token',
                 'tamara_test_notification_key',
                 'tamara_live_notification_key',
+                'travelopro_test_password',
+                'travelopro_live_password',
             ]);
+
+            // Normalize Travelopro URLs if supplied
+            foreach (['test', 'live'] as $tpMode) {
+                $flightKey = "travelopro_{$tpMode}_flight_url";
+                $hotelKey = "travelopro_{$tpMode}_hotel_url";
+                if (!empty($data[$flightKey])) {
+                    $data[$flightKey] = \App\Services\TraveloproConfig::normalizeFlightBaseUrl($data[$flightKey]);
+                }
+                if (!empty($data[$hotelKey])) {
+                    $data[$hotelKey] = \App\Services\TraveloproConfig::normalizeHotelBaseUrl($data[$hotelKey]);
+                }
+            }
 
             // Normalize HyperPay URLs if supplied
             foreach (['test', 'live'] as $hpMode) {
@@ -166,6 +226,7 @@ class SettingController extends Controller implements HasMiddleware
             $prevHpMode = \App\Services\HyperPayConfig::activeMode();
             $prevTabbyMode = \App\Services\PaymentGatewayConfig::activeMode('tabby');
             $prevTamaraMode = \App\Services\PaymentGatewayConfig::activeMode('tamara');
+            $prevTpMode = \App\Services\TraveloproConfig::activeMode();
 
             // Update text settings
             foreach ($data as $key => $value) {
@@ -231,6 +292,28 @@ class SettingController extends Controller implements HasMiddleware
                     'tamara_active_mode' => $prevTamaraMode,
                 ], [
                     'tamara_active_mode' => $data['tamara_active_mode'],
+                ]);
+            }
+
+            // Encrypt and store Travelopro passwords only if newly provided
+            $tpPasswordsUpdated = [];
+            foreach (['test', 'live'] as $tpMode) {
+                $plainPass = trim((string) $request->input("travelopro_{$tpMode}_password", ''));
+                if ($plainPass !== '') {
+                    \App\Services\TraveloproConfig::storeEncryptedPassword($tpMode, $plainPass);
+                    $tpPasswordsUpdated[] = $tpMode;
+                }
+            }
+            if (!empty($tpPasswordsUpdated)) {
+                \App\Services\AuditService::log('settings.travelopro_passwords_updated', null, null, [
+                    'modes_updated' => $tpPasswordsUpdated,
+                ]);
+            }
+            if (array_key_exists('travelopro_active_mode', $data) && $data['travelopro_active_mode'] !== $prevTpMode) {
+                \App\Services\AuditService::log('settings.travelopro_mode_changed', null, [
+                    'travelopro_active_mode' => $prevTpMode,
+                ], [
+                    'travelopro_active_mode' => $data['travelopro_active_mode'],
                 ]);
             }
 

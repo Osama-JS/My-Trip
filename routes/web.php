@@ -425,6 +425,8 @@ Route::middleware(['auth', 'isAdmin'])->prefix('admin')->name('admin.')->group(f
         Route::get('api-logs/{type}/{id}', [App\Http\Controllers\Admin\ReportController::class, 'apiLogDetail'])->whereIn('type', ['flight', 'hotel', 'insurance'])->whereNumber('id')->name('api_logs.show');
         Route::get('api-logs/{id}', [App\Http\Controllers\Admin\ReportController::class, 'apiLogDetailLegacy'])->whereNumber('id')->name('api_logs.show_legacy');
         Route::get('search-logs', [App\Http\Controllers\Admin\ReportController::class, 'searchLogs'])->name('search_logs');
+        Route::get('audit-logs', [App\Http\Controllers\Admin\AuditLogController::class, 'index'])->name('audit_logs');
+        Route::get('audit-logs/export', [App\Http\Controllers\Admin\AuditLogController::class, 'export'])->name('audit_logs.export');
     });
 
     // Commissions & Profits

@@ -15,7 +15,11 @@ class CompanyAgentController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:manage companies|manage users'),
+            new Middleware('permission:company_agents.view', only: ['index', 'getData']),
+            new Middleware('permission:company_agents.create', only: ['store']),
+            new Middleware('permission:company_agents.edit', only: ['edit', 'update']),
+            new Middleware('permission:company_agents.toggle_status', only: ['toggleStatus']),
+            new Middleware('permission:company_agents.delete', only: ['destroy']),
         ];
     }
     public function index(Company $company)

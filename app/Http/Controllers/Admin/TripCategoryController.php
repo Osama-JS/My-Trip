@@ -13,8 +13,10 @@ class TripCategoryController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:view trips|manage trip_categories|manage trips', only: ['index', 'show', 'getData', 'getAll']),
-            new Middleware('permission:manage trip_categories|manage trips', only: ['store', 'update', 'destroy']),
+            new Middleware('permission:trip_categories.view|trips.view', only: ['index', 'show', 'getData', 'getAll']),
+            new Middleware('permission:trip_categories.create', only: ['create', 'store']),
+            new Middleware('permission:trip_categories.edit', only: ['edit', 'update']),
+            new Middleware('permission:trip_categories.delete', only: ['destroy']),
         ];
     }
     public function index()

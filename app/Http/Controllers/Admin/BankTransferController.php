@@ -18,66 +18,139 @@ class BankTransferController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:view bank_transfers|manage payments', only: ['index', 'getData', 'show']),
-            new Middleware('permission:approve bank_transfers|manage payments', only: ['approve']),
-            new Middleware('permission:reject bank_transfers|manage payments', only: ['reject']),
+            new Middleware('permission:bank_transfers.view', only: ['index', 'getData', 'show']),
+            new Middleware('permission:bank_transfers.approve', only: ['approve']),
+            new Middleware('permission:bank_transfers.reject', only: ['reject']),
         ];
     }
+    private function buildSummaryStats(?string $dateFrom = null, ?string $dateTo = null): array
+    {
+        $query = DB::table('bank_transfers')
+            ->leftJoin('trip_bookings', 'bank_transfers.trip_booking_id', '=', 'trip_bookings.id');
+
+        if ($dateFrom && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) {
+            $query->whereDate('bank_transfers.created_at', '>=', $dateFrom);
+        }
+        if ($dateTo && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
+            $query->whereDate('bank_transfers.created_at', '<=', $dateTo);
+        }
+
+        $row = $query->selectRaw("
+            COUNT(*) as total_count,
+            COALESCE(SUM(COALESCE(trip_bookings.total_price, 0)), 0) as total_amount,
+            SUM(CASE WHEN bank_transfers.status = 'pending' THEN 1 ELSE 0 END) as pending_count,
+            COALESCE(SUM(CASE WHEN bank_transfers.status = 'pending' THEN COALESCE(trip_bookings.total_price, 0) ELSE 0 END), 0) as pending_amount,
+            SUM(CASE WHEN bank_transfers.status = 'approved' THEN 1 ELSE 0 END) as approved_count,
+            COALESCE(SUM(CASE WHEN bank_transfers.status = 'approved' THEN COALESCE(trip_bookings.total_price, 0) ELSE 0 END), 0) as approved_amount,
+            SUM(CASE WHEN bank_transfers.status = 'rejected' THEN 1 ELSE 0 END) as rejected_count,
+            COALESCE(SUM(CASE WHEN bank_transfers.status = 'rejected' THEN COALESCE(trip_bookings.total_price, 0) ELSE 0 END), 0) as rejected_amount
+        ")->first();
+
+        return [
+            'total_count' => (int) ($row->total_count ?? 0),
+            'total_amount' => (float) ($row->total_amount ?? 0),
+            'pending_count' => (int) ($row->pending_count ?? 0),
+            'pending_amount' => (float) ($row->pending_amount ?? 0),
+            'approved_count' => (int) ($row->approved_count ?? 0),
+            'approved_amount' => (float) ($row->approved_amount ?? 0),
+            'rejected_count' => (int) ($row->rejected_count ?? 0),
+            'rejected_amount' => (float) ($row->rejected_amount ?? 0),
+        ];
+    }
+
     public function index()
     {
-        return view('admin.bank_transfers.index');
+        $stats = $this->buildSummaryStats();
+        return view('admin.bank_transfers.index', compact('stats'));
     }
 
     public function getData(Request $request)
     {
         try {
+            $dateFrom = $request->filled('date_from') && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->date_from)
+                ? (string) $request->date_from
+                : null;
+            $dateTo = $request->filled('date_to') && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->date_to)
+                ? (string) $request->date_to
+                : null;
+
             $query = BankTransfer::with(['user', 'booking.trip']);
 
             if ($request->filled('status') && in_array($request->status, ['pending', 'approved', 'rejected'], true)) {
                 $query->where('status', $request->status);
             }
 
-            $transfers = $query->latest()->get();
+            if ($dateFrom) {
+                $query->whereDate('created_at', '>=', $dateFrom);
+            }
 
-            $data = $transfers->map(function ($row) {
+            if ($dateTo) {
+                $query->whereDate('created_at', '<=', $dateTo);
+            }
+
+            $transfers = $query->latest()->get();
+            $sarLabel = e(__('SAR'));
+
+            $data = $transfers->map(function ($row) use ($sarLabel) {
+                $isAr = app()->getLocale() === 'ar';
                 $statusBadge = $row->status === 'approved'
-                    ? '<span class="badge bg-success-subtle text-success border border-success border-opacity-10 px-3 py-1 rounded-pill fw-bold"><i class="fas fa-check-circle me-1"></i>' . __('Approved') . '</span>'
+                    ? '<span class="badge bg-success-subtle text-success border border-success border-opacity-25 px-3 py-1 rounded-pill fw-bold"><i class="fa-solid fa-circle-check me-1"></i>' . e($isAr ? 'معتمدة' : __('Approved')) . '</span>'
                     : ($row->status === 'rejected'
-                        ? '<span class="badge bg-danger-subtle text-danger border border-danger border-opacity-10 px-3 py-1 rounded-pill fw-bold"><i class="fas fa-times-circle me-1"></i>' . __('Rejected') . '</span>'
-                        : '<span class="badge bg-warning-subtle text-warning border border-warning border-opacity-10 px-3 py-1 rounded-pill fw-bold"><i class="fas fa-clock me-1"></i>' . __('Pending') . '</span>');
+                        ? '<span class="badge bg-danger-subtle text-danger border border-danger border-opacity-25 px-3 py-1 rounded-pill fw-bold"><i class="fa-solid fa-circle-xmark me-1"></i>' . e($isAr ? 'مرفوضة' : __('Rejected')) . '</span>'
+                        : '<span class="badge bg-warning-subtle text-warning border border-warning border-opacity-25 px-3 py-1 rounded-pill fw-bold"><i class="fa-solid fa-clock me-1"></i>' . e($isAr ? 'معلقة' : __('Pending')) . '</span>');
+
+                $avatarUrl = e($row->user ? $row->user->profile_photo_url : asset('images/default-avatar.png'));
+                $userName = e($row->user ? $row->user->full_name : __('Guest'));
+                $userEmail = e($row->user ? $row->user->email : '');
 
                 $userInfo = '
-                <div class="d-flex align-items-center">
-                    <img src="' . ($row->user ? $row->user->profile_photo_url : asset('images/default-avatar.png')) . '" class="rounded-circle shadow-sm border border-2 border-white me-2" style="width: 36px; height: 36px; object-fit: cover;" alt="">
-                    <div>
-                        <strong class="text-dark">' . ($row->user ? $row->user->full_name : __('Guest')) . '</strong><br>
-                        <small class="text-muted">' . ($row->user ? $row->user->email : '') . '</small>
+                <div class="d-flex align-items-center gap-2">
+                    <img src="' . $avatarUrl . '" class="rounded-circle shadow-sm border border-2 border-white flex-shrink-0" style="width: 36px; height: 36px; object-fit: cover;" alt="">
+                    <div class="text-truncate" style="max-width: 190px;">
+                        <strong class="text-dark d-block text-truncate">' . $userName . '</strong>
+                        <small class="text-muted d-block text-truncate">' . $userEmail . '</small>
                     </div>
                 </div>';
 
+                $tripTitle = ($row->booking && $row->booking->trip) ? e($row->booking->trip->title) : '—';
+                $rawAmount = (float) ($row->booking->total_price ?? 0);
+                $senderName = e((string) ($row->sender_name ?? '—'));
+                $receiptNo = e((string) ($row->receipt_number ?? '—'));
+                $reviewUrl = e(route('admin.bank-transfers.show', $row->id));
+                $reviewLabel = e($isAr ? 'مراجعة' : __('Review'));
+                $bookingRef = ($row->booking && !empty($row->booking->booking_reference))
+                    ? '<div class="text-muted small font-mono mt-1">' . e($row->booking->booking_reference) . '</div>'
+                    : '';
+
                 return [
-                    'id' => $row->id,
+                    'id' => (int) $row->id,
                     'user' => $userInfo,
-                    'trip' => ($row->booking && $row->booking->trip) ? $row->booking->trip->title : '—',
-                    'amount' => '<strong class="text-dark">' . number_format($row->booking->total_price ?? $row->amount, 2) . ' ' . __('SAR') . '</strong>',
-                    'sender_name' => '<span class="fw-medium text-dark">' . $row->sender_name . '</span>',
-                    'receipt_number' => '<code class="bg-light px-2 py-1 rounded text-dark fw-bold">' . $row->receipt_number . '</code>',
+                    'trip' => '<span class="fw-medium">' . $tripTitle . '</span>' . $bookingRef,
+                    'amount' => '<strong class="text-dark font-mono">' . number_format($rawAmount, 2) . ' <span class="text-muted small fw-semibold">' . $sarLabel . '</span></strong>',
+                    'amount_raw' => $rawAmount,
+                    'sender_name' => '<span class="fw-medium text-dark">' . $senderName . '</span>',
+                    'receipt_number' => '<code class="bg-light border px-2 py-1 rounded text-dark fw-bold">' . $receiptNo . '</code>',
                     'status' => $statusBadge,
-                    'created_at' => '<span class="text-muted">' . $row->created_at->format('Y-m-d H:i') . '</span>',
-                    'actions' => '<div class="dropdown">
-                                    <button type="button" class="btn btn-white btn-sm rounded-circle border shadow-sm" data-bs-toggle="dropdown" data-bs-boundary="viewport" aria-expanded="false" style="width:32px; height:32px; padding:0; display:inline-flex; align-items:center; justify-content:center; background-color:#ffffff !important; border-color:#e2e8f0 !important;">
-                                        <i class="fas fa-ellipsis-v text-muted"></i>
-                                    </button>
-                                    <div class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-3 py-2" style="z-index: 1060;">
-                                        <a class="dropdown-item py-2 px-3 d-flex align-items-center" href="' . route('admin.bank-transfers.show', $row->id) . '"><i class="fa fa-eye text-primary me-3 w-15px"></i> '.__('Review').'</a>
-                                    </div>
-                                </div>'
+                    'status_raw' => $row->status,
+                    'created_at' => '<span class="text-muted small font-mono">' . e($row->created_at ? $row->created_at->format('Y-m-d H:i') : '—') . '</span>',
+                    'actions' => '<div class="v2-actions-inline" style="justify-content: center;">
+                                    <a href="' . $reviewUrl . '" class="v2-action-btn v2-action-btn-view bt-review-btn" title="' . $reviewLabel . '">
+                                        <i class="fa-regular fa-eye"></i>
+                                        <span>' . $reviewLabel . '</span>
+                                    </a>
+                                  </div>',
                 ];
             });
 
-            return response()->json(['data' => $data]);
-        } catch (\Exception $e) {
-            return response()->json(['error' => $e->getMessage()], 500);
+            return response()->json([
+                'data' => $data,
+                'summary' => $this->buildSummaryStats($dateFrom, $dateTo),
+            ]);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('BankTransferController::getData failed', [
+                'error' => $e->getMessage(),
+            ]);
+            return response()->json(['error' => __('Unable to load bank transfers right now.')], 500);
         }
     }
 

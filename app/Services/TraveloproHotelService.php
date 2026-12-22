@@ -19,10 +19,12 @@ class TraveloproHotelService
 
     public function __construct()
     {
-        $this->userId   = config('services.travelopro.user_id');
-        $this->password = config('services.travelopro.password');
-        $this->access   = config('services.travelopro.access');
-        $this->baseUrl  = 'https://travelnext.works/api/hotel-api-v6';
+        $cfg = TraveloproConfig::active();
+
+        $this->userId   = $cfg['user_id'];
+        $this->password = $cfg['password'];
+        $this->access   = $cfg['access'];
+        $this->baseUrl  = $cfg['hotel_url'];
         $this->certPath = base_path('cacert.pem');
     }
 
@@ -815,8 +817,8 @@ class TraveloproHotelService
                     'city_name_en' => $cityName,
                     'country_code' => $countryCode,
                     'country_name_en' => $countryName,
-                    'latitude' => (string) $latitude,
-                    'longitude' => (string) $longitude,
+                    'latitude' => ($latitude !== null && $latitude !== '') ? (string) $latitude : null,
+                    'longitude' => ($longitude !== null && $longitude !== '') ? (string) $longitude : null,
                     'is_active' => true,
                     'created_at' => now(),
                     'updated_at' => now(),
@@ -862,17 +864,27 @@ class TraveloproHotelService
 
                 if (empty($citiesAr)) break;
 
+                $knownCodesLookup = array_flip($syncedCityCodes);
+                $dataAr = [];
                 foreach ($citiesAr as $city) {
                     $id = $city['id'] ?? $city['CityCode'] ?? null;
                     $cityNameAr = $city['city_name'] ?? $city['CityName'] ?? null;
                     $countryNameAr = $city['country_name'] ?? $city['CountryName'] ?? null;
 
-                    if ($id && $cityNameAr) {
-                        \App\Models\HotelCity::where('city_code', $id)->update([
-                            'city_name_ar' => $cityNameAr,
-                            'country_name_ar' => $countryNameAr
-                        ]);
+                    if (!$id || !$cityNameAr || !isset($knownCodesLookup[(string) $id])) {
+                        continue;
                     }
+
+                    $dataAr[] = [
+                        'city_code' => (string) $id,
+                        'city_name_ar' => $cityNameAr,
+                        'country_name_ar' => $countryNameAr,
+                        'updated_at' => now(),
+                    ];
+                }
+
+                if (!empty($dataAr)) {
+                    \App\Models\HotelCity::upsert($dataAr, ['city_code'], ['city_name_ar', 'country_name_ar', 'updated_at']);
                 }
                 
                 Log::info("Arabic names updated for batch {$fromAr}-{$toAr}");

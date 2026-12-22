@@ -20,8 +20,13 @@ class InsurancePolicyController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:view bookings|manage bookings|manage settings', only: ['index', 'show', 'profits', 'downloadPdf']),
-            new Middleware('permission:manage settings|manage bookings', only: ['settings', 'updateSettings', 'testConnection', 'cancel']),
+            new Middleware('permission:insurance.policies.view', only: ['index', 'show']),
+            new Middleware('permission:insurance.policies.download_pdf', only: ['downloadPdf']),
+            new Middleware('permission:insurance.policies.cancel', only: ['cancel']),
+            new Middleware('permission:insurance.profits.view', only: ['profits']),
+            new Middleware('permission:settings.insurance.view', only: ['settings']),
+            new Middleware('permission:settings.insurance.edit', only: ['updateSettings']),
+            new Middleware('permission:settings.insurance.test', only: ['testConnection']),
         ];
     }
     protected SitataInsuranceService $insuranceService;

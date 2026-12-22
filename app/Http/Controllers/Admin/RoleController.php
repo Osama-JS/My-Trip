@@ -16,24 +16,25 @@ class RoleController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:view roles', only: ['index', 'getData', 'show']),
-            new Middleware('permission:create roles', only: ['create', 'store']),
-            new Middleware('permission:edit roles', only: ['edit', 'update']),
-            new Middleware('permission:delete roles', only: ['destroy']),
+            new Middleware('permission:roles.view', only: ['index', 'getData', 'show']),
+            new Middleware('permission:roles.create', only: ['create', 'store']),
+            new Middleware('permission:roles.edit', only: ['edit', 'update']),
+            new Middleware('permission:roles.delete', only: ['destroy']),
         ];
     }
 
     public function index()
     {
-        $permissions = Permission::all();
-        return view('admin.roles.index', compact('permissions'));
+        $permissions = Permission::orderBy('sort_order')->orderBy('id')->get();
+        $groupedPermissions = $permissions->groupBy(fn ($p) => $p->group_key ?: 'other');
+        return view('admin.roles.index', compact('permissions', 'groupedPermissions'));
     }
 
     public function getData()
     {
         $user = auth()->user();
-        $canEdit = $user && $user->can('edit roles');
-        $canDelete = $user && $user->can('delete roles');
+        $canEdit = $user && $user->can('roles.edit');
+        $canDelete = $user && $user->can('roles.delete');
         $systemRoles = ['super-admin', 'admin', 'agent', 'company_manager', 'accountant', 'customer_service', 'data_entry', 'auditor'];
 
         $roles = Role::with('permissions')->withCount('users')->get();
