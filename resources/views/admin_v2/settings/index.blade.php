@@ -1220,7 +1220,119 @@
                 });
             }
         @endif
+
+        function attachSettingsTranslateBtn($source, $target, targetLang) {
+            if ($source.data('has-settings-translate')) return;
+            const $label = $source.closest('[class*="col-"]').find('label.form-label').first();
+            if (!$label.length) return;
+
+            $source.data('has-settings-translate', true);
+            $label.addClass('d-flex justify-content-between align-items-center flex-wrap gap-1');
+
+            const isToEn = targetLang === 'en';
+            const $btn = $('<button>', {
+                type: 'button',
+                class: 'settings-v2-translate-btn',
+                title: isToEn ? 'ترجمة تلقائية للإنجليزية' : 'ترجمة تلقائية للعربية'
+            }).html(
+                '<i class="fa-solid fa-language"></i>' +
+                '<span>' + (isToEn ? 'ترجمة EN' : 'ترجمة AR') + '</span>' +
+                '<span>' + (isToEn ? '🇬🇧' : '🇸🇦') + '</span>'
+            );
+
+            $btn.on('click', function () {
+                const text = ($source.val() || '').trim();
+                if (!text) {
+                    if (window.Notify && Notify.warning) {
+                        Notify.warning(isToEn ? 'يرجى كتابة نص للترجمة أولاً' : 'Please type text to translate first');
+                    }
+                    return;
+                }
+
+                const originalHtml = $btn.html();
+                $btn.prop('disabled', true)
+                    .html('<i class="fa-solid fa-spinner fa-spin"></i><span>{{ __("جاري الترجمة") }}</span>');
+
+                $.ajax({
+                    url: '{{ route("admin.translate") }}',
+                    type: 'POST',
+                    data: {
+                        text: text,
+                        target: targetLang,
+                        _token: '{{ csrf_token() }}'
+                    },
+                    success: function (response) {
+                        if (response.success) {
+                            $target.val(response.translated).trigger('change');
+                            $btn.addClass('is-success')
+                                .html('<i class="fa-solid fa-check"></i><span>{{ __("تمت الترجمة") }}</span>');
+                            setTimeout(function () {
+                                $btn.removeClass('is-success').html(originalHtml);
+                            }, 2000);
+                            if (window.Notify && Notify.success) {
+                                Notify.success(isToEn ? 'تمت الترجمة بنجاح' : 'Translated successfully');
+                            }
+                        } else if (window.Notify && Notify.error) {
+                            Notify.error(response.message || 'Translation failed');
+                        }
+                    },
+                    error: function () {
+                        if (window.Notify && Notify.error) {
+                            Notify.error('Translation service error');
+                        }
+                    },
+                    complete: function () {
+                        $btn.prop('disabled', false);
+                        if (!$btn.hasClass('is-success')) {
+                            $btn.html(originalHtml);
+                        }
+                    }
+                });
+            });
+
+            $label.append($btn);
+        }
+
+        $('input[name$="_ar"], textarea[name$="_ar"]').each(function () {
+            const $ar = $(this);
+            const nameAr = $ar.attr('name');
+            const nameEn = nameAr.replace(/_ar$/, '_en');
+            const $en = $('[name="' + nameEn + '"]').first();
+            if ($en.length) {
+                attachSettingsTranslateBtn($ar, $en, 'en');
+                attachSettingsTranslateBtn($en, $ar, 'ar');
+            }
+        });
     });
 </script>
+<style>
+    .settings-v2-translate-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 10px;
+        border: none;
+        border-radius: 20px;
+        background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all 0.2s ease;
+        box-shadow: 0 1px 4px rgba(99, 102, 241, 0.25);
+    }
+    .settings-v2-translate-btn:hover {
+        background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+        transform: translateY(-1px);
+    }
+    .settings-v2-translate-btn.is-success {
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    }
+    .settings-v2-translate-btn:disabled {
+        opacity: 0.75;
+        cursor: wait;
+    }
+</style>
 @include('admin.settings.partials.email_whitelist_scripts')
 @endpush

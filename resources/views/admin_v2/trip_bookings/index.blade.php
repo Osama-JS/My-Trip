@@ -66,11 +66,56 @@
     <!-- Filter Card (Separated & Non-Overlapping) -->
     <div class="v2-filter-card mb-4">
         <div class="v2-filter-grid">
-            <div style="grid-column: span 2;">
+            <div>
+                <label class="form-label">
+                    <i class="fa-regular fa-calendar me-1"></i> {{ app()->getLocale() == 'ar' ? 'نطاق التاريخ' : 'Date Range' }}
+                </label>
+                <input type="text" class="daterange form-control" id="tripBookingDateRange" placeholder="{{ app()->getLocale() == 'ar' ? 'اختر التواريخ...' : 'Select Dates...' }}">
+            </div>
+
+            <div>
+                <label class="form-label">
+                    <i class="fa-solid fa-tags me-1"></i> {{ app()->getLocale() == 'ar' ? 'حالة الحجز' : 'Booking Status' }}
+                </label>
+                <select class="select2 form-select" id="tripBookingFilterStatus" data-placeholder="{{ app()->getLocale() == 'ar' ? 'جميع الحالات' : 'All Statuses' }}">
+                    <option value="">{{ app()->getLocale() == 'ar' ? 'جميع الحالات' : 'All Statuses' }}</option>
+                    <option value="awaiting_payment">{{ app()->getLocale() == 'ar' ? 'بانتظار الدفع' : 'Awaiting Payment' }}</option>
+                    <option value="preparing">{{ app()->getLocale() == 'ar' ? 'قيد التجهيز' : 'Preparing' }}</option>
+                    <option value="issuing_tickets">{{ app()->getLocale() == 'ar' ? 'قيد إصدار التذاكر' : 'Issuing Tickets' }}</option>
+                    <option value="tickets_uploaded">{{ app()->getLocale() == 'ar' ? 'تم رفع التذاكر' : 'Tickets Uploaded' }}</option>
+                    <option value="completed">{{ app()->getLocale() == 'ar' ? 'مكتمل' : 'Completed' }}</option>
+                    <option value="confirmed">{{ app()->getLocale() == 'ar' ? 'مؤكد' : 'Confirmed' }}</option>
+                    <option value="pending">{{ app()->getLocale() == 'ar' ? 'قيد المراجعة' : 'Pending' }}</option>
+                    <option value="cancelled">{{ app()->getLocale() == 'ar' ? 'ملغي' : 'Cancelled' }}</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="form-label">
+                    <i class="fa-solid fa-building me-1"></i> {{ app()->getLocale() == 'ar' ? 'الشركة المنظمة' : 'Company' }}
+                </label>
+                <select class="select2 form-select" id="tripBookingFilterCompany" data-placeholder="{{ app()->getLocale() == 'ar' ? 'جميع الشركات' : 'All Companies' }}">
+                    <option value="">{{ app()->getLocale() == 'ar' ? 'جميع الشركات' : 'All Companies' }}</option>
+                    @foreach(\App\Models\Company::orderBy('name')->get(['id', 'name', 'en_name']) as $company)
+                        <option value="{{ $company->id }}">{{ app()->getLocale() == 'ar' ? $company->name : ($company->en_name ?: $company->name) }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
                 <label class="form-label">
                     <i class="fa-solid fa-magnifying-glass me-1"></i> {{ app()->getLocale() == 'ar' ? 'بحث سريع' : 'Search Booking' }}
                 </label>
-                <input type="text" id="custom-search" class="form-control" placeholder="{{ app()->getLocale() == 'ar' ? 'رقم الحجز، اسم العميل أو عنوان الرحلة...' : 'Search by user, trip, ID...' }}">
+                <input type="text" id="custom-search" class="form-control" placeholder="{{ app()->getLocale() == 'ar' ? 'رقم الحجز، اسم العميل أو الرحلة...' : 'Search by user, trip, ID...' }}">
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; align-items: flex-end;">
+                <button type="button" class="btn btn-primary w-100" id="applyTripBookingFilterBtn" style="background: var(--primary); border: none; border-radius: var(--radius-md); font-weight: 700; height: 38px;">
+                    <i class="fa-solid fa-filter me-1"></i> {{ app()->getLocale() == 'ar' ? 'تطبيق الفلترة' : 'Apply' }}
+                </button>
+                <button type="button" class="btn btn-icon" id="resetTripBookingFilterBtn" title="{{ app()->getLocale() == 'ar' ? 'إعادة ضبط' : 'Reset' }}" style="height: 38px; width: 38px; flex-shrink: 0;">
+                    <i class="fa-solid fa-rotate-left"></i>
+                </button>
             </div>
         </div>
     </div>
@@ -118,7 +163,15 @@
     document.addEventListener('DOMContentLoaded', function() {
         tripBookingsTable = new V2Table('#trip-bookings-table', {
             ajax: {
-                url: "{{ parse_url(route('admin.trip-bookings.data'), PHP_URL_PATH) }}"
+                url: "{{ parse_url(route('admin.trip-bookings.data'), PHP_URL_PATH) }}",
+                data: function() {
+                    return {
+                        status: $('#tripBookingFilterStatus').val(),
+                        company_id: $('#tripBookingFilterCompany').val(),
+                        date_range: $('#tripBookingDateRange').val(),
+                        keyword: $('#custom-search').val()
+                    };
+                }
             },
             searchInput: '#custom-search',
             perPage: 15,
@@ -134,6 +187,33 @@
                 { data: 'created_at' },
                 { data: 'actions', orderable: false, searchable: false, className: 'text-center' }
             ]
+        });
+
+        let isResettingTripFilters = false;
+
+        $('#applyTripBookingFilterBtn').on('click', function() {
+            tripBookingsTable.reload(true);
+            Notify.info('{{ app()->getLocale() == "ar" ? "تم تطبيق الفلترة" : "Filters applied" }}');
+        });
+
+        $('#resetTripBookingFilterBtn').on('click', function() {
+            isResettingTripFilters = true;
+            $('#tripBookingFilterStatus').val('').trigger('change');
+            $('#tripBookingFilterCompany').val('').trigger('change');
+            isResettingTripFilters = false;
+            const fp = document.querySelector('#tripBookingDateRange')?._flatpickr;
+            if (fp) fp.clear();
+            else $('#tripBookingDateRange').val('');
+            $('#custom-search').val('');
+            tripBookingsTable.search('');
+            tripBookingsTable.reload(true);
+            Notify.success('{{ app()->getLocale() == "ar" ? "تمت إعادة ضبط الفلاتر" : "Filters reset" }}');
+        });
+
+        $('#tripBookingFilterStatus, #tripBookingFilterCompany').on('change', function() {
+            if (!isResettingTripFilters) {
+                tripBookingsTable.reload(true);
+            }
         });
 
         $('#refreshBookingsBtn').on('click', function() {

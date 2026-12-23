@@ -296,8 +296,8 @@
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label font-bold text-sm">{{ $isAr ? 'التذاكر المتاحة / تفاصيل التذاكر' : 'Tickets Info' }}</label>
-                                <input type="text" name="tickets" class="form-control @error('tickets') is-invalid @enderror" placeholder="{{ $isAr ? 'مثال: شامل تذاكر الطيران الداخلي' : 'e.g. Includes domestic flights' }}" value="{{ old('tickets') }}">
+                                <label class="form-label font-bold text-sm">{{ $isAr ? 'عدد التذاكر المتاحة' : 'Available Tickets' }}</label>
+                                <input type="number" min="0" step="1" name="tickets" class="form-control @error('tickets') is-invalid @enderror" placeholder="{{ $isAr ? 'مثال: 20' : 'e.g. 20' }}" value="{{ old('tickets') }}">
                                 @error('tickets') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
 
@@ -312,48 +312,118 @@
 
                     <!-- Tab 5: Visibility & Status -->
                     <div class="tab-pane fade" id="visibility" role="tabpanel">
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label font-bold text-sm">{{ $isAr ? 'تصنيفات الرحلة' : 'Categories' }}</label>
-                                @php $selectedCategories = (array) old('category_ids', []); @endphp
-                                <select name="category_ids[]" class="select2 form-select @error('category_ids') is-invalid @enderror" multiple data-placeholder="{{ $isAr ? 'اختر تصنيفاً أو أكثر...' : 'Select categories...' }}">
-                                    @foreach($categories ?? [] as $category)
-                                        <option value="{{ $category->id }}" {{ in_array($category->id, $selectedCategories) ? 'selected' : '' }}>{{ $category->name }}</option>
-                                    @endforeach
-                                </select>
-                                @error('category_ids') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
+                        <div class="row g-4">
+                            <!-- Categories Card -->
+                            <div class="col-12">
+                                <div class="p-3 p-md-4 rounded-3 border" style="background: var(--bg-body); border-color: var(--border-light) !important;">
+                                    <div class="d-flex align-items-center gap-2 mb-3">
+                                        <span class="d-inline-flex align-items-center justify-content-center rounded-2" style="width: 34px; height: 34px; background: rgba(59, 130, 246, 0.12); color: #2563eb;">
+                                            <i class="fa-solid fa-tags"></i>
+                                        </span>
+                                        <div>
+                                            <label class="form-label fw-bold mb-0" style="color: var(--text-main); font-size: 0.95rem;">
+                                                {{ $isAr ? 'تصنيفات الرحلة' : 'Trip Categories' }}
+                                            </label>
+                                            <div class="text-muted" style="font-size: 0.78rem;">
+                                                {{ $isAr ? 'اختر تصنيفاً أو أكثر لتسهيل العثور على البرنامج السياحي' : 'Choose one or more categories to help customers find this package' }}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    @php $selectedCategories = (array) old('category_ids', []); @endphp
+                                    <div class="trip-categories-select-wrap">
+                                        <select id="trip_category_ids" name="category_ids[]" class="form-select select2 @error('category_ids') is-invalid @enderror" multiple="multiple" data-placeholder="{{ $isAr ? 'اختر تصنيفاً أو أكثر...' : 'Select categories...' }}" style="width: 100%;">
+                                            @foreach($categories ?? [] as $category)
+                                                <option value="{{ $category->id }}" {{ in_array($category->id, $selectedCategories) ? 'selected' : '' }}>{{ $category->name }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    @error('category_ids') <div class="invalid-feedback d-block mt-2">{{ $message }}</div> @enderror
+                                </div>
                             </div>
 
-                            <div class="col-md-6">
-                                <label class="form-label font-bold text-sm d-block mb-2">{{ $isAr ? 'خيارات التفعيل والظهور' : 'Visibility & Activation Options' }}</label>
-                                <div class="row g-3 p-3 rounded-3" style="background: var(--bg-body); border: 1px solid var(--border-light);">
-                                    <div class="col-sm-6">
-                                        <div class="form-check form-switch">
-                                            <input type="hidden" name="active" value="0">
-                                            <input class="form-check-input" type="checkbox" role="switch" id="active" name="active" value="1" {{ old('active', '1') == '1' ? 'checked' : '' }}>
-                                            <label class="form-check-label fw-bold small" for="active">{{ $isAr ? 'نشطة ومتاحة للحجز' : 'Active for Booking' }}</label>
-                                        </div>
+                            <!-- Visibility & Activation Toggle Cards -->
+                            <div class="col-12">
+                                <div class="mb-3">
+                                    <h6 class="fw-bold mb-1" style="color: var(--text-main); font-size: 0.95rem;">
+                                        <i class="fa-solid fa-sliders text-primary me-1"></i>
+                                        {{ $isAr ? 'خيارات التفعيل والظهور' : 'Visibility & Activation Options' }}
+                                    </h6>
+                                    <p class="text-muted mb-0" style="font-size: 0.8rem;">
+                                        {{ $isAr ? 'تحكم في حالة توفر البرنامج السياحي وأماكن ظهوره في المنصة' : 'Control booking availability and where this package appears on the platform' }}
+                                    </p>
+                                </div>
+
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-6">
+                                        <label class="trip-vis-card trip-vis-card--success w-100 mb-0" for="active">
+                                            <div class="trip-vis-card__main">
+                                                <span class="trip-vis-card__icon">
+                                                    <i class="fa-solid fa-circle-check"></i>
+                                                </span>
+                                                <div class="trip-vis-card__text">
+                                                    <span class="trip-vis-card__title">{{ $isAr ? 'نشطة ومتاحة للحجز' : 'Active for Booking' }}</span>
+                                                    <span class="trip-vis-card__desc">{{ $isAr ? 'السماح للعملاء بحجز هذا البرنامج مباشرة' : 'Allow customers to book this package directly' }}</span>
+                                                </div>
+                                            </div>
+                                            <div class="form-check form-switch m-0 p-0 trip-vis-switch">
+                                                <input type="hidden" name="active" value="0">
+                                                <input class="form-check-input m-0 float-none" type="checkbox" role="switch" id="active" name="active" value="1" {{ old('active', '1') == '1' ? 'checked' : '' }}>
+                                            </div>
+                                        </label>
                                     </div>
-                                    <div class="col-sm-6">
-                                        <div class="form-check form-switch">
-                                            <input type="hidden" name="is_public" value="0">
-                                            <input class="form-check-input" type="checkbox" role="switch" id="is_public" name="is_public" value="1" {{ old('is_public', '1') == '1' ? 'checked' : '' }}>
-                                            <label class="form-check-label fw-bold small" for="is_public">{{ $isAr ? 'ظاهرة للعامة (Public)' : 'Publicly Visible' }}</label>
-                                        </div>
+
+                                    <div class="col-12 col-md-6">
+                                        <label class="trip-vis-card trip-vis-card--primary w-100 mb-0" for="is_public">
+                                            <div class="trip-vis-card__main">
+                                                <span class="trip-vis-card__icon">
+                                                    <i class="fa-solid fa-globe"></i>
+                                                </span>
+                                                <div class="trip-vis-card__text">
+                                                    <span class="trip-vis-card__title">{{ $isAr ? 'ظاهرة للعامة' : 'Publicly Visible' }}</span>
+                                                    <span class="trip-vis-card__desc">{{ $isAr ? 'عرض البرنامج في صفحات الموقع ونتائج البحث' : 'Display in website listings and search results' }}</span>
+                                                </div>
+                                            </div>
+                                            <div class="form-check form-switch m-0 p-0 trip-vis-switch">
+                                                <input type="hidden" name="is_public" value="0">
+                                                <input class="form-check-input m-0 float-none" type="checkbox" role="switch" id="is_public" name="is_public" value="1" {{ old('is_public', '1') == '1' ? 'checked' : '' }}>
+                                            </div>
+                                        </label>
                                     </div>
-                                    <div class="col-sm-6">
-                                        <div class="form-check form-switch">
-                                            <input type="hidden" name="is_featured" value="0">
-                                            <input class="form-check-input" type="checkbox" role="switch" id="is_featured" name="is_featured" value="1" {{ old('is_featured') == '1' ? 'checked' : '' }}>
-                                            <label class="form-check-label fw-bold small" for="is_featured">{{ $isAr ? 'رحلة مميزة (Featured)' : 'Featured Trip' }}</label>
-                                        </div>
+
+                                    <div class="col-12 col-md-6">
+                                        <label class="trip-vis-card trip-vis-card--warning w-100 mb-0" for="is_featured">
+                                            <div class="trip-vis-card__main">
+                                                <span class="trip-vis-card__icon">
+                                                    <i class="fa-solid fa-star"></i>
+                                                </span>
+                                                <div class="trip-vis-card__text">
+                                                    <span class="trip-vis-card__title">{{ $isAr ? 'رحلة مميزة' : 'Featured Trip' }}</span>
+                                                    <span class="trip-vis-card__desc">{{ $isAr ? 'إبراز البرنامج ضمن قسم الرحلات المميزة' : 'Highlight this package in the featured section' }}</span>
+                                                </div>
+                                            </div>
+                                            <div class="form-check form-switch m-0 p-0 trip-vis-switch">
+                                                <input type="hidden" name="is_featured" value="0">
+                                                <input class="form-check-input m-0 float-none" type="checkbox" role="switch" id="is_featured" name="is_featured" value="1" {{ old('is_featured') == '1' ? 'checked' : '' }}>
+                                            </div>
+                                        </label>
                                     </div>
-                                    <div class="col-sm-6">
-                                        <div class="form-check form-switch">
-                                            <input type="hidden" name="is_ad" value="0">
-                                            <input class="form-check-input" type="checkbox" role="switch" id="is_ad" name="is_ad" value="1" {{ old('is_ad', '1') == '1' ? 'checked' : '' }}>
-                                            <label class="form-check-label fw-bold small" for="is_ad">{{ $isAr ? 'عرض كإعلان (Ad)' : 'Show as Ad' }}</label>
-                                        </div>
+
+                                    <div class="col-12 col-md-6">
+                                        <label class="trip-vis-card trip-vis-card--purple w-100 mb-0" for="is_ad">
+                                            <div class="trip-vis-card__main">
+                                                <span class="trip-vis-card__icon">
+                                                    <i class="fa-solid fa-bullhorn"></i>
+                                                </span>
+                                                <div class="trip-vis-card__text">
+                                                    <span class="trip-vis-card__title">{{ $isAr ? 'عرض كإعلان ترويجي' : 'Show as Ad' }}</span>
+                                                    <span class="trip-vis-card__desc">{{ $isAr ? 'إظهار شارة إعلان وترويج للبرنامج' : 'Show promotional ad placement for this trip' }}</span>
+                                                </div>
+                                            </div>
+                                            <div class="form-check form-switch m-0 p-0 trip-vis-switch">
+                                                <input type="hidden" name="is_ad" value="0">
+                                                <input class="form-check-input m-0 float-none" type="checkbox" role="switch" id="is_ad" name="is_ad" value="1" {{ old('is_ad', '1') == '1' ? 'checked' : '' }}>
+                                            </div>
+                                        </label>
                                     </div>
                                 </div>
                             </div>
@@ -378,6 +448,186 @@
 @endsection
 
 @push('scripts')
+<style>
+    .trip-vis-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1rem 1.15rem;
+        border-radius: 14px;
+        background: var(--bg-card);
+        border: 1.5px solid var(--border-light);
+        cursor: pointer;
+        transition: all 0.22s ease;
+        user-select: none;
+    }
+    .trip-vis-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+    }
+    .trip-vis-card__main {
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+        min-width: 0;
+        flex: 1;
+    }
+    .trip-vis-card__icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.1rem;
+        flex-shrink: 0;
+        background: var(--bg-body);
+        color: var(--text-muted);
+        transition: all 0.22s ease;
+    }
+    .trip-vis-card__text {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+    .trip-vis-card__title {
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: var(--text-main);
+        line-height: 1.3;
+    }
+    .trip-vis-card__desc {
+        font-size: 0.77rem;
+        color: var(--text-muted);
+        margin-top: 2px;
+        line-height: 1.4;
+    }
+    .trip-vis-switch {
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+    }
+    .trip-vis-switch .form-check-input {
+        width: 2.85rem !important;
+        height: 1.5rem !important;
+        cursor: pointer;
+        margin: 0 !important;
+    }
+    .trip-vis-card--success:has(input:checked) {
+        border-color: rgba(16, 185, 129, 0.45);
+        background: rgba(16, 185, 129, 0.04);
+    }
+    .trip-vis-card--success .trip-vis-card__icon { background: rgba(16, 185, 129, 0.12); color: #059669; }
+    .trip-vis-card--success input:checked { background-color: #10b981; border-color: #10b981; }
+
+    .trip-vis-card--primary:has(input:checked) {
+        border-color: rgba(37, 99, 235, 0.45);
+        background: rgba(37, 99, 235, 0.04);
+    }
+    .trip-vis-card--primary .trip-vis-card__icon { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
+    .trip-vis-card--primary input:checked { background-color: #2563eb; border-color: #2563eb; }
+
+    .trip-vis-card--warning:has(input:checked) {
+        border-color: rgba(245, 158, 11, 0.5);
+        background: rgba(245, 158, 11, 0.05);
+    }
+    .trip-vis-card--warning .trip-vis-card__icon { background: rgba(245, 158, 11, 0.14); color: #d97706; }
+    .trip-vis-card--warning input:checked { background-color: #f59e0b; border-color: #f59e0b; }
+
+    .trip-vis-card--purple:has(input:checked) {
+        border-color: rgba(139, 92, 246, 0.45);
+        background: rgba(139, 92, 246, 0.05);
+    }
+    .trip-vis-card--purple .trip-vis-card__icon { background: rgba(139, 92, 246, 0.14); color: #7c3aed; }
+    .trip-vis-card--purple input:checked { background-color: #8b5cf6; border-color: #8b5cf6; }
+
+    @media (max-width: 575.98px) {
+        .trip-vis-card { padding: 0.85rem 0.9rem; gap: 0.75rem; }
+        .trip-vis-card__icon { width: 36px; height: 36px; font-size: 0.95rem; }
+    }
+
+    /* Clean Select2 Multi-Select styling for Trip Categories */
+    .trip-categories-select-wrap .select2-container {
+        width: 100% !important;
+    }
+    .trip-categories-select-wrap .select2-container--default .select2-selection--multiple {
+        min-height: 48px !important;
+        padding: 6px 12px !important;
+        border-radius: 12px !important;
+        border: 1.5px solid var(--border-light) !important;
+        background-color: var(--bg-card) !important;
+        display: flex !important;
+        align-items: center !important;
+        flex-wrap: wrap !important;
+        gap: 6px;
+        transition: all 0.2s ease;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+    .trip-categories-select-wrap .select2-container--default.select2-container--focus .select2-selection--multiple,
+    .trip-categories-select-wrap .select2-container--default.select2-container--open .select2-selection--multiple {
+        border-color: var(--primary, #2563eb) !important;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
+    }
+    .trip-categories-select-wrap .select2-container--default .select2-selection--multiple .select2-selection__rendered {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 6px;
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100%;
+    }
+    .trip-categories-select-wrap .select2-container--default .select2-selection--multiple .select2-selection__choice {
+        background: rgba(37, 99, 235, 0.1) !important;
+        border: 1px solid rgba(37, 99, 235, 0.22) !important;
+        color: #1d4ed8 !important;
+        border-radius: 999px !important;
+        padding: 4px 12px !important;
+        margin: 0 !important;
+        font-size: 0.82rem !important;
+        font-weight: 700 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 6px;
+    }
+    .trip-categories-select-wrap .select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
+        color: #1d4ed8 !important;
+        font-weight: 800 !important;
+        border: none !important;
+        background: transparent !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        position: static !important;
+        line-height: 1;
+        transition: color 0.15s ease;
+    }
+    .trip-categories-select-wrap .select2-container--default .select2-selection--multiple .select2-selection__choice__remove:hover {
+        color: #dc2626 !important;
+    }
+    .trip-categories-select-wrap .select2-container--default .select2-search--inline {
+        flex: 1 1 140px;
+        margin: 0 !important;
+    }
+    .trip-categories-select-wrap .select2-container--default .select2-search--inline .select2-search__field {
+        margin: 0 !important;
+        height: 30px !important;
+        line-height: 30px !important;
+        font-size: 0.88rem !important;
+        color: var(--text-main) !important;
+        width: 100% !important;
+        font-family: inherit !important;
+    }
+    .trip-categories-select-wrap .select2-container--default .select2-selection__clear {
+        margin-inline-end: 6px !important;
+        margin-inline-start: auto !important;
+        font-size: 1.1rem;
+        color: var(--text-muted);
+    }
+    .trip-categories-select-wrap .select2-container--default .select2-selection__clear:hover {
+        color: #dc2626;
+    }
+</style>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const isAr = @json($isAr);
@@ -394,8 +644,35 @@ document.addEventListener('DOMContentLoaded', function() {
             });
             this.classList.remove('btn-outline-secondary');
             this.classList.add('btn-primary', 'active');
+
+            if (this.id === 'visibility-tab') {
+                initTripCategoriesSelect2();
+            }
         });
     });
+
+    function initTripCategoriesSelect2() {
+        if (typeof $ === 'undefined' || !$.fn.select2) return;
+        const $cat = $('#trip_category_ids');
+        if (!$cat.length) return;
+        if ($cat.hasClass('select2-hidden-accessible')) {
+            $cat.select2('destroy');
+        }
+        $cat.select2({
+            width: '100%',
+            dir: isAr ? 'rtl' : 'ltr',
+            placeholder: isAr ? 'اختر تصنيفاً أو أكثر...' : 'Select categories...',
+            allowClear: true,
+            closeOnSelect: false,
+            dropdownParent: $cat.closest('.trip-categories-select-wrap'),
+            language: {
+                noResults: function () { return isAr ? 'لا توجد تصنيفات مطابقة' : 'No matching categories'; },
+                searching: function () { return isAr ? 'جاري البحث...' : 'Searching...'; }
+            }
+        });
+    }
+
+    initTripCategoriesSelect2();
 
     function showTabForElement(el) {
         const pane = el ? el.closest('.tab-pane') : null;

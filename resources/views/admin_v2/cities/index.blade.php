@@ -151,12 +151,26 @@
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'اسم المدينة (بالعربية)' : 'Name (Arabic)' }} <span class="text-danger">*</span></label>
+                        <label class="form-label font-bold text-sm d-flex justify-content-between align-items-center flex-wrap gap-1">
+                            <span>{{ app()->getLocale() == 'ar' ? 'اسم المدينة (بالعربية)' : 'Name (Arabic)' }} <span class="text-danger">*</span></span>
+                            <button type="button" class="city-v2-translate-btn" data-source="#addCityForm input[name='title_ar']" data-target="#addCityForm input[name='title_en']" data-dir="en" title="ترجمة تلقائية للإنجليزية">
+                                <i class="fa-solid fa-language"></i>
+                                <span>ترجمة EN</span>
+                                <span>🇬🇧</span>
+                            </button>
+                        </label>
                         <input type="text" name="title_ar" class="form-control" required placeholder="مثال: الرياض">
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'اسم المدينة (بالإنجليزية)' : 'Name (English)' }} <span class="text-danger">*</span></label>
+                        <label class="form-label font-bold text-sm d-flex justify-content-between align-items-center flex-wrap gap-1">
+                            <span>{{ app()->getLocale() == 'ar' ? 'اسم المدينة (بالإنجليزية)' : 'Name (English)' }} <span class="text-danger">*</span></span>
+                            <button type="button" class="city-v2-translate-btn" data-source="#addCityForm input[name='title_en']" data-target="#addCityForm input[name='title_ar']" data-dir="ar" title="ترجمة تلقائية للعربية">
+                                <i class="fa-solid fa-language"></i>
+                                <span>ترجمة AR</span>
+                                <span>🇸🇦</span>
+                            </button>
+                        </label>
                         <input type="text" name="title_en" class="form-control" required placeholder="e.g. Riyadh">
                     </div>
 
@@ -207,12 +221,26 @@
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'اسم المدينة (بالعربية)' : 'Name (Arabic)' }} <span class="text-danger">*</span></label>
+                        <label class="form-label font-bold text-sm d-flex justify-content-between align-items-center flex-wrap gap-1">
+                            <span>{{ app()->getLocale() == 'ar' ? 'اسم المدينة (بالعربية)' : 'Name (Arabic)' }} <span class="text-danger">*</span></span>
+                            <button type="button" class="city-v2-translate-btn" data-source="#edit_title_ar" data-target="#edit_title_en" data-dir="en" title="ترجمة تلقائية للإنجليزية">
+                                <i class="fa-solid fa-language"></i>
+                                <span>ترجمة EN</span>
+                                <span>🇬🇧</span>
+                            </button>
+                        </label>
                         <input type="text" id="edit_title_ar" name="title_ar" class="form-control" required>
                     </div>
 
                     <div class="col-md-6">
-                        <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'اسم المدينة (بالإنجليزية)' : 'Name (English)' }} <span class="text-danger">*</span></label>
+                        <label class="form-label font-bold text-sm d-flex justify-content-between align-items-center flex-wrap gap-1">
+                            <span>{{ app()->getLocale() == 'ar' ? 'اسم المدينة (بالإنجليزية)' : 'Name (English)' }} <span class="text-danger">*</span></span>
+                            <button type="button" class="city-v2-translate-btn" data-source="#edit_title_en" data-target="#edit_title_ar" data-dir="ar" title="ترجمة تلقائية للعربية">
+                                <i class="fa-solid fa-language"></i>
+                                <span>ترجمة AR</span>
+                                <span>🇸🇦</span>
+                            </button>
+                        </label>
                         <input type="text" id="edit_title_en" name="title_en" class="form-control" required>
                     </div>
 
@@ -450,5 +478,89 @@
             }
         });
     }
+
+    $(document).on('click', '.city-v2-translate-btn', function () {
+        const $btn = $(this);
+        const $source = $($btn.data('source'));
+        const $target = $($btn.data('target'));
+        const targetLang = $btn.data('dir');
+        const text = ($source.val() || '').trim();
+
+        if (!text) {
+            if (window.Notify && Notify.warning) {
+                Notify.warning(targetLang === 'en' ? 'يرجى كتابة نص للترجمة أولاً' : 'Please type text to translate first');
+            }
+            return;
+        }
+
+        const originalHtml = $btn.html();
+        $btn.prop('disabled', true)
+            .html('<i class="fa-solid fa-spinner fa-spin"></i><span>{{ __("جاري الترجمة") }}</span>');
+
+        $.ajax({
+            url: '{{ route("admin.translate") }}',
+            type: 'POST',
+            data: {
+                text: text,
+                target: targetLang,
+                _token: '{{ csrf_token() }}'
+            },
+            success: function (response) {
+                if (response.success) {
+                    $target.val(response.translated).trigger('change');
+                    $btn.addClass('is-success')
+                        .html('<i class="fa-solid fa-check"></i><span>{{ __("تمت الترجمة") }}</span>');
+                    setTimeout(function () {
+                        $btn.removeClass('is-success').html(originalHtml);
+                    }, 2000);
+                    if (window.Notify && Notify.success) {
+                        Notify.success(targetLang === 'en' ? 'تمت الترجمة بنجاح' : 'Translated successfully');
+                    }
+                } else if (window.Notify && Notify.error) {
+                    Notify.error(response.message || 'Translation failed');
+                }
+            },
+            error: function () {
+                if (window.Notify && Notify.error) {
+                    Notify.error('Translation service error');
+                }
+            },
+            complete: function () {
+                $btn.prop('disabled', false);
+                if (!$btn.hasClass('is-success')) {
+                    $btn.html(originalHtml);
+                }
+            }
+        });
+    });
 </script>
+<style>
+    .city-v2-translate-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 10px;
+        border: none;
+        border-radius: 20px;
+        background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all 0.2s ease;
+        box-shadow: 0 1px 4px rgba(99, 102, 241, 0.25);
+    }
+    .city-v2-translate-btn:hover {
+        background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+        transform: translateY(-1px);
+    }
+    .city-v2-translate-btn.is-success {
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    }
+    .city-v2-translate-btn:disabled {
+        opacity: 0.75;
+        cursor: wait;
+    }
+</style>
 @endpush

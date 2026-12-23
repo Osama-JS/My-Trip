@@ -229,7 +229,7 @@ class TripsController extends Controller implements HasMiddleware
         $data = $request->validate([
             'title_ar'              => 'required|string|max:255',
             'title_en'              => 'required|string|max:255',
-            'tickets'               => 'nullable|string',
+            'tickets'               => 'nullable|integer|min:0',
             'description_ar'        => 'required|string',
             'description_en'        => 'required|string',
             'includes_ar'           => 'nullable|string',
@@ -325,7 +325,7 @@ class TripsController extends Controller implements HasMiddleware
         $data = $request->validate([
             'title_ar'                 => 'required|string|max:255',
             'title_en'                 => 'required|string|max:255',
-            'tickets'                  => 'nullable|string',
+            'tickets'                  => 'nullable|integer|min:0',
             'description_ar'           => 'required|string',
             'description_en'           => 'required|string',
             'includes_ar'              => 'nullable|string',

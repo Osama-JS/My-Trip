@@ -53,10 +53,76 @@ class TripBookingController extends Controller implements HasMiddleware
     /**
      * Get data for DataTables
      */
-    public function getData()
+    public function getData(Request $request)
     {
         try {
-            $bookings = TripBooking::with(['user', 'trip'])->latest()->get();
+            $query = TripBooking::with(['user', 'trip', 'company'])->latest();
+
+            // Filter by booking status / booking_state
+            if ($request->filled('status')) {
+                $status = trim((string) $request->input('status'));
+                if (in_array($status, ['pending', 'confirmed', 'cancelled'], true)) {
+                    $query->where(function ($q) use ($status) {
+                        $q->where('status', $status)
+                          ->orWhere('booking_state', $status);
+                    });
+                } else {
+                    $query->where('booking_state', $status);
+                }
+            }
+
+            // Filter by trip
+            if ($request->filled('trip_id')) {
+                $query->where('trip_id', (int) $request->input('trip_id'));
+            }
+
+            // Filter by company
+            if ($request->filled('company_id')) {
+                $query->where('company_id', (int) $request->input('company_id'));
+            }
+
+            // Filter by booking date range
+            if ($request->filled('date_range')) {
+                $range = trim((string) $request->input('date_range'));
+                $parts = preg_split('/\s+(?:to|إلى|-)\s+/u', $range);
+                if (count($parts) === 2) {
+                    $from = trim($parts[0]);
+                    $to = trim($parts[1]);
+                    if ($from && $to) {
+                        $query->where(function ($q) use ($from, $to) {
+                            $q->whereBetween('booking_date', [$from, $to])
+                              ->orWhereBetween(DB::raw('DATE(created_at)'), [$from, $to]);
+                        });
+                    }
+                } elseif (!empty($parts[0])) {
+                    $single = trim($parts[0]);
+                    $query->where(function ($q) use ($single) {
+                        $q->whereDate('booking_date', $single)
+                          ->orWhereDate('created_at', $single);
+                    });
+                }
+            }
+
+            // Filter by keyword (ID, customer, or trip title)
+            if ($request->filled('keyword')) {
+                $kw = trim((string) $request->input('keyword'));
+                $query->where(function ($q) use ($kw) {
+                    if (is_numeric($kw)) {
+                        $q->orWhere('id', (int) $kw);
+                    }
+                    $q->orWhereHas('user', function ($uq) use ($kw) {
+                        $uq->where('first_name', 'like', "%{$kw}%")
+                           ->orWhere('last_name', 'like', "%{$kw}%")
+                           ->orWhere('email', 'like', "%{$kw}%")
+                           ->orWhere('phone', 'like', "%{$kw}%");
+                    })->orWhereHas('trip', function ($tq) use ($kw) {
+                        $tq->where('title_ar', 'like', "%{$kw}%")
+                           ->orWhere('title_en', 'like', "%{$kw}%");
+                    });
+                });
+            }
+
+            $bookings = $query->get();
 
             $data = $bookings->map(function ($booking) {
                 $stateMap = [
