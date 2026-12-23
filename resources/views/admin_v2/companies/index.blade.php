@@ -157,11 +157,25 @@
                     <h6 class="fw-bold text-primary mb-3"><i class="fa-solid fa-circle-info me-1"></i> {{ __('General Information') }}</h6>
                     <div class="row g-3 mb-4">
                         <div class="col-md-6">
-                            <label class="form-label fw-bold small">{{ __('Name (AR)') }} <span class="text-danger">*</span></label>
+                            <label class="form-label fw-bold small d-flex justify-content-between align-items-center flex-wrap gap-1">
+                                <span>{{ __('Name (AR)') }} <span class="text-danger">*</span></span>
+                                <button type="button" class="company-v2-translate-btn" data-source="#addCompanyForm input[name='name']" data-target="#addCompanyForm input[name='en_name']" data-dir="en" title="ترجمة تلقائية للإنجليزية">
+                                    <i class="fa-solid fa-language"></i>
+                                    <span>ترجمة EN</span>
+                                    <span>🇬🇧</span>
+                                </button>
+                            </label>
                             <input type="text" name="name" class="form-control" placeholder="{{ __('Arabic Name') }}" required>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label fw-bold small">{{ __('Name (EN)') }} <span class="text-danger">*</span></label>
+                            <label class="form-label fw-bold small d-flex justify-content-between align-items-center flex-wrap gap-1">
+                                <span>{{ __('Name (EN)') }} <span class="text-danger">*</span></span>
+                                <button type="button" class="company-v2-translate-btn" data-source="#addCompanyForm input[name='en_name']" data-target="#addCompanyForm input[name='name']" data-dir="ar" title="ترجمة تلقائية للعربية">
+                                    <i class="fa-solid fa-language"></i>
+                                    <span>ترجمة AR</span>
+                                    <span>🇸🇦</span>
+                                </button>
+                            </label>
                             <input type="text" name="en_name" class="form-control" placeholder="{{ __('English Name') }}" required>
                         </div>
                         <div class="col-md-6">
@@ -275,11 +289,25 @@
                     <h6 class="fw-bold text-primary mb-3"><i class="fa-solid fa-circle-info me-1"></i> {{ __('General Information') }}</h6>
                     <div class="row g-3 mb-4">
                         <div class="col-md-6">
-                            <label class="form-label fw-bold small">{{ __('Name (AR)') }} <span class="text-danger">*</span></label>
+                            <label class="form-label fw-bold small d-flex justify-content-between align-items-center flex-wrap gap-1">
+                                <span>{{ __('Name (AR)') }} <span class="text-danger">*</span></span>
+                                <button type="button" class="company-v2-translate-btn" data-source="#edit_name" data-target="#edit_en_name" data-dir="en" title="ترجمة تلقائية للإنجليزية">
+                                    <i class="fa-solid fa-language"></i>
+                                    <span>ترجمة EN</span>
+                                    <span>🇬🇧</span>
+                                </button>
+                            </label>
                             <input type="text" name="name" id="edit_name" class="form-control" required>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label fw-bold small">{{ __('Name (EN)') }} <span class="text-danger">*</span></label>
+                            <label class="form-label fw-bold small d-flex justify-content-between align-items-center flex-wrap gap-1">
+                                <span>{{ __('Name (EN)') }} <span class="text-danger">*</span></span>
+                                <button type="button" class="company-v2-translate-btn" data-source="#edit_en_name" data-target="#edit_name" data-dir="ar" title="ترجمة تلقائية للعربية">
+                                    <i class="fa-solid fa-language"></i>
+                                    <span>ترجمة AR</span>
+                                    <span>🇸🇦</span>
+                                </button>
+                            </label>
                             <input type="text" name="en_name" id="edit_en_name" class="form-control" required>
                         </div>
                         <div class="col-md-6">
@@ -655,5 +683,89 @@
             }
         });
     };
+
+    $(document).on('click', '.company-v2-translate-btn', function () {
+        const $btn = $(this);
+        const $source = $($btn.data('source'));
+        const $target = $($btn.data('target'));
+        const targetLang = $btn.data('dir');
+        const text = ($source.val() || '').trim();
+
+        if (!text) {
+            if (typeof Notify !== 'undefined' && Notify.warning) {
+                Notify.warning(targetLang === 'en' ? 'يرجى كتابة نص للترجمة أولاً' : 'Please type text to translate first');
+            }
+            return;
+        }
+
+        const originalHtml = $btn.html();
+        $btn.prop('disabled', true)
+            .html('<i class="fa-solid fa-spinner fa-spin"></i><span>{{ __("جاري الترجمة") }}</span>');
+
+        $.ajax({
+            url: '{{ route("admin.translate") }}',
+            type: 'POST',
+            data: {
+                text: text,
+                target: targetLang,
+                _token: '{{ csrf_token() }}'
+            },
+            success: function (response) {
+                if (response.success) {
+                    $target.val(response.translated).trigger('change');
+                    $btn.addClass('is-success')
+                        .html('<i class="fa-solid fa-check"></i><span>{{ __("تمت الترجمة") }}</span>');
+                    setTimeout(function () {
+                        $btn.removeClass('is-success').html(originalHtml);
+                    }, 2000);
+                    if (typeof Notify !== 'undefined' && Notify.success) {
+                        Notify.success(targetLang === 'en' ? 'تمت الترجمة بنجاح' : 'Translated successfully');
+                    }
+                } else if (typeof Notify !== 'undefined' && Notify.error) {
+                    Notify.error(response.message || 'Translation failed');
+                }
+            },
+            error: function () {
+                if (typeof Notify !== 'undefined' && Notify.error) {
+                    Notify.error('Translation service error');
+                }
+            },
+            complete: function () {
+                $btn.prop('disabled', false);
+                if (!$btn.hasClass('is-success')) {
+                    $btn.html(originalHtml);
+                }
+            }
+        });
+    });
 </script>
+<style>
+    .company-v2-translate-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 10px;
+        border: none;
+        border-radius: 20px;
+        background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all 0.2s ease;
+        box-shadow: 0 1px 4px rgba(99, 102, 241, 0.25);
+    }
+    .company-v2-translate-btn:hover {
+        background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+        transform: translateY(-1px);
+    }
+    .company-v2-translate-btn.is-success {
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    }
+    .company-v2-translate-btn:disabled {
+        opacity: 0.75;
+        cursor: wait;
+    }
+</style>
 @endpush

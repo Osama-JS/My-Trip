@@ -119,19 +119,47 @@
             <div class="modal-body p-4">
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label font-bold text-sm">{{ __('Question (Arabic)') }} <span class="text-danger">*</span></label>
+                        <label class="form-label font-bold text-sm d-flex justify-content-between align-items-center flex-wrap gap-1">
+                            <span>{{ __('Question (Arabic)') }} <span class="text-danger">*</span></span>
+                            <button type="button" class="faq-v2-translate-btn" data-source="#addQuestionForm input[name='question_ar']" data-target="#addQuestionForm input[name='question_en']" data-dir="en" title="ترجمة تلقائية للإنجليزية">
+                                <i class="fa-solid fa-language"></i>
+                                <span>ترجمة EN</span>
+                                <span>🇬🇧</span>
+                            </button>
+                        </label>
                         <input type="text" name="question_ar" class="form-control" placeholder="أدخل نص السؤال بالعربية" required>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label font-bold text-sm">{{ __('Question (English)') }} <span class="text-danger">*</span></label>
+                        <label class="form-label font-bold text-sm d-flex justify-content-between align-items-center flex-wrap gap-1">
+                            <span>{{ __('Question (English)') }} <span class="text-danger">*</span></span>
+                            <button type="button" class="faq-v2-translate-btn" data-source="#addQuestionForm input[name='question_en']" data-target="#addQuestionForm input[name='question_ar']" data-dir="ar" title="ترجمة تلقائية للعربية">
+                                <i class="fa-solid fa-language"></i>
+                                <span>ترجمة AR</span>
+                                <span>🇸🇦</span>
+                            </button>
+                        </label>
                         <input type="text" name="question_en" class="form-control" placeholder="Enter question in English" required>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label font-bold text-sm">{{ __('Answer (Arabic)') }} <span class="text-danger">*</span></label>
+                        <label class="form-label font-bold text-sm d-flex justify-content-between align-items-center flex-wrap gap-1">
+                            <span>{{ __('Answer (Arabic)') }} <span class="text-danger">*</span></span>
+                            <button type="button" class="faq-v2-translate-btn" data-source="#addQuestionForm textarea[name='answer_ar']" data-target="#addQuestionForm textarea[name='answer_en']" data-dir="en" title="ترجمة تلقائية للإنجليزية">
+                                <i class="fa-solid fa-language"></i>
+                                <span>ترجمة EN</span>
+                                <span>🇬🇧</span>
+                            </button>
+                        </label>
                         <textarea name="answer_ar" class="form-control" rows="4" placeholder="أدخل الإجابة بالعربية" required></textarea>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label font-bold text-sm">{{ __('Answer (English)') }} <span class="text-danger">*</span></label>
+                        <label class="form-label font-bold text-sm d-flex justify-content-between align-items-center flex-wrap gap-1">
+                            <span>{{ __('Answer (English)') }} <span class="text-danger">*</span></span>
+                            <button type="button" class="faq-v2-translate-btn" data-source="#addQuestionForm textarea[name='answer_en']" data-target="#addQuestionForm textarea[name='answer_ar']" data-dir="ar" title="ترجمة تلقائية للعربية">
+                                <i class="fa-solid fa-language"></i>
+                                <span>ترجمة AR</span>
+                                <span>🇸🇦</span>
+                            </button>
+                        </label>
                         <textarea name="answer_en" class="form-control" rows="4" placeholder="Enter answer in English" required></textarea>
                     </div>
 
@@ -173,19 +201,47 @@
             <div class="modal-body p-4">
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label font-bold text-sm">{{ __('Question (Arabic)') }} <span class="text-danger">*</span></label>
+                        <label class="form-label font-bold text-sm d-flex justify-content-between align-items-center flex-wrap gap-1">
+                            <span>{{ __('Question (Arabic)') }} <span class="text-danger">*</span></span>
+                            <button type="button" class="faq-v2-translate-btn" data-source="#edit_question_ar" data-target="#edit_question_en" data-dir="en" title="ترجمة تلقائية للإنجليزية">
+                                <i class="fa-solid fa-language"></i>
+                                <span>ترجمة EN</span>
+                                <span>🇬🇧</span>
+                            </button>
+                        </label>
                         <input type="text" id="edit_question_ar" name="question_ar" class="form-control" required>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label font-bold text-sm">{{ __('Question (English)') }} <span class="text-danger">*</span></label>
+                        <label class="form-label font-bold text-sm d-flex justify-content-between align-items-center flex-wrap gap-1">
+                            <span>{{ __('Question (English)') }} <span class="text-danger">*</span></span>
+                            <button type="button" class="faq-v2-translate-btn" data-source="#edit_question_en" data-target="#edit_question_ar" data-dir="ar" title="ترجمة تلقائية للعربية">
+                                <i class="fa-solid fa-language"></i>
+                                <span>ترجمة AR</span>
+                                <span>🇸🇦</span>
+                            </button>
+                        </label>
                         <input type="text" id="edit_question_en" name="question_en" class="form-control" required>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label font-bold text-sm">{{ __('Answer (Arabic)') }} <span class="text-danger">*</span></label>
+                        <label class="form-label font-bold text-sm d-flex justify-content-between align-items-center flex-wrap gap-1">
+                            <span>{{ __('Answer (Arabic)') }} <span class="text-danger">*</span></span>
+                            <button type="button" class="faq-v2-translate-btn" data-source="#edit_answer_ar" data-target="#edit_answer_en" data-dir="en" title="ترجمة تلقائية للإنجليزية">
+                                <i class="fa-solid fa-language"></i>
+                                <span>ترجمة EN</span>
+                                <span>🇬🇧</span>
+                            </button>
+                        </label>
                         <textarea id="edit_answer_ar" name="answer_ar" class="form-control" rows="4" required></textarea>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label font-bold text-sm">{{ __('Answer (English)') }} <span class="text-danger">*</span></label>
+                        <label class="form-label font-bold text-sm d-flex justify-content-between align-items-center flex-wrap gap-1">
+                            <span>{{ __('Answer (English)') }} <span class="text-danger">*</span></span>
+                            <button type="button" class="faq-v2-translate-btn" data-source="#edit_answer_en" data-target="#edit_answer_ar" data-dir="ar" title="ترجمة تلقائية للعربية">
+                                <i class="fa-solid fa-language"></i>
+                                <span>ترجمة AR</span>
+                                <span>🇸🇦</span>
+                            </button>
+                        </label>
                         <textarea id="edit_answer_en" name="answer_en" class="form-control" rows="4" required></textarea>
                     </div>
 
@@ -389,5 +445,89 @@
             }
         });
     }
+
+    $(document).on('click', '.faq-v2-translate-btn', function () {
+        const $btn = $(this);
+        const $source = $($btn.data('source'));
+        const $target = $($btn.data('target'));
+        const targetLang = $btn.data('dir');
+        const text = ($source.val() || '').trim();
+
+        if (!text) {
+            if (window.Notify && Notify.warning) {
+                Notify.warning(targetLang === 'en' ? 'يرجى كتابة نص للترجمة أولاً' : 'Please type text to translate first');
+            }
+            return;
+        }
+
+        const originalHtml = $btn.html();
+        $btn.prop('disabled', true)
+            .html('<i class="fa-solid fa-spinner fa-spin"></i><span>{{ __("جاري الترجمة") }}</span>');
+
+        $.ajax({
+            url: '{{ route("admin.translate") }}',
+            type: 'POST',
+            data: {
+                text: text,
+                target: targetLang,
+                _token: '{{ csrf_token() }}'
+            },
+            success: function (response) {
+                if (response.success) {
+                    $target.val(response.translated).trigger('change');
+                    $btn.addClass('is-success')
+                        .html('<i class="fa-solid fa-check"></i><span>{{ __("تمت الترجمة") }}</span>');
+                    setTimeout(function () {
+                        $btn.removeClass('is-success').html(originalHtml);
+                    }, 2000);
+                    if (window.Notify && Notify.success) {
+                        Notify.success(targetLang === 'en' ? 'تمت الترجمة بنجاح' : 'Translated successfully');
+                    }
+                } else if (window.Notify && Notify.error) {
+                    Notify.error(response.message || 'Translation failed');
+                }
+            },
+            error: function () {
+                if (window.Notify && Notify.error) {
+                    Notify.error('Translation service error');
+                }
+            },
+            complete: function () {
+                $btn.prop('disabled', false);
+                if (!$btn.hasClass('is-success')) {
+                    $btn.html(originalHtml);
+                }
+            }
+        });
+    });
 </script>
+<style>
+    .faq-v2-translate-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 10px;
+        border: none;
+        border-radius: 20px;
+        background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all 0.2s ease;
+        box-shadow: 0 1px 4px rgba(99, 102, 241, 0.25);
+    }
+    .faq-v2-translate-btn:hover {
+        background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+        transform: translateY(-1px);
+    }
+    .faq-v2-translate-btn.is-success {
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    }
+    .faq-v2-translate-btn:disabled {
+        opacity: 0.75;
+        cursor: wait;
+    }
+</style>
 @endpush
