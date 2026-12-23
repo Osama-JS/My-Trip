@@ -851,14 +851,19 @@
                             </div>
 
                             <div class="row g-3">
-                                <div class="col-md-6">
+                                <div class="col-md-4">
                                     <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'البيئة الفعالة (Active Mode)' : 'Active Mode' }}</label>
                                     <select name="travelopro_active_mode" class="form-select select2-init">
                                         <option value="test" {{ $tpActiveMode === 'test' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'تجريبي (TEST)' : 'TEST Mode' }}</option>
                                         <option value="live" {{ $tpActiveMode === 'live' ? 'selected' : '' }}>{{ app()->getLocale() == 'ar' ? 'إنتاج حقيقي (LIVE)' : 'LIVE Mode' }}</option>
                                     </select>
                                 </div>
-                                <div class="col-md-6">
+                                <div class="col-md-4">
+                                    <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'عنوان IP السيرفر المعتمد (Whitelisted Server IP)' : 'Whitelisted Server IP' }}</label>
+                                    <input type="text" class="form-control text-xs font-mono" dir="ltr" name="travelopro_server_ip" value="{{ \App\Models\Setting::get('travelopro_server_ip', '') }}" placeholder="e.g. 123.45.67.89">
+                                    <div class="form-text" style="font-size: 0.7rem;">{{ app()->getLocale() == 'ar' ? 'يُرسل تلقائياً في كل طلبات الطيران والفنادق بدلاً من IP الزائر.' : 'Sent in all Flight/Hotel API payloads instead of visitor IP.' }}</div>
+                                </div>
+                                <div class="col-md-4">
                                     <label class="form-label font-bold text-xs">{{ app()->getLocale() == 'ar' ? 'مهلة الاتصال بالثواني (Timeout)' : 'Request Timeout (seconds)' }}</label>
                                     <input type="number" min="15" max="300" class="form-control text-xs font-mono" dir="ltr" name="travelopro_timeout" value="{{ $tpLive['timeout'] }}">
                                 </div>

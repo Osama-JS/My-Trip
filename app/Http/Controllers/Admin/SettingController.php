@@ -117,6 +117,7 @@ class SettingController extends Controller implements HasMiddleware
                 'tamara_live_api_token'            => 'nullable|string|max:2000',
                 'tamara_live_notification_key'     => 'nullable|string|max:500',
                 'travelopro_active_mode'           => 'nullable|in:test,live',
+                'travelopro_server_ip'             => 'nullable|ip',
                 'travelopro_timeout'               => 'nullable|integer|min:15|max:300',
                 'travelopro_test_user_id'          => 'nullable|string|max:200',
                 'travelopro_test_password'         => 'nullable|string|max:500',

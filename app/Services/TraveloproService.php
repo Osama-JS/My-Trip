@@ -244,7 +244,7 @@ class TraveloproService
             'user_id'       => $this->userId,
             'user_password' => $this->password,
             'access'        => $this->access,
-            'ip_address'    => request()->ip() ?? '127.0.0.1',
+            'ip_address'    => TraveloproConfig::resolveIpAddress(),
         ];
     }
 

@@ -106,6 +106,26 @@ class TraveloproConfig
         ];
     }
 
+    public static function resolveIpAddress(): string
+    {
+        $configured = trim((string) Setting::get('travelopro_server_ip', ''));
+        if ($configured !== '' && filter_var($configured, FILTER_VALIDATE_IP)) {
+            return $configured;
+        }
+
+        $envIp = trim((string) config('services.travelopro.server_ip', env('TRAVELOPRO_SERVER_IP', '')));
+        if ($envIp !== '' && filter_var($envIp, FILTER_VALIDATE_IP)) {
+            return $envIp;
+        }
+
+        $serverAddr = trim((string) ($_SERVER['SERVER_ADDR'] ?? ''));
+        if ($serverAddr !== '' && filter_var($serverAddr, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            return $serverAddr;
+        }
+
+        return request()->ip() ?? '127.0.0.1';
+    }
+
     public static function hasStoredPassword(string $mode): bool
     {
         $mode = $mode === self::MODE_LIVE ? self::MODE_LIVE : self::MODE_TEST;
