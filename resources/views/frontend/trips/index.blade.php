@@ -635,8 +635,14 @@
 
 @media (max-width: 768px) { 
     .fe-trips-grid-v2.list-view .fe-trip-card { grid-template-columns: 1fr; }
-    .fe-trips-grid-v2 { grid-template-columns: 1fr !important; }
+    .fe-trips-grid-v2 { grid-template-columns: 1fr !important; gap: var(--space-4); }
     .fe-trips-grid-v2.list-view .fe-trip-card-body { padding: var(--space-4); }
+    .trips-empty-state { padding: var(--space-10) var(--space-4); }
+}
+@media (max-width: 480px) {
+    .fe-trips-grid-v2.list-view .fe-trip-card-image { min-height: 190px; }
+    .active-filters-bar { gap: 6px; }
+    .filter-tag { font-size: 0.75rem; padding: 3px 10px; }
 }
 
 /* Empty State */

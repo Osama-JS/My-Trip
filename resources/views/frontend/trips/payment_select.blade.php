@@ -356,6 +356,18 @@
 }
 @media (max-width: 480px) {
     .pay-mini-grid { grid-template-columns: 1fr; }
+    .pay-method,
+    .pay-summary__route,
+    .pay-summary__dates,
+    .pay-summary__amount {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .pay-summary__route,
+    .pay-summary__dates,
+    .pay-summary__amount {
+        padding: 12px;
+    }
 }
 </style>
 

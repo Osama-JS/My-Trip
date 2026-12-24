@@ -89,6 +89,9 @@
         .fe-details-page {
             padding-top: 110px;
             padding-bottom: 80px;
+            overflow-x: clip;
+            width: 100%;
+            max-width: 100%;
         }
 
         .fe-container {
@@ -96,6 +99,7 @@
             max-width: 1320px;
             margin: 0 auto;
             padding: 0 20px;
+            box-sizing: border-box;
         }
 
         /* ─── Hero Header Card ─── */
@@ -476,9 +480,16 @@
         /* ─── Main Two-Column Layout ─── */
         .fe-layout-grid {
             display: grid;
-            grid-template-columns: 1fr 410px;
+            grid-template-columns: minmax(0, 1fr) 410px;
             gap: 30px;
             align-items: start;
+            width: 100%;
+            max-width: 100%;
+        }
+
+        .fe-layout-grid > * {
+            min-width: 0;
+            max-width: 100%;
         }
 
         /* ─── Navigation Tabs ─── */
@@ -561,7 +572,7 @@
         /* ─── Packages Tier Cards in Show ─── */
         .fe-packages-cards-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
             gap: 16px;
             margin-bottom: 20px;
         }
@@ -730,6 +741,9 @@
             position: sticky;
             top: 100px;
             z-index: 20;
+            min-width: 0;
+            width: 100%;
+            max-width: 100%;
         }
 
         .fe-booking-box {
@@ -738,6 +752,17 @@
             border-radius: var(--fe-radius-lg);
             overflow: hidden;
             box-shadow: var(--fe-shadow-md);
+            width: 100%;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+
+        .fe-booking-box select,
+        .fe-booking-box .form-select {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
         }
 
         .fe-booking-box-header {
@@ -780,19 +805,23 @@
         /* Package selector cards */
         .fe-pkg-select-grid {
             display: grid;
-            grid-template-columns: 1fr 1fr;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
             gap: 8px;
             margin-bottom: 16px;
+            width: 100%;
         }
 
         .fe-pkg-select-card {
             border: 2px solid var(--fe-border);
             border-radius: var(--fe-radius-md);
-            padding: 10px;
+            padding: 10px 8px;
             cursor: pointer;
             transition: var(--fe-transition);
             background: #f8fafc;
             text-align: center;
+            min-width: 0;
+            max-width: 100%;
+            overflow: hidden;
         }
 
         .fe-pkg-select-card:hover {
@@ -810,17 +839,17 @@
             font-size: 0.72rem;
             font-weight: 800;
             text-transform: uppercase;
-            margin-bottom: 2px;
+            margin-bottom: 3px;
             color: var(--fe-primary);
         }
 
         .fe-pkg-select-card .card-name {
-            font-size: 0.85rem;
+            font-size: 0.82rem;
             font-weight: 800;
             color: var(--fe-primary-dark);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            white-space: normal;
+            word-break: break-word;
+            line-height: 1.35;
         }
 
         /* Occupancy Pills */
@@ -865,11 +894,14 @@
             overflow: hidden;
             background: #ffffff;
             margin-bottom: 16px;
+            width: 100%;
+            max-width: 100%;
         }
 
         .fe-stepper-btn {
             width: 44px;
             height: 42px;
+            flex-shrink: 0;
             border: none;
             background: #f1f5f9;
             color: var(--fe-primary-dark);
@@ -886,7 +918,9 @@
         }
 
         .fe-stepper-input {
-            flex-grow: 1;
+            flex: 1 1 0%;
+            min-width: 0;
+            width: 100%;
             border: none;
             text-align: center;
             font-size: 1.1rem;
@@ -906,6 +940,8 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
             cursor: pointer;
             transition: var(--fe-transition);
         }
@@ -925,6 +961,8 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
         }
 
         .fe-total-calc-box .label {
@@ -980,27 +1018,48 @@
         /* ─── Responsive Queries ─── */
         @media (max-width: 1100px) {
             .fe-details-page { padding-top: 90px; }
-            .fe-layout-grid { grid-template-columns: 1fr; }
-            .fe-highlights-grid { grid-template-columns: 1fr 1fr; }
+            .fe-layout-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+            .fe-highlights-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
             .fe-sticky-sidebar { position: static; }
         }
         @media (max-width: 768px) {
-            .fe-details-page { padding-top: 85px; }
-            .fe-trip-title { font-size: 1.5rem; }
-            .fe-highlights-grid { grid-template-columns: 1fr; }
-            .fe-inc-exc-grid { grid-template-columns: 1fr; }
+            .fe-details-page { padding-top: 85px; padding-bottom: 110px; }
+            .fe-container { padding: 0 12px; }
+            .fe-trip-header { padding: 16px 14px; }
+            .fe-trip-title { font-size: 1.35rem; }
+            .fe-card-section { padding: 16px 14px; }
+            .fe-card-section-title { font-size: 1.05rem; margin-bottom: 14px; padding-bottom: 10px; }
+            .fe-package-tier-box { padding: 16px; }
+            .fe-inc-card, .fe-exc-card { padding: 16px; }
+            .fe-highlights-grid { grid-template-columns: minmax(0, 1fr); }
+            .fe-inc-exc-grid { grid-template-columns: minmax(0, 1fr); }
             .fe-gallery-main-swiper { height: 240px; }
             .fe-gallery-thumbs-swiper { height: 56px; padding: 6px 8px; }
             .fe-thumb-slide { width: 70px !important; }
+            .fe-tab-nav-btn { padding: 7px 12px; font-size: 0.82rem; }
+            .fe-booking-box-header { padding: 16px; }
+            .fe-booking-price-val { font-size: 1.75rem; }
+            .fe-booking-box-body { padding: 16px 14px; }
+            .fe-pkg-select-grid { grid-template-columns: minmax(0, 1fr); }
+            .fe-total-calc-box { padding: 12px 14px; }
+            .fe-total-calc-box .amount { font-size: 1.3rem; }
         }
         @media (max-width: 480px) {
-            .fe-booking-box-body { padding: 16px; }
-            .fe-pkg-select-grid { grid-template-columns: 1fr; }
-            .fe-occ-pills-grid { grid-template-columns: repeat(2, 1fr); }
-            .fe-tier-price-row { grid-template-columns: 1fr; gap: 8px; }
+            .fe-container { padding: 0 10px; }
+            .fe-trip-header { padding: 14px 12px; border-radius: 16px; }
+            .fe-trip-title { font-size: 1.2rem; line-height: 1.35; }
+            .fe-meta-pill { font-size: 0.76rem; padding: 4px 10px; }
+            .fe-gallery-main-swiper { height: 200px; }
+            .fe-card-section { padding: 14px 12px; border-radius: 16px; }
+            .fe-packages-cards-grid { grid-template-columns: minmax(0, 1fr); }
+            .fe-booking-box-body { padding: 14px 12px; }
+            .fe-pkg-select-grid { grid-template-columns: minmax(0, 1fr); }
+            .fe-occ-pills-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .fe-tier-price-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+            .fe-whatsapp-help-box { margin: 0 12px 12px !important; }
         }
         @media (max-width: 360px) {
-            .fe-occ-pills-grid { grid-template-columns: 1fr; }
+            .fe-occ-pills-grid { grid-template-columns: minmax(0, 1fr); }
         }
     </style>
 @endpush

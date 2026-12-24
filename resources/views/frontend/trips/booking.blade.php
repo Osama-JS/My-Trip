@@ -275,7 +275,7 @@
                                             <i class="fas fa-passport text-primary" style="margin-inline-end: 8px;"></i>{{ __('Extracted Passport Data') }}
                                         </h6>
                                         
-                                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 15px;">
                                             <div>
                                                 <span style="font-size: 0.75rem; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">{{ __('Title') }}</span>
                                                 <div style="font-weight: 600; color: #0f172a; font-size: 0.95rem; margin-top: 2px;" class="ai-display-title-{{ $i }}">---</div>
@@ -890,6 +890,14 @@
         .fe-input-row { grid-template-columns: 1fr; gap: 14px; margin-bottom: 14px; }
         .fe-pax-body { padding: 16px; }
         .fe-form-row .fe-input-group { max-width: 100% !important; }
+    }
+    @media (max-width: 576px) {
+        .fe-guest-auth-inner { flex-direction: column; align-items: flex-start; gap: 14px; }
+        .fe-guest-auth-content { min-width: 0; width: 100%; }
+        .fe-modal-dialog { width: 96%; max-height: 92vh; border-radius: 16px; }
+        .fe-modal-header { padding: 14px 16px; }
+        .fe-modal-footer { padding: 12px 16px; flex-wrap: wrap; }
+        .fe-modal-footer .fe-btn { flex: 1 1 auto; justify-content: center; }
     }
     .readonly-field-1, .readonly-field-2, .readonly-field-3, .readonly-field-4, .readonly-field-5, .readonly-field-6, .readonly-field-7, .readonly-field-8, .readonly-field-9 {
         pointer-events: none !important;
