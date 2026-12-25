@@ -572,16 +572,33 @@ class TripController extends Controller
                 $totalPrice = ($unitPrice * $passengersCount) + $addonsCostTotal;
             }
 
-            // ALWAYS compute insurance server-side when requested (never trust client-supplied insurance_amount)
+            // ALWAYS resolve real Sitata quote server-side when requested (never trust client-supplied insurance_amount)
             $includeInsurance = ($request->get('include_insurance') == '1' || $request->boolean('include_insurance'));
             $insuranceAmount = 0.0;
+            $insuranceQuoteId = null;
             if ($includeInsurance) {
                 try {
                     $insuranceService = app(\App\Services\SitataInsuranceService::class);
-                    $pricing = $insuranceService->calculatePricing(0, max(1, $passengersCount));
-                    $insuranceAmount = max(0.0, floatval($pricing['selling_price'] ?? 0));
-                } catch (\Exception $e) {
+                    $trip->loadMissing(['fromCountry', 'toCountry']);
+                    $bookingDateCarbon = \Carbon\Carbon::parse($request->booking_date ?? $trip->expiry_date ?? now()->addDay());
+                    $paxDobs = array_values(array_filter(array_map(fn($p) => $p['dob'] ?? null, $request->input('passengers', []))));
+                    $resolvedQuote = $insuranceService->resolveQuoteForBooking([
+                        'origin_country'      => $trip->fromCountry?->iso ?: 'SA',
+                        'destination_country' => $trip->toCountry?->iso ?: ($trip->toCountry?->name_en ?: null),
+                        'departure_date'      => $bookingDateCarbon->format('Y-m-d'),
+                        'return_date'         => $bookingDateCarbon->copy()->addDays($trip->duration_days ?: 7)->format('Y-m-d'),
+                        'trip_cost'           => $totalPrice,
+                        'passengers_count'    => max(1, $passengersCount),
+                        'passengers_dobs'     => $paxDobs,
+                        'booking_type'        => 'trip',
+                        'currency'            => 'SAR',
+                        'user_id'             => $user->id,
+                    ], $request->filled('insurance_quote_id') ? (int) $request->input('insurance_quote_id') : null);
+                    $insuranceAmount = max(0.0, floatval($resolvedQuote->selling_price));
+                    $insuranceQuoteId = $resolvedQuote->id;
+                } catch (\Throwable $e) {
                     Log::warning('API Trip insurance server pricing failed: ' . $e->getMessage());
+                    return $this->apiResponse(true, __('Unable to verify travel insurance price with Sitata. Please try again or continue without insurance.'), null, null, 422);
                 }
             }
             $totalPrice += $insuranceAmount;
@@ -594,6 +611,7 @@ class TripController extends Controller
                 'occupancy' => $request->occupancy_type,
                 'tickets_count' => $passengersCount,
                 'total_price' => $totalPrice,
+                'insurance_quote_id' => $insuranceQuoteId,
                 'insurance_amount' => $insuranceAmount,
                 'status' => 'pending',
                 'booking_state' => TripBooking::STATE_AWAITING_PAYMENT,

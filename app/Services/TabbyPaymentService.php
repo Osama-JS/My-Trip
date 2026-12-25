@@ -22,6 +22,26 @@ class TabbyPaymentService implements PaymentGatewayInterface
         $this->merchantCode = $cfg['merchant_code'];
     }
 
+    protected function httpClient(string $token)
+    {
+        $http = Http::timeout(30)
+            ->acceptJson()
+            ->asJson()
+            ->withHeaders(['Expect' => ''])
+            ->withOptions(['curl' => [CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1]])
+            ->withToken($token);
+        if (app()->isLocal()) {
+            $http = $http->withoutVerifying();
+        }
+        return $http;
+    }
+
+    protected function appendQueryParam(string $url, string $key, string $value): string
+    {
+        $separator = str_contains($url, '?') ? '&' : '?';
+        return $url . $separator . rawurlencode($key) . '=' . rawurlencode($value);
+    }
+
     /**
      * Initiate a checkout session.
      * Endpoint: POST /api/v2/checkout
@@ -31,19 +51,27 @@ class TabbyPaymentService implements PaymentGatewayInterface
      */
     public function initiateCheckout(array $data): array
     {
+        if (empty($this->publicKey)) {
+            throw new \Exception('Tabby public key is not configured for the active environment.');
+        }
+
         $payload = $this->preparePayload($data);
 
         Log::info('Tabby Checkout Request', [
             'url' => "{$this->baseUrl}/checkout",
-            'payload' => $payload,
+            'reference_id' => $payload['payment']['order']['reference_id'] ?? null,
+            'amount' => $payload['payment']['amount'] ?? null,
+            'currency' => $payload['payment']['currency'] ?? null,
         ]);
 
-        $response = Http::withToken($this->publicKey)
+        $response = $this->httpClient($this->publicKey)
             ->post("{$this->baseUrl}/checkout", $payload);
 
         Log::info('Tabby Checkout Response', [
             'status' => $response->status(),
-            'body' => $response->json() ?? $response->body(),
+            'session_id' => $response->json('id'),
+            'payment_id' => $response->json('payment.id'),
+            'payment_status' => $response->json('status'),
         ]);
 
         if ($response->successful()) {
@@ -92,7 +120,7 @@ class TabbyPaymentService implements PaymentGatewayInterface
         Log::info("Tabby: Verifying payment {$paymentId}");
 
         // Step 1: Get payment status
-        $response = Http::withToken($this->secretKey)
+        $response = $this->httpClient($this->secretKey)
             ->get("{$this->baseUrl}/payments/{$paymentId}");
 
         if (!$response->successful()) {
@@ -144,7 +172,7 @@ class TabbyPaymentService implements PaymentGatewayInterface
 
         Log::info("Tabby: Capturing payment {$paymentId}", ['payload' => $capturePayload]);
 
-        $response = Http::withToken($this->secretKey)
+        $response = $this->httpClient($this->secretKey)
             ->post("{$this->baseUrl}/payments/{$paymentId}/captures", $capturePayload);
 
         if ($response->successful()) {
@@ -232,9 +260,9 @@ class TabbyPaymentService implements PaymentGatewayInterface
             'lang' => app()->getLocale() === 'ar' ? 'ar' : 'en',
             'merchant_code' => $this->merchantCode,
             'merchant_urls' => [
-                'success' => $data['callback_url'] . '?status=success',
-                'cancel' => $data['callback_url'] . '?status=cancel',
-                'failure' => $data['callback_url'] . '?status=failure',
+                'success' => $this->appendQueryParam((string) $data['callback_url'], 'status', 'success'),
+                'cancel' => $this->appendQueryParam((string) $data['callback_url'], 'status', 'cancel'),
+                'failure' => $this->appendQueryParam((string) $data['callback_url'], 'status', 'failure'),
             ],
         ];
     }

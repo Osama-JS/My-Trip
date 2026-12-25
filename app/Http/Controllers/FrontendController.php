@@ -806,27 +806,51 @@ class FrontendController extends Controller
         $initialStatus = 'pending';
 
         try {
-            // ALWAYS compute insurance server-side when selected (never trust client-supplied insurance_amount)
-            $includeInsurance = ($request->get('include_insurance') == '1');
-            $insuranceAmount = 0.0;
-            if ($includeInsurance) {
-                try {
-                    $insuranceService = app(\App\Services\SitataInsuranceService::class);
-                    $paxCount = max(1, (int) $request->get('adults', 1) + (int) $request->get('childs', 0));
-                    $pricing = $insuranceService->calculatePricing(0, $paxCount);
-                    $insuranceAmount = max(0.0, floatval($pricing['selling_price'] ?? 0));
-                } catch (\Exception $e) {
-                    Log::warning('Hotel insurance server pricing failed: ' . $e->getMessage());
-                    return back()->with('error', __('Unable to verify travel insurance price. Please try again.'))->withInput();
-                }
-            }
-
             $baseTotal = $authoritativeHotelBase !== null
                 ? $authoritativeHotelBase
                 : floatval($request->get('total_amount', 0));
 
             if ($baseTotal <= 0) {
                 return back()->with('error', __('Invalid hotel room price. Please search again.'))->withInput();
+            }
+
+            // ALWAYS resolve real Sitata quote server-side when selected (never trust client insurance_amount)
+            $includeInsurance = ($request->get('include_insurance') == '1');
+            $insuranceAmount = 0.0;
+            $insuranceQuoteId = null;
+            if ($includeInsurance) {
+                if (!$request->boolean('insurance_consent')) {
+                    return back()->with('error', __('Please review and accept the travel insurance disclaimer and policy documents before continuing.'))->withInput();
+                }
+                try {
+                    $insuranceService = app(\App\Services\SitataInsuranceService::class);
+                    $paxCount = max(1, (int) $request->get('adults', 1) + (int) $request->get('childs', 0));
+                    $guestDobs = [];
+                    foreach (($paxDetails ?? []) as $roomItem) {
+                        foreach (($roomItem['pax'] ?? []) as $gp) {
+                            if (!empty($gp['dob'])) {
+                                $guestDobs[] = $gp['dob'];
+                            }
+                        }
+                    }
+                    $resolvedQuote = $insuranceService->resolveQuoteForBooking([
+                        'origin_country'      => 'SA',
+                        'destination_country' => $request->get('countryCode') ?: ($request->get('countryName') ?: $request->get('cityName')),
+                        'departure_date'      => $request->get('checkIn'),
+                        'return_date'         => $request->get('checkOut'),
+                        'trip_cost'           => $baseTotal,
+                        'passengers_count'    => $paxCount,
+                        'passengers_dobs'     => $guestDobs,
+                        'booking_type'        => 'hotel',
+                        'currency'            => $request->get('currency', 'SAR'),
+                        'user_id'             => auth()->id(),
+                    ], $request->filled('insurance_quote_id') ? (int) $request->input('insurance_quote_id') : null);
+                    $insuranceAmount = max(0.0, floatval($resolvedQuote->selling_price));
+                    $insuranceQuoteId = $resolvedQuote->id;
+                } catch (\Throwable $e) {
+                    Log::warning('Hotel insurance server pricing failed: ' . $e->getMessage());
+                    return back()->with('error', __('Unable to verify travel insurance price with Sitata. Please try again or continue without insurance.'))->withInput();
+                }
             }
 
             $finalTotal = $baseTotal + $insuranceAmount;
@@ -843,6 +867,7 @@ class FrontendController extends Controller
                 'adults'      => (int) $request->get('adults', 1),
                 'childs'      => (int) $request->get('childs', 0),
                 'total_price' => $finalTotal,
+                'insurance_quote_id' => $insuranceQuoteId,
                 'insurance_amount' => $insuranceAmount,
                 'currency'    => $request->get('currency', 'SAR'),
                 'status'      => $initialStatus,
@@ -1485,6 +1510,14 @@ class FrontendController extends Controller
             return back()->with('error', $msg)->withInput();
         }
 
+        // Sitata compliance: affirmative acceptance of disclaimer & policy documents before booking with insurance
+        if ($request->get('include_insurance') == '1' && !$request->boolean('insurance_consent')) {
+            $msg = app()->getLocale() == 'ar'
+                ? 'يرجى مراجعة إخلاء المسؤولية ومستندات وثيقة التأمين والموافقة عليها قبل المتابعة.'
+                : 'Please review and accept the travel insurance disclaimer and policy documents before continuing.';
+            return back()->with('error', $msg)->withInput();
+        }
+
         // Sanitize phone and sync with user profile if previously missing/invalid
         $cleanedFlightPhone = preg_replace('/[^\+0-9]/', '', $customerPhone);
         if (auth()->check()) {
@@ -1687,22 +1720,9 @@ class FrontendController extends Controller
             return back()->with('error', $userFriendlyMsg)->withInput();
         }
 
-        // 1. ALWAYS calculate insurance amount server-side when selected (never trust client-supplied insurance_amount)
-        $includeInsurance = ($request->get('include_insurance') == '1');
-        $insuranceAmount = 0.0;
-        if ($includeInsurance) {
-            try {
-                $insuranceService = app(\App\Services\SitataInsuranceService::class);
-                $paxCount = max(1, count($request->input('passengers', [])));
-                $pricing = $insuranceService->calculatePricing(0, $paxCount);
-                $insuranceAmount = max(0.0, floatval($pricing['selling_price'] ?? 0));
-            } catch (\Exception $e) {
-                Log::warning('Flight insurance server pricing failed: ' . $e->getMessage());
-            }
-        }
-
-        // 2. Lock flight base fare against server-validated cache (prevent client total_amount tampering)
+        // 1. Lock flight base fare against server-validated cache (prevent client total_amount tampering)
         $submittedTotal = floatval($request->get('total_amount'));
+        $submittedInsHint = max(0.0, floatval($request->get('insurance_amount', 0)));
         $flightSessionId = (string) ($request->get('flight_session_id') ?? $request->get('session_id') ?? '');
         $fareSourceCode = (string) ($request->get('fare_source_code') ?? '');
         $verifiedFlightFare = null;
@@ -1714,15 +1734,46 @@ class FrontendController extends Controller
             }
         }
 
+        $submittedFlightFare = max(0, $submittedTotal - $submittedInsHint);
+        $flightFare = $verifiedFlightFare !== null
+            ? max($verifiedFlightFare, $submittedFlightFare)
+            : $submittedFlightFare;
+
+        // 2. ALWAYS resolve real Sitata insurance quote server-side when selected (never trust client insurance_amount)
+        $includeInsurance = ($request->get('include_insurance') == '1');
+        $insuranceAmount = 0.0;
+        $insuranceQuoteId = null;
+        if ($includeInsurance && $request->boolean('insurance_consent')) {
+            try {
+                $insuranceService = app(\App\Services\SitataInsuranceService::class);
+                $rawPassengers = $request->input('passengers', []);
+                $paxCount = max(1, count($rawPassengers));
+                $paxDobs = array_values(array_filter(array_map(fn($p) => $p['dob'] ?? null, $rawPassengers)));
+                $resolvedQuote = $insuranceService->resolveQuoteForBooking([
+                    'origin_country'      => $request->get('from') ?: 'SA',
+                    'destination_country' => $request->get('to'),
+                    'departure_date'      => $request->get('departDate'),
+                    'return_date'         => $request->get('returnDate'),
+                    'trip_cost'           => $flightFare,
+                    'passengers_count'    => $paxCount,
+                    'passengers_dobs'     => $paxDobs,
+                    'booking_type'        => 'flight',
+                    'currency'            => 'SAR',
+                    'user_id'             => auth()->id(),
+                ], $request->filled('insurance_quote_id') ? (int) $request->input('insurance_quote_id') : null);
+                $insuranceAmount = max(0.0, floatval($resolvedQuote->selling_price));
+                $insuranceQuoteId = $resolvedQuote->id;
+            } catch (\Throwable $e) {
+                Log::warning('Flight insurance server pricing failed (continuing booking without insurance): ' . $e->getMessage());
+                $insuranceAmount = 0.0;
+                $insuranceQuoteId = null;
+            }
+        }
+
         // Calculate Profit Margin
         $margin = floatval(\App\Models\Setting::get('flight_margin', 0));
         $marginType = \App\Models\Setting::get('flight_margin_type', 'percentage');
 
-        // Use authoritative fare as a floor (allows optional paid ancillaries/seats above base fare, prevents lowering below verified fare)
-        $submittedFlightFare = max(0, $submittedTotal - $insuranceAmount);
-        $flightFare = $verifiedFlightFare !== null
-            ? max($verifiedFlightFare, $submittedFlightFare)
-            : $submittedFlightFare;
         $totalAmount = $flightFare + $insuranceAmount;
         $providerPrice = $flightFare;
         
@@ -1747,6 +1798,7 @@ class FrontendController extends Controller
                 'total_amount' => $totalAmount,
                 'provider_price' => $providerPrice,
                 'platform_profit' => $profit,
+                'insurance_quote_id' => $insuranceQuoteId,
                 'insurance_amount' => $insuranceAmount,
                 'currency' => 'SAR',
                 'contact_email' => $request->get('customerEmail'),
@@ -2224,6 +2276,40 @@ class FrontendController extends Controller
 
         $providerPrice = max(0, $totalPrice - $platformProfit);
 
+        // Travel Insurance (real Sitata API quote, opt-in with mandatory consent)
+        $includeInsurance = ($request->get('include_insurance') == '1');
+        $insuranceAmount = 0.0;
+        $insuranceQuoteId = null;
+        $bookingDateCarbon = \Carbon\Carbon::parse($request->booking_date ?? $trip->expiry_date ?? now()->addDay());
+        if ($includeInsurance) {
+            if (!$request->boolean('insurance_consent')) {
+                return back()->with('error', __('Please review and accept the travel insurance disclaimer and policy documents before continuing.'))->withInput();
+            }
+            try {
+                $insuranceService = app(\App\Services\SitataInsuranceService::class);
+                $paxDobs = array_values(array_filter(array_map(fn($p) => $p['dob'] ?? null, $request->input('passengers', []))));
+                $trip->loadMissing(['fromCountry', 'toCountry']);
+                $resolvedQuote = $insuranceService->resolveQuoteForBooking([
+                    'origin_country'      => $trip->fromCountry?->iso ?: 'SA',
+                    'destination_country' => $trip->toCountry?->iso ?: ($trip->toCountry?->name_en ?: null),
+                    'departure_date'      => $bookingDateCarbon->format('Y-m-d'),
+                    'return_date'         => $bookingDateCarbon->copy()->addDays($trip->duration_days ?: 7)->format('Y-m-d'),
+                    'trip_cost'           => $totalPrice,
+                    'passengers_count'    => $ticketsCount,
+                    'passengers_dobs'     => $paxDobs,
+                    'booking_type'        => 'trip',
+                    'currency'            => 'SAR',
+                    'user_id'             => auth()->id(),
+                ], $request->filled('insurance_quote_id') ? (int) $request->input('insurance_quote_id') : null);
+                $insuranceAmount = max(0.0, floatval($resolvedQuote->selling_price));
+                $insuranceQuoteId = $resolvedQuote->id;
+                $totalPrice += $insuranceAmount;
+            } catch (\Throwable $e) {
+                Log::warning('Trip insurance server pricing failed: ' . $e->getMessage());
+                return back()->with('error', __('Unable to verify travel insurance price with Sitata. Please try again or continue without insurance.'))->withInput();
+            }
+        }
+
         try {
             $booking = \Illuminate\Support\Facades\DB::transaction(function () use (
                 $trip,
@@ -2235,7 +2321,9 @@ class FrontendController extends Controller
                 $platformProfit,
                 $providerPrice,
                 $ticketsCount,
-                $addonsSnapshot
+                $addonsSnapshot,
+                $insuranceAmount,
+                $insuranceQuoteId
             ) {
                 $lockedTrip = Trip::where('id', $trip->id)->lockForUpdate()->firstOrFail();
                 if ($lockedTrip->tickets !== null && $lockedTrip->tickets > 0 && $lockedTrip->tickets < $ticketsCount) {
@@ -2256,6 +2344,8 @@ class FrontendController extends Controller
                     'commission_value' => $commVal,
                     'platform_profit' => $platformProfit,
                     'provider_price' => $providerPrice,
+                    'insurance_quote_id' => $insuranceQuoteId,
+                    'insurance_amount' => $insuranceAmount,
                     'booking_date' => $request->booking_date ?? $lockedTrip->expiry_date ?? now()->addDay(),
                     'tickets_count' => $ticketsCount,
                     'notes' => $request->notes,

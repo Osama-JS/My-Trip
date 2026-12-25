@@ -33,8 +33,17 @@ class WebPaymentController extends Controller
     {
         $booking = Booking::where('user_id', auth()->id())->findOrFail($bookingId);
 
-        if ($booking->status === 'paid') {
+        if (in_array($booking->status, ['paid', 'confirmed'], true)) {
             return redirect()->route('dashboard')->with('success', __('Booking is already paid.'));
+        }
+
+        if ($booking->status === 'cancelled') {
+            return redirect()->route('dashboard')->with('error', __('Cannot pay for a cancelled booking.'));
+        }
+
+        if ($booking->ticketing_time_limit && now()->greaterThan($booking->ticketing_time_limit)) {
+            $booking->update(['status' => 'cancelled']);
+            return redirect()->route('dashboard')->with('error', __('Payment time limit has expired.'));
         }
 
         return view('payment.checkout', compact('booking'));
@@ -49,7 +58,26 @@ class WebPaymentController extends Controller
             'payment_method' => 'required|in:visa_master,mada,apple_pay,tabby,tamara',
         ]);
 
+        $method = $request->payment_method;
+        if (!\App\Helpers\PaymentHelper::isMethodEnabled($method, 'flight')) {
+            return back()->with('error', __('طريقة الدفع المختارة غير متاحة حالياً.'));
+        }
+
         $booking = Booking::where('user_id', auth()->id())->findOrFail($bookingId);
+
+        if (in_array($booking->status, ['paid', 'confirmed'], true)) {
+            return redirect()->route('dashboard')->with('success', __('Booking is already paid.'));
+        }
+
+        if ($booking->status === 'cancelled') {
+            return redirect()->route('dashboard')->with('error', __('Cannot pay for a cancelled booking.'));
+        }
+
+        if ($booking->ticketing_time_limit && now()->greaterThan($booking->ticketing_time_limit)) {
+            $booking->update(['status' => 'cancelled']);
+            return redirect()->route('dashboard')->with('error', __('Payment time limit has expired.'));
+        }
+
         $user = auth()->user();
 
         try {
@@ -60,14 +88,11 @@ class WebPaymentController extends Controller
                 'customer_email' => $user->email ?? 'guest@example.com',
                 'customer_phone' => $user->phone ?? '966500000000',
                 'order_id' => $booking->booking_reference ?? 'ORD-' . $booking->id,
-                'callback_url' => route('payment.callback.web'),
+                'callback_url' => route('payment.callback.web', ['gateway' => $method]),
                 'description' => 'Payment for Booking #' . $booking->booking_reference,
-                // Add address/city from booking details if available
-                'city' => 'Riyadh',
-                'address' => 'Test Address',
+                'city' => $user->city ?? 'Riyadh',
+                'address' => $user->address ?? 'Saudi Arabia',
             ];
-
-            $method = $request->payment_method;
 
             if ($method === 'tabby') {
                 $response = $this->tabbyService->initiateCheckout($data);
@@ -98,7 +123,7 @@ class WebPaymentController extends Controller
                 return view('payment.hyperpay', [
                     'checkoutId' => $result['id'],
                     'paymentBrand' => strtoupper($method) == 'VISA_MASTER' ? 'VISA' : strtoupper($method), // Adjust based on HyperPay docs
-                    'shopperResultUrl' => route('payment.callback.web')
+                    'shopperResultUrl' => route('payment.callback.web', ['gateway' => 'hyperpay'])
                 ]);
             }
 
@@ -147,19 +172,25 @@ class WebPaymentController extends Controller
                  $result = $this->tabbyService->verifyPayment($request->payment_id);
                  if (in_array($result['status'] ?? '', ['authorized', 'closed'], true)) {
                      $paid = isset($result['amount']) ? (float) $result['amount'] : null;
-                     $success = $this->updateBookingStatus($result['order']['reference_id'] ?? null, (string) $request->payment_id, 'tabby', $paid);
+                     $curr = $result['currency'] ?? null;
+                     $success = $this->updateBookingStatus($result['order']['reference_id'] ?? null, (string) $request->payment_id, 'tabby', $paid, $curr);
                  }
              } elseif ($gateway === 'tamara' && $request->order_id) {
                  $result = $this->tamaraService->verifyPayment($request->order_id);
                  if (in_array($result['status'] ?? '', ['authorised', 'fully_captured'], true)) {
-                     $paid = isset($result['total_amount']['amount']) ? (float) $result['total_amount']['amount'] : null;
-                     $success = $this->updateBookingStatus($result['order_reference_id'] ?? null, (string) $request->order_id, 'tamara', $paid);
+                     $paid = isset($result['authorized_amount']['amount'])
+                         ? (float) $result['authorized_amount']['amount']
+                         : (isset($result['total_amount']['amount']) ? (float) $result['total_amount']['amount'] : null);
+                     $curr = $result['authorized_amount']['currency']
+                         ?? ($result['total_amount']['currency'] ?? null);
+                     $success = $this->updateBookingStatus($result['order_reference_id'] ?? null, (string) $request->order_id, 'tamara', $paid, $curr);
                  }
              } elseif ($gateway === 'hyperpay' && $request->id) {
                  $result = $this->hyperPayService->getPaymentStatus($request->id, 'visa_master');
                  if ($this->hyperPayService->isSuccessful($result['result']['code'] ?? '')) {
                      $paid = isset($result['amount']) ? (float) $result['amount'] : null;
-                     $success = $this->updateBookingStatus($result['merchantTransactionId'] ?? null, (string) $request->id, 'hyperpay', $paid);
+                     $curr = $result['currency'] ?? null;
+                     $success = $this->updateBookingStatus($result['merchantTransactionId'] ?? null, (string) $request->id, 'hyperpay', $paid, $curr);
                  }
              }
 
@@ -175,25 +206,31 @@ class WebPaymentController extends Controller
          }
     }
 
-    protected function updateBookingStatus(?string $bookingRef, string $transactionId, string $gateway, ?float $paidAmount): bool
+    protected function updateBookingStatus(?string $bookingRef, string $transactionId, string $gateway, ?float $paidAmount, ?string $paidCurrency = null): bool
     {
         if (!$bookingRef) {
             return false;
         }
 
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($bookingRef, $transactionId, $gateway, $paidAmount) {
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($bookingRef, $transactionId, $gateway, $paidAmount, $paidCurrency) {
             $booking = Booking::where('booking_reference', $bookingRef)
                 ->where('user_id', auth()->id())
                 ->lockForUpdate()
                 ->first();
 
-            if (!$booking) {
+            if (!$booking || $booking->status === 'cancelled') {
+                return false;
+            }
+
+            $expectedCurrency = strtoupper((string) ($booking->currency ?? 'SAR'));
+            if ($paidCurrency !== null && $paidCurrency !== '' && strtoupper($paidCurrency) !== $expectedCurrency) {
+                Log::alert("WebPaymentController currency mismatch blocked for Booking #{$booking->id}");
                 return false;
             }
 
             $expected = (float) ($booking->total_amount ?? 0);
-            if ($paidAmount !== null && $expected > 0 && ($paidAmount + 0.10) < $expected) {
-                Log::alert("WebPaymentController underpayment blocked for Booking #{$booking->id}", [
+            if ($expected > 0 && ($paidAmount === null || ($paidAmount + 0.10) < $expected)) {
+                Log::alert("WebPaymentController underpayment or missing amount blocked for Booking #{$booking->id}", [
                     'expected' => $expected,
                     'paid' => $paidAmount,
                     'tx' => $transactionId,

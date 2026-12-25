@@ -70,6 +70,10 @@ Route::middleware('throttle:otp-verify')->group(function () {
 Route::get('/webhooks/whatsapp', [\App\Http\Controllers\Api\WebhookController::class, 'verifyAutomize'])->middleware('throttle:webhook');
 Route::post('/webhooks/whatsapp', [\App\Http\Controllers\Api\WebhookController::class, 'handleAutomize'])->middleware('throttle:webhook');
 
+// Signed Payment Gateway Webhooks (server-to-server fallback when customer closes browser early)
+Route::post('/webhooks/tamara', [\App\Http\Controllers\Api\PaymentWebhookController::class, 'handleTamara'])->middleware('throttle:webhook')->name('webhooks.tamara');
+Route::post('/webhooks/tabby', [\App\Http\Controllers\Api\PaymentWebhookController::class, 'handleTabby'])->middleware('throttle:webhook')->name('webhooks.tabby');
+
 Route::get('/payment/callback', [PaymentController::class, 'handleCallback'])->name('payment.callback');
 
 // Flight Routes (Rate Limited & Operations Lock)

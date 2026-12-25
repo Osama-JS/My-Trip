@@ -26,7 +26,7 @@ class InsuranceApiController extends Controller
      */
     public function getQuote(Request $request)
     {
-        if (Setting::get('insurance_enabled', '1') !== '1') {
+        if (!\App\Services\SitataConfig::isEnabled()) {
             return response()->json([
                 'success' => false,
                 'message' => __('Insurance service is currently disabled.'),
@@ -36,19 +36,24 @@ class InsuranceApiController extends Controller
         $validated = $request->validate([
             'destination_country' => 'nullable|string|max:100',
             'origin_country'      => 'nullable|string|max:100',
+            'region_code'         => 'nullable|string|max:20',
             'departure_date'      => 'nullable|date',
             'return_date'         => 'nullable|date',
             'trip_cost'           => 'nullable|numeric|min:0',
             'passengers_count'    => 'nullable|integer|min:1|max:20',
-            'coverage_type'       => 'nullable|string|in:basic,comprehensive,schengen,vip',
+            'passengers_ages'     => 'nullable|array|max:20',
+            'passengers_ages.*'   => 'nullable|integer|min:0|max:100',
+            'passengers_dobs'     => 'nullable|array|max:20',
+            'passengers_dobs.*'   => 'nullable|date',
+            'product_identifier'  => 'nullable|string|max:120',
             'booking_type'        => 'nullable|string|in:flight,trip,hotel,standalone',
             'currency'            => 'nullable|string|max:10',
         ]);
 
         try {
             $quote = $this->insuranceService->getQuote($validated);
-            return response()->json($quote);
-        } catch (\Exception $e) {
+            return response()->json($quote, !empty($quote['success']) ? 200 : 422);
+        } catch (\Throwable $e) {
             Log::error('API Insurance Quote Error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
@@ -98,9 +103,10 @@ class InsuranceApiController extends Controller
         $pdfDownloadUrl = $policy->pdf_path ? InvoiceService::signedDownloadUrl($policy->pdf_path) : null;
 
         return response()->json([
-            'success' => true,
-            'policy' => $policy,
-            'pdf_url' => $pdfDownloadUrl,
+            'success'            => true,
+            'policy'             => $policy,
+            'pdf_url'            => $pdfDownloadUrl,
+            'official_documents' => $policy->official_documents,
         ]);
     }
 }

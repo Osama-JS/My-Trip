@@ -30,6 +30,7 @@ class Booking extends Model
         'provider_price',
         'platform_profit',
         'insurance_policy_id',
+        'insurance_quote_id',
         'insurance_amount',
         'ticketing_time_limit',
         'cancellation_fee',
@@ -79,6 +80,11 @@ class Booking extends Model
     public function insurancePolicy(): HasOne
     {
         return $this->hasOne(InsurancePolicy::class, 'booking_id');
+    }
+
+    public function insuranceQuote(): BelongsTo
+    {
+        return $this->belongsTo(InsuranceQuote::class, 'insurance_quote_id');
     }
 }
 

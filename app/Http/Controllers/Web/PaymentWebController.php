@@ -68,6 +68,20 @@ class PaymentWebController extends Controller
                 return redirect()->route('payments.web.success', ['booking_id' => $booking->id, 'type' => $type]);
             }
 
+            if ($booking->status === 'cancelled') {
+                return redirect()->route('payments.web.failure', [
+                    'error' => __('لا يمكن إتمام الدفع لحجز ملغي أو منتهي الصلاحية. يرجى إعادة الحجز من جديد.'),
+                    'source' => $request->source,
+                ]);
+            }
+
+            if (!\App\Helpers\PaymentHelper::isMethodEnabled((string) $method, $type)) {
+                return redirect()->route('payments.web.failure', [
+                    'error' => __('طريقة الدفع المختارة غير متاحة حالياً.'),
+                    'source' => $request->source,
+                ]);
+            }
+
             // [STRICT] Hotel Expiry Check: Cannot pay for hotel bookings older than 10 minutes
             if ($type === 'hotel' && $booking->status === 'pending' && $booking->created_at->diffInMinutes(now()) >= 10) {
                 $booking->update(['status' => 'cancelled']);
@@ -218,6 +232,38 @@ class PaymentWebController extends Controller
                 return response()->json(['error' => true, 'message' => __('Unauthorized access to this booking.')], 403);
             }
 
+            $method = $request->input('method');
+
+            if (!\App\Helpers\PaymentHelper::isMethodEnabled((string) $method, $type)) {
+                return response()->json([
+                    'error' => true,
+                    'message' => __('طريقة الدفع المختارة غير متاحة حالياً.')
+                ], 403);
+            }
+
+            if (in_array($booking->status, ['paid', 'confirmed'], true)) {
+                return response()->json([
+                    'error' => true,
+                    'message' => __('هذا الحجز مدفوع ومؤكد بالفعل.')
+                ], 400);
+            }
+
+            if ($booking->status === 'cancelled') {
+                return response()->json([
+                    'error' => true,
+                    'message' => __('لا يمكن الدفع لحجز ملغي أو منتهي الصلاحية. يرجى إعادة الحجز من جديد.')
+                ], 400);
+            }
+
+            // [STRICT] Hotel Expiry Check: Cannot initiate payment for hotel bookings older than 10 minutes
+            if ($type === 'hotel' && $booking->status === 'pending' && $booking->created_at && $booking->created_at->diffInMinutes(now()) >= 10) {
+                $booking->update(['status' => 'cancelled']);
+                return response()->json([
+                    'error' => true,
+                    'message' => __('تنتهي صلاحية حجز الفندق بعد 10 دقائق من إنشائه. يرجى البحث والحجز من جديد. (Session Expired)')
+                ], 403);
+            }
+
             // [STRICT] Flight Expiry Check: Cannot initiate payment if expired
             if ($type === 'flight' && $booking->status === 'pending' && $booking->ticketing_time_limit && now()->greaterThan($booking->ticketing_time_limit)) {
                 $booking->update(['status' => 'cancelled']);
@@ -227,7 +273,6 @@ class PaymentWebController extends Controller
                 ], 403);
             }
 
-            $method = $request->input('method');
             $user = $booking->user;
 
             // Simulation mode ONLY when PAYMENT_SIMULATION=true AND non-production environment
@@ -310,7 +355,8 @@ class PaymentWebController extends Controller
             'callback_url' => route('payments.web.callback', [
                 'payment_type' => 'tabby',
                 'source' => $request->source,
-                'type' => $type
+                'type' => $type,
+                'booking_id' => $booking->id,
             ]),
             'items' => [
                 [
@@ -415,7 +461,11 @@ class PaymentWebController extends Controller
 
                 if (in_array($status, ['authorised', 'fully_captured'], true)) {
                     $gatewayRef = $result['order_reference_id'] ?? null;
-                    $paidAmount = isset($result['total_amount']['amount']) ? (float) $result['total_amount']['amount'] : null;
+                    $paidAmount = isset($result['authorized_amount']['amount'])
+                        ? (float) $result['authorized_amount']['amount']
+                        : (isset($result['total_amount']['amount']) ? (float) $result['total_amount']['amount'] : null);
+                    $paidCurrency = $result['authorized_amount']['currency']
+                        ?? ($result['total_amount']['currency'] ?? null);
 
                     return $this->completeVerifiedPayment(
                         $request,
@@ -424,6 +474,7 @@ class PaymentWebController extends Controller
                         (string) $orderId,
                         $gatewayRef,
                         $paidAmount,
+                        $paidCurrency,
                         $result,
                         $status,
                         $type
@@ -448,6 +499,7 @@ class PaymentWebController extends Controller
                 if (in_array($status, ['authorized', 'closed'], true)) {
                     $gatewayRef = $result['order']['reference_id'] ?? null;
                     $paidAmount = isset($result['amount']) ? (float) $result['amount'] : null;
+                    $paidCurrency = $result['currency'] ?? null;
 
                     return $this->completeVerifiedPayment(
                         $request,
@@ -456,6 +508,7 @@ class PaymentWebController extends Controller
                         (string) $paymentId,
                         $gatewayRef,
                         $paidAmount,
+                        $paidCurrency,
                         $result,
                         $status,
                         $type
@@ -479,6 +532,7 @@ class PaymentWebController extends Controller
                 if (in_array($status, ['CAPTURED', 'AUTHORIZED'], true)) {
                     $gatewayRef = $result['metadata']['order_id'] ?? ($result['reference']['order'] ?? null);
                     $paidAmount = isset($result['amount']) ? (float) $result['amount'] : null;
+                    $paidCurrency = $result['currency'] ?? null;
 
                     return $this->completeVerifiedPayment(
                         $request,
@@ -487,6 +541,7 @@ class PaymentWebController extends Controller
                         (string) $paymentId,
                         $gatewayRef,
                         $paidAmount,
+                        $paidCurrency,
                         $result,
                         $status,
                         $type
@@ -516,6 +571,7 @@ class PaymentWebController extends Controller
             if ($isSuccess) {
                 $gatewayRef = $result['merchantTransactionId'] ?? null;
                 $paidAmount = isset($result['amount']) ? (float) $result['amount'] : null;
+                $paidCurrency = $result['currency'] ?? null;
 
                 return $this->completeVerifiedPayment(
                     $request,
@@ -524,6 +580,7 @@ class PaymentWebController extends Controller
                     (string) $checkoutId,
                     $gatewayRef,
                     $paidAmount,
+                    $paidCurrency,
                     $result,
                     $code,
                     $type
@@ -551,6 +608,7 @@ class PaymentWebController extends Controller
         string $transactionId,
         ?string $gatewayOrderRef,
         ?float $paidAmount,
+        ?string $paidCurrency,
         array $gatewayResponse,
         string $gatewayStatus,
         string $fallbackType
@@ -600,13 +658,28 @@ class PaymentWebController extends Controller
             ], 403);
         }
 
-        // 3. Verify gateway paid amount matches expected DB booking amount (0.10 SAR rounding tolerance)
+        // 3. Verify gateway paid amount & currency match expected DB booking total (0.10 SAR rounding tolerance)
         $expectedAmount = (float) ($resolvedType === 'flight'
             ? ($booking->total_amount ?? 0)
             : ($booking->total_price ?? $booking->total_amount ?? 0));
+        $expectedCurrency = strtoupper((string) ($booking->currency ?? 'SAR'));
 
-        if ($paidAmount !== null && $expectedAmount > 0 && ($paidAmount + 0.10) < $expectedAmount) {
-            Log::alert("Security: Payment underpayment blocked!", [
+        if ($paidCurrency !== null && $paidCurrency !== '' && strtoupper($paidCurrency) !== $expectedCurrency) {
+            Log::alert("Security: Payment currency mismatch blocked!", [
+                'transaction_id' => $transactionId,
+                'booking_id' => $booking->id,
+                'booking_type' => $resolvedType,
+                'expected_currency' => $expectedCurrency,
+                'paid_currency' => $paidCurrency,
+            ]);
+            return response()->json([
+                'error' => true,
+                'message' => __('Payment currency does not match booking currency.')
+            ], 400);
+        }
+
+        if ($expectedAmount > 0 && ($paidAmount === null || ($paidAmount + 0.10) < $expectedAmount)) {
+            Log::alert("Security: Payment amount missing or underpayment blocked!", [
                 'transaction_id' => $transactionId,
                 'booking_id' => $booking->id,
                 'booking_type' => $resolvedType,
@@ -633,6 +706,7 @@ class PaymentWebController extends Controller
                 $method,
                 $paidAmount,
                 $expectedAmount,
+                $expectedCurrency,
                 $gatewayResponse,
                 &$shouldFinalize
             ) {
@@ -642,6 +716,11 @@ class PaymentWebController extends Controller
                 }
 
                 $lockedBooking = $modelClass::where('id', $booking->id)->lockForUpdate()->firstOrFail();
+
+                if ($lockedBooking->status === 'cancelled' && (!$lockedPayment || $lockedPayment->status !== 'paid')) {
+                    Log::alert("Security: Payment callback received for CANCELLED {$resolvedType} Booking #{$lockedBooking->id}. Tx: {$transactionId}");
+                    throw new \RuntimeException('BOOKING_CANCELLED');
+                }
 
                 $alreadyPaid = ($lockedPayment && $lockedPayment->status === 'paid')
                     || in_array($lockedBooking->status, ['paid', 'confirmed'], true);
@@ -656,7 +735,7 @@ class PaymentWebController extends Controller
                         'payment_gateway' => $gateway,
                         'payment_method' => $method,
                         'amount' => $paidAmount ?? $expectedAmount,
-                        'currency' => $lockedBooking->currency ?? 'SAR',
+                        'currency' => $expectedCurrency,
                         'status' => 'paid',
                         'raw_response' => $gatewayResponse,
                     ]
@@ -678,11 +757,16 @@ class PaymentWebController extends Controller
             if ($e->getMessage() === 'PAYMENT_REPLAY_MISMATCH') {
                 return response()->json(['error' => true, 'message' => __('Transaction already used for another booking.')], 403);
             }
+            if ($e->getMessage() === 'BOOKING_CANCELLED') {
+                return response()->json(['error' => true, 'message' => __('Cannot confirm payment for a cancelled booking. Please contact support.')], 409);
+            }
             throw $e;
         }
 
-        // Remember checkout session so subsequent GET /payments/success renders cleanly
-        $this->rememberCheckoutSession($booking, $resolvedType);
+        // Only bind checkout session on genuine first-time finalization or already-authorized caller
+        if ($shouldFinalize || $this->authorizeCheckoutAccess($request, $booking, $resolvedType)) {
+            $this->rememberCheckoutSession($booking, $resolvedType);
+        }
 
         if ($shouldFinalize) {
             Log::info("WebVerify ({$gateway}): {$resolvedType} Booking #{$booking->id} verified & marked as PAID. Tx: {$transactionId}");
@@ -731,6 +815,44 @@ class PaymentWebController extends Controller
         if ($booking instanceof Booking || $booking instanceof FlightBooking) return 'flight';
         if ($booking instanceof TripBooking) return 'trip';
         return null;
+    }
+
+    /**
+     * Public bridge allowing signed server-to-server payment webhooks
+     * to finalize verified transactions through the exact same atomic pipeline.
+     */
+    public function completeVerifiedPaymentFromWebhook(
+        Request $request,
+        string $gateway,
+        string $method,
+        string $transactionId,
+        ?string $gatewayOrderRef,
+        ?float $paidAmount,
+        ?string $paidCurrency,
+        array $gatewayResponse,
+        string $gatewayStatus
+    ) {
+        return $this->completeVerifiedPayment(
+            $request,
+            $gateway,
+            $method,
+            $transactionId,
+            $gatewayOrderRef,
+            $paidAmount,
+            $paidCurrency,
+            $gatewayResponse,
+            $gatewayStatus,
+            'trip'
+        );
+    }
+
+    /**
+     * Public bridge allowing API verification & signed webhooks to trigger
+     * the exact same centralized post-payment finalization (hotel/flight/trip/insurance/notifications).
+     */
+    public function triggerPostPaymentFinalization($booking, string $type, string $gateway): void
+    {
+        $this->finalizeAfterPayment($booking, $type, $gateway);
     }
 
     /**
@@ -893,13 +1015,16 @@ class PaymentWebController extends Controller
                 ];
             }
 
-            // Determine destination and dates
-            $dest = 'GLOBAL';
-            $departureDate = now()->addDays(1);
+            // Determine origin, destination, and dates accurately for Flight, Hotel, and Trip/Package
+            $origin = 'SA';
+            $dest = null;
+            $departureDate = now()->addDay();
             $returnDate = now()->addDays(8);
+            $tripBaseCost = max(0.0, floatval($booking->total_amount ?? $booking->total_price ?? 0) - floatval($booking->insurance_amount ?? 0));
 
             if ($type === 'flight' && $booking->flightBooking) {
-                $dest = $booking->flightBooking->destination ?? 'GLOBAL';
+                $origin = $booking->flightBooking->origin ?: 'SA';
+                $dest = $booking->flightBooking->destination ?: null;
                 if ($booking->flightBooking->departure_date) {
                     $departureDate = \Carbon\Carbon::parse($booking->flightBooking->departure_date);
                 }
@@ -909,46 +1034,92 @@ class PaymentWebController extends Controller
                     $returnDate = $departureDate->copy()->addDays(7);
                 }
             } elseif ($type === 'trip' && $booking->trip) {
-                $dest = $booking->trip->country?->iso ?? 'GLOBAL';
-                $departureDate = $booking->booking_date ?? now()->addDays(1);
+                $booking->trip->loadMissing(['fromCountry', 'toCountry']);
+                $origin = $booking->trip->fromCountry?->iso ?: 'SA';
+                $dest = $booking->trip->toCountry?->iso ?: ($booking->trip->toCountry?->name_en ?: null);
+                $departureDate = $booking->booking_date ? \Carbon\Carbon::parse($booking->booking_date) : now()->addDay();
                 $returnDate = $departureDate->copy()->addDays($booking->trip->duration_days ?: 7);
             } elseif ($type === 'hotel') {
-                $dest = $booking->country_name ?? $booking->city_name ?? 'GLOBAL';
-                $departureDate = $booking->check_in ? \Carbon\Carbon::parse($booking->check_in) : now()->addDays(1);
+                $origin = 'SA';
+                $dest = $booking->country_name ?: ($booking->city_name ?: null);
+                $departureDate = $booking->check_in ? \Carbon\Carbon::parse($booking->check_in) : now()->addDay();
                 $returnDate = $booking->check_out ? \Carbon\Carbon::parse($booking->check_out) : $departureDate->copy()->addDays(5);
             }
 
-            $quoteResult = $insuranceService->getQuote([
-                'destination_country' => $dest,
-                'departure_date'      => $departureDate->format('Y-m-d'),
-                'return_date'         => $returnDate->format('Y-m-d'),
-                'trip_cost'           => $booking->total_amount ?? $booking->total_price ?? 0,
-                'passengers_count'    => max(1, count($passengers)),
-                'coverage_type'       => 'comprehensive',
-                'booking_type'        => $type,
-                'user_id'             => $booking->user_id ?? null,
-            ]);
+            // Use the exact locked InsuranceQuote from checkout if available; otherwise fetch fresh real Sitata quote
+            $quote = !empty($booking->insurance_quote_id)
+                ? \App\Models\InsuranceQuote::find($booking->insurance_quote_id)
+                : null;
 
-            $quote = \App\Models\InsuranceQuote::find($quoteResult['quote_id']);
-            if ($quote) {
-                $policy = $insuranceService->issuePolicy($quote, $passengers, $booking, $type);
-                Log::info("Insurance Policy #{$policy->policy_number} issued successfully for {$type} Booking #{$booking->id}");
+            if (!$quote || empty($quote->raw_quote_data['product_identifier'])) {
+                $paxDobs = array_values(array_filter(array_map(fn($p) => $p['dob'] ?? null, $passengers)));
+                $quoteResult = $insuranceService->getQuote([
+                    'origin_country'      => $origin,
+                    'destination_country' => $dest,
+                    'departure_date'      => $departureDate->format('Y-m-d'),
+                    'return_date'         => $returnDate->format('Y-m-d'),
+                    'trip_cost'           => $tripBaseCost,
+                    'passengers_count'    => max(1, count($passengers)),
+                    'passengers_dobs'     => $paxDobs,
+                    'booking_type'        => $type,
+                    'currency'            => $booking->currency ?? 'SAR',
+                    'user_id'             => $booking->user_id ?? null,
+                ]);
+                if (empty($quoteResult['success']) || empty($quoteResult['quote_id'])) {
+                    throw new \RuntimeException($quoteResult['message'] ?? 'Unable to fetch Sitata quote during issuance.');
+                }
+                $quote = \App\Models\InsuranceQuote::findOrFail($quoteResult['quote_id']);
+            }
 
-                if ($booking->user) {
-                    $this->notificationService->sendToUser(
-                        $booking->user,
-                        \App\Models\Notification::TYPE_INSURANCE_ISSUED,
-                        __('تم إصدار وثيقة التأمين بنجاح'),
-                        __('تم إصدار وثيقة تأمين السفر رقم :policy لحجزك رقم #:id.', [
-                            'policy' => $policy->policy_number,
-                            'id'     => $booking->id,
-                        ]),
-                        ['policy_id' => $policy->id, 'policy_number' => $policy->policy_number, 'booking_id' => $booking->id, 'type' => $type]
+            $policy = $insuranceService->issuePolicy($quote, $passengers, $booking, $type);
+            Log::info("Sitata Insurance Policy #{$policy->policy_number} (ID: {$policy->external_policy_id}) issued for {$type} Booking #{$booking->id}");
+
+            if ($booking->user) {
+                $this->notificationService->sendToUser(
+                    $booking->user,
+                    \App\Models\Notification::TYPE_INSURANCE_ISSUED,
+                    __('تم إصدار وثيقة التأمين بنجاح'),
+                    __('تم إصدار وثيقة تأمين السفر رقم :policy لحجزك رقم #:id.', [
+                        'policy' => $policy->policy_number,
+                        'id'     => $booking->id,
+                    ]),
+                    ['policy_id' => $policy->id, 'policy_number' => $policy->policy_number, 'booking_id' => $booking->id, 'type' => $type]
+                );
+            }
+        } catch (\Throwable $e) {
+            Log::error("autoIssueInsurancePolicy failed for {$type} Booking #{$booking->id}: " . $e->getMessage());
+
+            // Fail-closed financial integrity: refund paid insurance premium idempotently to customer wallet
+            $refundAmount = round(floatval($booking->insurance_amount ?? 0), 2);
+            if ($refundAmount > 0 && $booking->user) {
+                try {
+                    $wallet = \App\Models\Wallet::firstOrCreate(
+                        ['user_id' => $booking->user->id],
+                        ['balance' => 0, 'status' => 'active']
                     );
+                    $tx = app(\App\Services\WalletService::class)->creditOnce(
+                        $wallet->id,
+                        $refundAmount,
+                        __('استرداد تلقائي لمبلغ تأمين السفر للحجز رقم #:id لعدم اكتمال الإصدار من المزود', ['id' => $booking->id]),
+                        "insurance_issue_refund_{$type}",
+                        (int) $booking->id
+                    );
+
+                    if ($tx) {
+                        $this->notificationService->sendToUser(
+                            $booking->user,
+                            \App\Models\Notification::TYPE_INSURANCE_ISSUED,
+                            __('تنبيه بخصوص وثيقة تأمين السفر'),
+                            __('تم تأكيد حجزك بنجاح، لكن تعذّر إصدار وثيقة التأمين حالياً من مزود الخدمة، وتم إعادة مبلغ التأمين (:amount ر.س) تلقائياً إلى محفظتك.', [
+                                'amount' => number_format($refundAmount, 2),
+                            ]),
+                            ['booking_id' => $booking->id, 'type' => $type, 'refunded_amount' => $refundAmount]
+                        );
+                    }
+                } catch (\Throwable $refundErr) {
+                    Log::critical("CRITICAL: Failed to refund insurance amount ({$refundAmount}) for {$type} Booking #{$booking->id}: " . $refundErr->getMessage());
                 }
             }
-        } catch (\Exception $e) {
-            Log::error("autoIssueInsurancePolicy failed for Booking #{$booking->id}: " . $e->getMessage());
         }
     }
 
@@ -1048,13 +1219,17 @@ class PaymentWebController extends Controller
                     $wallet = $walletService->getOrCreateWallet($booking->user_id);
                     $refundAmount = (float)($booking->total_amount ?? 0);
                     if ($refundAmount > 0) {
-                        $tx = $walletService->credit(
+                        $tx = $walletService->creditOnce(
                             $wallet->id,
                             $refundAmount,
                             __('استرداد فوري لحجز طيران رقم #:ref لتعذر إصدار التذكرة اللحظي من شركة الطيران', ['ref' => $booking->booking_reference ?: $booking->id]),
                             'booking_refund',
-                            $booking->id
+                            (int) $booking->id
                         );
+                        if (!$tx) {
+                            Log::info("Booking #{$booking->id} already refunded to wallet #{$wallet->id}; skipping duplicate credit.");
+                            return;
+                        }
                         $booking->update(['status' => 'cancelled', 'ticket_status' => 'refunded_to_wallet']);
                         Log::info("Booking #{$booking->id} amount ({$refundAmount} SAR) auto-refunded to wallet #{$wallet->id}");
 
@@ -1253,8 +1428,8 @@ class PaymentWebController extends Controller
         ]);
 
         try {
-            if ($request->type !== 'trip') {
-                return response()->json(['error' => true, 'message' => __('Bank transfer is only available for Trips.')], 403);
+            if ($request->type !== 'trip' || !\App\Helpers\PaymentHelper::isMethodEnabled('bank_transfer', 'trip')) {
+                return response()->json(['error' => true, 'message' => __('Bank transfer is currently unavailable for this booking.')], 403);
             }
 
             $booking = TripBooking::with('user')->findOrFail($request->booking_id);
@@ -1263,9 +1438,21 @@ class PaymentWebController extends Controller
                 return response()->json(['error' => true, 'message' => __('Unauthorized access to this booking.')], 403);
             }
 
-            // Check if already paid or under review
+            // Check if already paid, confirmed, or cancelled
             if (in_array($booking->status, ['confirmed', 'paid'], true)) {
                 return response()->json(['error' => true, 'message' => __('Booking is already confirmed.')], 400);
+            }
+
+            if ($booking->status === 'cancelled') {
+                return response()->json(['error' => true, 'message' => __('Cannot submit a bank transfer for a cancelled booking.')], 400);
+            }
+
+            // Prevent duplicate pending bank transfer submissions for the same booking
+            $hasPendingTransfer = BankTransfer::where('trip_booking_id', $booking->id)
+                ->where('status', 'pending')
+                ->exists();
+            if ($hasPendingTransfer) {
+                return response()->json(['error' => true, 'message' => __('يوجد إيصال حوالة بنكية قيد المراجعة بالفعل لهذا الحجز.')], 409);
             }
 
             // Handle File Upload (stored privately on local disk)

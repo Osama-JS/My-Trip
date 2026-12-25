@@ -19,12 +19,28 @@ class TapPaymentService implements PaymentGatewayInterface
         $this->publicKey = config('services.tap.public_key');
     }
 
+    protected function httpClient()
+    {
+        $http = Http::timeout(30)
+            ->acceptJson()
+            ->asJson()
+            ->withToken((string) $this->secretKey);
+        if (app()->isLocal()) {
+            $http = $http->withoutVerifying();
+        }
+        return $http;
+    }
+
     /**
      * Initiate a checkout session.
      * Endpoint: POST /charges
      */
     public function initiateCheckout(array $data): array
     {
+        if (empty($this->secretKey)) {
+            throw new \Exception('Tap payment gateway is not configured.');
+        }
+
         $payload = [
             'amount' => (float) $data['amount'],
             'currency' => $data['currency'] ?? 'SAR',
@@ -51,14 +67,19 @@ class TapPaymentService implements PaymentGatewayInterface
             ],
         ];
 
-        Log::info('Tap Checkout Request', ['payload' => $payload]);
+        Log::info('Tap Checkout Request', [
+            'order_id' => $payload['metadata']['order_id'] ?? null,
+            'amount' => $payload['amount'] ?? null,
+            'currency' => $payload['currency'] ?? null,
+        ]);
 
-        $response = Http::withToken($this->secretKey)
+        $response = $this->httpClient()
             ->post("{$this->baseUrl}/charges", $payload);
 
         Log::info('Tap Checkout Response', [
             'status' => $response->status(),
-            'body' => $response->json() ?? $response->body(),
+            'charge_id' => $response->json('id'),
+            'charge_status' => $response->json('status'),
         ]);
 
         if ($response->successful()) {
@@ -85,15 +106,15 @@ class TapPaymentService implements PaymentGatewayInterface
     {
         Log::info("Tap: Verifying charge {$paymentId}");
 
-        $response = Http::withToken($this->secretKey)
+        $response = $this->httpClient()
             ->get("{$this->baseUrl}/charges/{$paymentId}");
 
         if ($response->successful()) {
             return $response->json();
         }
 
-        Log::error("Tap Verification Failed", ['status' => $response->status(), 'body' => $response->body()]);
-        throw new \Exception("Failed to verify Tap payment: " . $response->body());
+        Log::error("Tap Verification Failed", ['status' => $response->status()]);
+        throw new \Exception('Failed to verify Tap payment.');
     }
 
     /**

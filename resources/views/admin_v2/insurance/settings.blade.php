@@ -1,27 +1,28 @@
 @extends('admin_v2.layouts.app')
 
-@section('title', app()->getLocale() == 'ar' ? 'إعدادات وهوامش التأمين على السفر' : 'Travel Insurance Settings & Margins')
+@section('title', app()->getLocale() == 'ar' ? 'إعدادات ربط التأمين Sitata' : 'Sitata Travel Insurance Settings')
 
 @section('content')
+@php $isAr = app()->getLocale() === 'ar'; @endphp
 <div class="container-fluid p-0">
 
     <!-- Header -->
     <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
         <div>
             <h1 style="font-size: 1.4rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.15rem;">
-                {{ app()->getLocale() == 'ar' ? 'إعدادات منظومة التأمين وهوامش الربح' : 'Travel Insurance Settings & Margins' }}
+                {{ $isAr ? 'إعدادات ربط التأمين الدولي (Sitata API v2)' : 'Sitata Travel Insurance Settings (API v2)' }}
             </h1>
             <span style="color: var(--text-muted); font-size: 0.8rem;">
-                {{ app()->getLocale() == 'ar' ? 'ربط API Sitata، وضع المحاكاة التجريبي، وهوامش ربح المنصة.' : 'Sitata API credentials, testing simulation mode, and profit margin rules.' }}
+                {{ $isAr ? 'إدارة بيئتي الاختبار (Staging) والإنتاج (Live) بمفاتيح مشفّرة بالكامل وتسعير مباشر من Sitata.' : 'Manage encrypted Staging & Production Sitata API v2 credentials with live pricing & policy issuance.' }}
             </span>
         </div>
 
         <div style="display: flex; gap: 0.6rem;">
             <a href="{{ route('admin.insurance.profits') }}" class="btn btn-secondary" style="border-radius: var(--radius-md); font-weight: 700;">
-                <i class="fa-solid fa-chart-line me-1"></i> {{ app()->getLocale() == 'ar' ? 'تقرير الأرباح' : 'Profits' }}
+                <i class="fa-solid fa-chart-line me-1"></i> {{ $isAr ? 'تقرير العمولات' : 'Profits' }}
             </a>
             <a href="{{ route('admin.insurance.index') }}" class="btn btn-primary" style="background: var(--primary); border: none; border-radius: var(--radius-md); font-weight: 700;">
-                <i class="fa-solid fa-shield-halved me-1"></i> {{ app()->getLocale() == 'ar' ? 'وثائق التأمين' : 'Policies' }}
+                <i class="fa-solid fa-shield-halved me-1"></i> {{ $isAr ? 'وثائق التأمين' : 'Policies' }}
             </a>
         </div>
     </div>
@@ -33,141 +34,196 @@
         </div>
     @endif
 
+    @if($errors->any())
+        <div class="alert alert-danger mb-4" style="border-radius: var(--radius-md);">
+            <ul class="mb-0 ps-3">
+                @foreach($errors->all() as $err)
+                    <li>{{ $err }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <form action="{{ route('admin.insurance.settings.update') }}" method="POST" id="insuranceSettingsForm">
         @csrf
         <div class="row g-4">
-            <!-- Left: Sitata API Credentials & Mode -->
-            <div class="col-lg-6">
-                <div class="admin-card p-4">
+            <!-- Left: Environment & Encrypted Credentials -->
+            <div class="col-lg-7">
+                <div class="admin-card p-4 mb-4">
                     <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-4">
                         <h6 style="margin: 0; font-weight: 800; color: var(--text-main);">
-                            <i class="fa-solid fa-key text-primary me-2"></i> {{ app()->getLocale() == 'ar' ? 'بيانات ربط API ومفاتيح Sitata' : 'Sitata API Credentials & Mode' }}
+                            <i class="fa-solid fa-sliders text-primary me-2"></i>
+                            {{ $isAr ? 'الحالة والبيئة الفعّالة' : 'Status & Active Environment' }}
                         </h6>
-                        <button type="button" class="btn btn-sm btn-outline-primary" id="btnTestApiConnection" style="border-radius: var(--radius-md); font-weight: 700;">
-                            <i class="fa-solid fa-satellite-dish me-1"></i> {{ app()->getLocale() == 'ar' ? 'فحص الاتصال الحي' : 'Test API Connection' }}
-                        </button>
+                        <span class="badge {{ ($settings['sitata_active_mode'] ?? 'staging') === 'live' ? 'bg-success' : 'bg-warning text-dark' }}" style="font-size: 0.8rem; padding: 6px 12px;">
+                            {{ ($settings['sitata_active_mode'] ?? 'staging') === 'live' ? ($isAr ? 'الإنتاج (LIVE)' : 'PRODUCTION (LIVE)') : ($isAr ? 'الاختبار (STAGING)' : 'STAGING') }}
+                        </span>
                     </div>
 
-                    <!-- Connection Alert Box -->
-                    <div id="testResultBox" style="display: none; margin-bottom: 1.25rem;"></div>
-
-                    <!-- Feature Toggle -->
+                    <!-- Global Toggle -->
                     <div class="p-3 rounded mb-3 d-flex justify-content-between align-items-center" style="background: var(--bg-body); border: 1px solid var(--border-light);">
                         <div>
                             <strong style="color: var(--text-main); font-size: 0.9rem; display: block;">
-                                {{ app()->getLocale() == 'ar' ? 'تفعيل نظام التأمين في المنصة' : 'Enable Travel Insurance System' }}
+                                {{ $isAr ? 'تفعيل عرض وبيع التأمين في المنصة' : 'Enable Travel Insurance Across Platform' }}
                             </strong>
-                            <small class="text-muted">{{ app()->getLocale() == 'ar' ? 'إظهار بطاقات شراء التأمين أثناء حجز الطيران، الفنادق، والرحلات.' : 'Show insurance cross-sell cards during checkout.' }}</small>
+                            <small class="text-muted">
+                                {{ $isAr ? 'يظهر خيار التأمين الحي من Sitata في حجوزات الطيران والفنادق والباقات السياحية (الموقع + التطبيق).' : 'Shows live Sitata travel protection across flights, hotels, and tour packages (Web + App).' }}
+                            </small>
                         </div>
                         <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" name="insurance_enabled" value="1" id="insurance_enabled" {{ ($settings['insurance_enabled'] ?? '') == '1' ? 'checked' : '' }} style="width: 2.2em; height: 1.2em;">
+                            <input class="form-check-input" type="checkbox" name="insurance_enabled" value="1" id="insurance_enabled" {{ ($settings['insurance_enabled'] ?? '1') == '1' ? 'checked' : '' }} style="width: 2.2em; height: 1.2em;">
                         </div>
                     </div>
 
-                    <!-- Sandbox Simulation Mode -->
-                    <div class="p-3 rounded mb-4 d-flex justify-content-between align-items-center" style="background: var(--bg-body); border: 1px solid var(--border-light);">
-                        <div>
-                            <strong style="color: var(--text-main); font-size: 0.9rem; display: block;">
-                                {{ app()->getLocale() == 'ar' ? 'وضع المحاكاة التجريبي (Sandbox Mode)' : 'Sandbox Simulation Mode' }}
-                            </strong>
-                            <small class="text-muted">{{ app()->getLocale() == 'ar' ? 'توليد وثائق وأسعار تجريبية للاختبار دون استهلاك رصيد Sitata الحقيقي.' : 'Use demo pricing without consuming live Sitata balance.' }}</small>
-                        </div>
-                        <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" name="insurance_mock_mode" value="1" id="insurance_mock_mode" {{ ($settings['insurance_mock_mode'] ?? '') == '1' ? 'checked' : '' }} style="width: 2.2em; height: 1.2em;">
-                        </div>
-                    </div>
-
-                    <!-- Organization ID -->
-                    <div class="mb-3">
-                        <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'معرف المنظمة (Organization ID)' : 'Sitata Organization ID' }} <span class="text-danger">*</span></label>
-                        <input type="text" name="sitata_organization_id" id="inputOrgId" class="form-control" placeholder="d745d42c-4e0b-4be4-829f-b0d30dad006f" value="{{ $settings['sitata_organization_id'] ?? '' }}" required dir="ltr">
-                        <small class="text-muted">{{ app()->getLocale() == 'ar' ? 'المعرف الرقمي لشركتك في منصة Sitata.' : 'Your Sitata company identification UUID.' }}</small>
-                    </div>
-
-                    <!-- Private API Key -->
-                    <div class="mb-3">
-                        <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'رمز المصادقة السري (Private Token)' : 'Authentication Token (Private)' }} <span class="text-danger">*</span></label>
-                        <input type="text" name="sitata_api_key" id="inputApiKey" class="form-control" placeholder="453d1ba9-7ee8-4cc8-b091-5c1cf705dd2c" value="{{ $settings['sitata_api_key'] ?? '' }}" required dir="ltr">
-                        <small class="text-muted">{{ app()->getLocale() == 'ar' ? 'المفتاح الخاص بإصدار الوثائق من الخادم مباشرة.' : 'Private token for server-to-server issuance.' }}</small>
-                    </div>
-
-                    <!-- Public Token -->
-                    <div class="mb-3">
-                        <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'المفتاح العام (Public Token)' : 'Public Token (Client Side)' }}</label>
-                        <input type="text" name="sitata_public_token" id="inputPublicToken" class="form-control" placeholder="2a9758e5-d840-4aac-bca3-bb4961f5bb7c" value="{{ $settings['sitata_public_token'] ?? '' }}" dir="ltr">
-                        <small class="text-muted">{{ app()->getLocale() == 'ar' ? 'المفتاح العام لتضمين الودجات في المتصفح.' : 'Optional public token for widgets.' }}</small>
-                    </div>
-
-                    <!-- API Base URL -->
-                    <div class="mb-3">
-                        <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'رابط خادم الـ API الأساسي' : 'API Base URL' }} <span class="text-danger">*</span></label>
-                        <input type="url" name="sitata_api_url" id="inputApiUrl" class="form-control" value="{{ $settings['sitata_api_url'] ?? 'https://staging.sitata.com/api/v2' }}" required dir="ltr">
-                        <small class="text-muted">Staging: <code>https://staging.sitata.com/api/v2</code> | Production: <code>https://api.sitata.com/v2</code></small>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Right: Profit Margins & Emergency Contacts -->
-            <div class="col-lg-6">
-                <div class="admin-card p-4 mb-4">
-                    <h6 style="margin: 0; font-weight: 800; color: var(--text-main); border-bottom: 1px solid var(--border-light); padding-bottom: 0.75rem; margin-bottom: 1.25rem;">
-                        <i class="fa-solid fa-percent text-success me-2"></i> {{ app()->getLocale() == 'ar' ? 'هوامش الربح وسياسات التسعير' : 'Profit Margins & Pricing Rules' }}
-                    </h6>
-
-                    <!-- Margin Type -->
-                    <div class="mb-3">
-                        <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'نوع هامش ربح المنصة' : 'Margin Type' }}</label>
-                        <select name="insurance_margin_type" class="form-select">
-                            <option value="percentage" {{ ($settings['insurance_margin_type'] ?? '') == 'percentage' ? 'selected' : '' }}>
-                                {{ app()->getLocale() == 'ar' ? 'نسبة مئوية (%) فوق تكلفة المزود' : 'Percentage Markup (%) on Net Cost' }}
+                    <!-- Active Mode Selector -->
+                    <div class="mb-4">
+                        <label class="form-label font-bold text-sm">{{ $isAr ? 'البيئة الفعّالة حالياً' : 'Active Environment' }}</label>
+                        <select name="sitata_active_mode" class="form-select">
+                            <option value="staging" {{ ($settings['sitata_active_mode'] ?? 'staging') === 'staging' ? 'selected' : '' }}>
+                                {{ $isAr ? 'بيئة الاختبار (Staging — staging.sitata.com)' : 'Staging Environment (staging.sitata.com)' }}
                             </option>
-                            <option value="fixed" {{ ($settings['insurance_margin_type'] ?? '') == 'fixed' ? 'selected' : '' }}>
-                                {{ app()->getLocale() == 'ar' ? 'مبلغ ثابت (SAR) لكل مسافر' : 'Fixed Amount (SAR) per Traveler' }}
+                            <option value="live" {{ ($settings['sitata_active_mode'] ?? 'staging') === 'live' ? 'selected' : '' }}>
+                                {{ $isAr ? 'بيئة الإنتاج الحية (Production — www.sitata.com)' : 'Production Live Environment (www.sitata.com)' }}
                             </option>
                         </select>
                     </div>
 
-                    <!-- Margin Value -->
+                    <!-- Connection Result Box -->
+                    <div id="testResultBox" style="display: none; margin-bottom: 1.25rem;"></div>
+
+                    <!-- Staging Credentials -->
+                    <div class="p-3 rounded mb-4" style="background: var(--bg-body); border: 1px solid var(--border-light);">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <strong style="color: #b45309;">
+                                <i class="fa-solid fa-flask me-1"></i>
+                                {{ $isAr ? 'بيانات بيئة الاختبار (Staging)' : 'Staging Credentials' }}
+                            </strong>
+                            <button type="button" class="btn btn-sm btn-outline-warning btn-test-sitata" data-mode="staging" style="font-weight: 700;">
+                                <i class="fa-solid fa-satellite-dish me-1"></i> {{ $isAr ? 'فحص Staging' : 'Test Staging' }}
+                            </button>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label text-sm fw-bold">{{ $isAr ? 'معرّف المنظمة (Organization ID)' : 'Organization ID' }}</label>
+                            <input type="text" name="sitata_staging_organization_id" id="stagingOrgId" class="form-control" value="{{ old('sitata_staging_organization_id', $settings['sitata_staging_organization_id'] ?? '') }}" dir="ltr">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label text-sm fw-bold">
+                                {{ $isAr ? 'المفتاح السري (Private API Token)' : 'Private API Token' }}
+                                @if(!empty($settings['sitata_staging_has_key']))
+                                    <span class="badge bg-success ms-1">{{ $isAr ? 'محفوظ ومشفّر' : 'Saved & Encrypted' }}</span>
+                                @endif
+                            </label>
+                            <input type="password" name="sitata_staging_api_key" id="stagingApiKey" class="form-control" autocomplete="new-password" placeholder="{{ !empty($settings['sitata_staging_has_key']) ? ($isAr ? 'اتركه فارغاً للإبقاء على المفتاح المشفّر الحالي' : 'Leave blank to keep existing encrypted key') : '' }}" dir="ltr">
+                        </div>
+
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label class="form-label text-sm fw-bold">{{ $isAr ? 'المفتاح العام (Public Token)' : 'Public Token' }}</label>
+                                <input type="text" name="sitata_staging_public_token" class="form-control" value="{{ old('sitata_staging_public_token', $settings['sitata_staging_public_token'] ?? '') }}" dir="ltr">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-sm fw-bold">{{ $isAr ? 'رابط API' : 'API Base URL' }}</label>
+                                <input type="url" name="sitata_staging_api_url" id="stagingApiUrl" class="form-control" value="{{ old('sitata_staging_api_url', $settings['sitata_staging_api_url'] ?? 'https://staging.sitata.com/api/v2') }}" dir="ltr">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Production (Live) Credentials -->
+                    <div class="p-3 rounded" style="background: var(--bg-body); border: 1px solid rgba(16,185,129,0.35);">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <strong style="color: #047857;">
+                                <i class="fa-solid fa-shield-check me-1"></i>
+                                {{ $isAr ? 'بيانات بيئة الإنتاج الحية (Production / Live)' : 'Production (Live) Credentials' }}
+                            </strong>
+                            <button type="button" class="btn btn-sm btn-outline-success btn-test-sitata" data-mode="live" style="font-weight: 700;">
+                                <i class="fa-solid fa-satellite-dish me-1"></i> {{ $isAr ? 'فحص Production' : 'Test Live' }}
+                            </button>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label text-sm fw-bold">{{ $isAr ? 'معرّف المنظمة (Organization ID)' : 'Organization ID' }}</label>
+                            <input type="text" name="sitata_live_organization_id" id="liveOrgId" class="form-control" value="{{ old('sitata_live_organization_id', $settings['sitata_live_organization_id'] ?? '') }}" dir="ltr">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label text-sm fw-bold">
+                                {{ $isAr ? 'المفتاح السري (Private API Token)' : 'Private API Token' }}
+                                @if(!empty($settings['sitata_live_has_key']))
+                                    <span class="badge bg-success ms-1">{{ $isAr ? 'محفوظ ومشفّر' : 'Saved & Encrypted' }}</span>
+                                @endif
+                            </label>
+                            <input type="password" name="sitata_live_api_key" id="liveApiKey" class="form-control" autocomplete="new-password" placeholder="{{ !empty($settings['sitata_live_has_key']) ? ($isAr ? 'اتركه فارغاً للإبقاء على المفتاح المشفّر الحالي' : 'Leave blank to keep existing encrypted key') : '' }}" dir="ltr">
+                        </div>
+
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label class="form-label text-sm fw-bold">{{ $isAr ? 'المفتاح العام (Public Token)' : 'Public Token' }}</label>
+                                <input type="text" name="sitata_live_public_token" class="form-control" value="{{ old('sitata_live_public_token', $settings['sitata_live_public_token'] ?? '') }}" dir="ltr">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-sm fw-bold">{{ $isAr ? 'رابط API' : 'API Base URL' }}</label>
+                                <input type="url" name="sitata_live_api_url" id="liveApiUrl" class="form-control" value="{{ old('sitata_live_api_url', $settings['sitata_live_api_url'] ?? 'https://www.sitata.com/api/v2') }}" dir="ltr">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Compliance Info, Emergency Contacts & Admin Password Confirmation -->
+            <div class="col-lg-5">
+                <div class="admin-card p-4 mb-4">
+                    <h6 style="margin: 0; font-weight: 800; color: var(--text-main); border-bottom: 1px solid var(--border-light); padding-bottom: 0.75rem; margin-bottom: 1rem;">
+                        <i class="fa-solid fa-scale-balanced text-info me-2"></i>
+                        {{ $isAr ? 'سياسة التسعير والعمولة الرسمية' : 'Official Pricing & Commission Policy' }}
+                    </h6>
+
+                    <div class="alert alert-info mb-3" style="font-size: 0.84rem; border-radius: 10px;">
+                        <i class="fa-solid fa-circle-info me-1"></i>
+                        {{ $isAr
+                            ? 'وفقاً لمتطلبات اعتماد Sitata، يتم عرض وتحصيل السعر الإجمالي الرسمي (total) شاملاً الضرائب كما يعود من Sitata مباشرة دون إضافة هوامش إضافية؛ بينما تُسجّل عمولة FlyVio تلقائياً من حقل splits العائد مع كل تسعيرة.'
+                            : 'Per Sitata regulatory certification rules, the exact Sitata total (including all taxes) is displayed and charged to travelers without hidden markups; FlyVio commission is automatically recorded from Sitata splits.' }}
+                    </div>
+
                     <div class="mb-3">
-                        <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'قيمة هامش الربح' : 'Profit Margin Value' }}</label>
-                        <div class="input-group">
-                            <input type="number" step="0.01" min="0" name="insurance_margin_value" class="form-control" value="{{ $settings['insurance_margin_value'] ?? 20 }}" required>
-                            <span class="input-group-text font-bold">% / SAR</span>
-                        </div>
-                        <small class="text-muted">{{ app()->getLocale() == 'ar' ? 'مثال: 20 لإضافة 20%، أو 30 لإضافة 30 ريال لكل مسافر.' : 'E.g. 20 for +20% markup, or 30 for +30 SAR.' }}</small>
+                        <label class="form-label font-bold text-sm">{{ $isAr ? 'عملة التسعير' : 'Quote Currency' }}</label>
+                        <select name="insurance_currency" class="form-select">
+                            @foreach(['SAR', 'USD', 'EUR', 'GBP', 'AED'] as $cur)
+                                <option value="{{ $cur }}" {{ ($settings['insurance_currency'] ?? 'SAR') === $cur ? 'selected' : '' }}>{{ $cur }}</option>
+                            @endforeach
+                        </select>
                     </div>
 
-                    <!-- Floor Price -->
-                    <div class="mb-4">
-                        <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'الحد الأدنى لسعر البيع (لكل مسافر)' : 'Minimum Floor Price' }}</label>
-                        <div class="input-group">
-                            <input type="number" step="0.01" min="0" name="insurance_min_price" class="form-control" value="{{ $settings['insurance_min_price'] ?? 50 }}" required>
-                            <span class="input-group-text font-bold">SAR</span>
-                        </div>
-                        <small class="text-muted">{{ app()->getLocale() == 'ar' ? 'يضمن عدم بيع الوثيقة بأقل من هذا المبلغ النهائي.' : 'Ensures customer price never drops below this threshold.' }}</small>
-                    </div>
-
-                    <!-- Emergency Contacts -->
                     <h6 style="margin: 0; font-weight: 800; color: #ef4444; border-top: 1px solid var(--border-light); padding-top: 1rem; margin-top: 1rem; margin-bottom: 1rem;">
-                        <i class="fa-solid fa-truck-medical text-danger me-2"></i> {{ app()->getLocale() == 'ar' ? 'أرقام الطوارئ والمساعدة الطبية 24/7' : 'Emergency Assistance Contacts' }}
+                        <i class="fa-solid fa-truck-medical text-danger me-2"></i>
+                        {{ $isAr ? 'بيانات الطوارئ والمساعدة 24/7' : '24/7 Emergency Assistance Contacts' }}
                     </h6>
 
                     <div class="mb-3">
-                        <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'رقم طوارئ المساعدة الطبية 24/7' : '24/7 Emergency Phone Number' }}</label>
-                        <input type="text" name="insurance_emergency_phone" class="form-control" value="{{ $settings['insurance_emergency_phone'] ?? '' }}" dir="ltr">
-                        <small class="text-muted">{{ app()->getLocale() == 'ar' ? 'يطبع على شهادة وثيقة التأمين الرسمية للمسافرين.' : 'Displayed on certificate PDF.' }}</small>
+                        <label class="form-label font-bold text-sm">{{ $isAr ? 'رقم الطوارئ والمساعدة' : '24/7 Emergency Phone' }}</label>
+                        <input type="text" name="insurance_emergency_phone" class="form-control" value="{{ old('insurance_emergency_phone', $settings['insurance_emergency_phone'] ?? '') }}" dir="ltr">
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label font-bold text-sm">{{ app()->getLocale() == 'ar' ? 'بريد المطالبات والمساعدة' : 'Emergency Assistance & Claims Email' }}</label>
-                        <input type="email" name="insurance_emergency_email" class="form-control" value="{{ $settings['insurance_emergency_email'] ?? '' }}" dir="ltr">
+                        <label class="form-label font-bold text-sm">{{ $isAr ? 'بريد المساعدة والمطالبات' : 'Assistance & Claims Email' }}</label>
+                        <input type="email" name="insurance_emergency_email" class="form-control" value="{{ old('insurance_emergency_email', $settings['insurance_emergency_email'] ?? '') }}" dir="ltr">
                     </div>
                 </div>
 
-                <!-- Save Button -->
-                <button type="submit" class="btn btn-primary w-100 py-3" style="background: var(--primary); border: none; border-radius: var(--radius-md); font-weight: 800; font-size: 1rem;">
-                    <i class="fa-solid fa-save me-2"></i> {{ app()->getLocale() == 'ar' ? 'حفظ إعدادات وهوامش التأمين' : 'Save Insurance Settings' }}
-                </button>
+                <!-- Security Confirmation Card -->
+                <div class="admin-card p-4" style="border: 1px solid rgba(239,68,68,0.25);">
+                    <h6 style="margin: 0 0 0.75rem; font-weight: 800; color: var(--text-main);">
+                        <i class="fa-solid fa-lock text-danger me-2"></i>
+                        {{ $isAr ? 'تأكيد كلمة مرور المدير للحفظ' : 'Admin Password Confirmation' }}
+                    </h6>
+                    <div class="mb-3">
+                        <input type="password" name="admin_password" class="form-control" required autocomplete="current-password" placeholder="{{ $isAr ? 'أدخل كلمة مرور حسابك الإداري لتأكيد التعديل' : 'Enter your admin password to confirm changes' }}">
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 py-3" style="background: var(--primary); border: none; border-radius: var(--radius-md); font-weight: 800; font-size: 1rem;">
+                        <i class="fa-solid fa-save me-2"></i> {{ $isAr ? 'حفظ وتشفير إعدادات Sitata' : 'Save & Encrypt Sitata Settings' }}
+                    </button>
+                </div>
             </div>
         </div>
     </form>
@@ -176,76 +232,67 @@
 
 @push('scripts')
 <script>
-$(document).ready(function() {
-    $('#btnTestApiConnection').on('click', function() {
-        const $btn = $(this);
-        const orgId = $('#inputOrgId').val().trim();
-        const apiKey = $('#inputApiKey').val().trim();
-        const apiUrl = $('#inputApiUrl').val().trim();
-        const $box = $('#testResultBox');
+document.addEventListener('DOMContentLoaded', function() {
+    const isAr = {{ $isAr ? 'true' : 'false' }};
+    const box = document.getElementById('testResultBox');
 
-        if (!orgId || !apiKey) {
-            $box.html(`
-                <div class="alert alert-warning p-3">
-                    <i class="fa-solid fa-triangle-exclamation me-2"></i>{{ app()->getLocale() == "ar" ? "يرجى تعبئة معرف المنظمة ومفتاح المصادقة أولاً." : "Please fill in both Organization ID and Authentication Token before testing." }}
-                </div>
-            `).slideDown();
-            return;
+    function renderAlert(type, title, details) {
+        box.innerHTML = '';
+        const div = document.createElement('div');
+        div.className = 'alert alert-' + type + ' p-3 rounded';
+        const strong = document.createElement('strong');
+        strong.textContent = title;
+        div.appendChild(strong);
+        if (details) {
+            const small = document.createElement('div');
+            small.className = 'small mt-1';
+            small.textContent = details;
+            div.appendChild(small);
         }
+        box.appendChild(div);
+        box.style.display = 'block';
+    }
 
-        $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin me-2"></i>{{ app()->getLocale() == "ar" ? "جارٍ الفحص..." : "Testing Connection..." }}');
-        $box.html(`
-            <div class="alert alert-info p-3">
-                <i class="fa-solid fa-spinner fa-spin me-2"></i>{{ app()->getLocale() == "ar" ? "إرسال إشارة تحقق إلى خادم Sitata..." : "Sending verification ping to Sitata API..." }}
-            </div>
-        `).slideDown();
+    document.querySelectorAll('.btn-test-sitata').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const mode = btn.getAttribute('data-mode');
+            const orgId = document.getElementById(mode + 'OrgId').value.trim();
+            const apiKey = document.getElementById(mode + 'ApiKey').value.trim();
+            const apiUrl = document.getElementById(mode + 'ApiUrl').value.trim();
 
-        $.ajax({
-            url: '{{ route("admin.insurance.settings.test") }}',
-            type: 'POST',
-            data: {
-                _token: '{{ csrf_token() }}',
-                sitata_organization_id: orgId,
-                sitata_api_key: apiKey,
-                sitata_api_url: apiUrl
-            },
-            success: function(res) {
-                if (res.success) {
-                    $box.html(`
-                        <div class="alert alert-success p-3 rounded" style="background: rgba(34,197,94,0.1); color: #15803d; border: 1px solid rgba(34,197,94,0.3);">
-                            <div class="d-flex align-items-center gap-2 mb-1">
-                                <i class="fa-solid fa-circle-check fa-lg text-success"></i>
-                                <strong>{{ app()->getLocale() == "ar" ? "تم الاتصال بنجاح (HTTP 200 OK)" : "Connection Successful (HTTP 200 OK)" }}</strong>
-                                <span class="badge bg-success ms-auto">${res.latency_ms} ms</span>
-                            </div>
-                            <div class="small mt-2">
-                                <div><strong>{{ app()->getLocale() == "ar" ? "نقطة النهاية:" : "Endpoint:" }}</strong> <code>${res.endpoint}</code></div>
-                                <div class="mt-1 font-bold"><i class="fa-solid fa-shield-halved me-1"></i> ${res.message}</div>
-                            </div>
-                        </div>
-                    `);
+            btn.disabled = true;
+            renderAlert('info', isAr ? 'جارٍ فحص الاتصال الحي مع Sitata...' : 'Testing live Sitata API connection...', apiUrl);
+
+            fetch('{{ route("admin.insurance.settings.test") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({
+                    mode: mode,
+                    organization_id: orgId,
+                    api_key: apiKey,
+                    api_url: apiUrl
+                })
+            })
+            .then(async function(r) {
+                const data = await r.json();
+                if (r.ok && data.success) {
+                    const names = (data.products || []).map(p => p.name + ' (' + p.identifier + ')').join(', ');
+                    const prepaid = data.prepaid ? (' | Prepaid: ' + (data.prepaid.enabled ? 'Enabled' : 'Disabled')) : '';
+                    renderAlert('success', data.message, (names ? (isAr ? 'المنتجات المفعّلة: ' : 'Active products: ') + names : '') + prepaid);
                 } else {
-                    $box.html(`
-                        <div class="alert alert-danger p-3 rounded">
-                            <i class="fa-solid fa-circle-xmark me-2"></i><strong>{{ app()->getLocale() == "ar" ? "خطأ في الاتصال:" : "Connection Error:" }}</strong> ${res.message}
-                        </div>
-                    `);
+                    renderAlert('danger', isAr ? 'فشل الاتصال بـ Sitata' : 'Sitata Connection Failed', data.message || ('HTTP ' + r.status));
                 }
-            },
-            error: function(xhr) {
-                let msg = '{{ app()->getLocale() == "ar" ? "تعذر الاتصال بالخادم." : "Unable to connect to the server." }}';
-                if (xhr.responseJSON && xhr.responseJSON.message) {
-                    msg = xhr.responseJSON.message;
-                }
-                $box.html(`
-                    <div class="alert alert-danger p-3 rounded">
-                        <i class="fa-solid fa-circle-xmark me-2"></i><strong>{{ app()->getLocale() == "ar" ? "فشل التحقق:" : "Verification Failed:" }}</strong> ${msg}
-                    </div>
-                `);
-            },
-            complete: function() {
-                $btn.prop('disabled', false).html('<i class="fa-solid fa-satellite-dish me-1"></i>{{ app()->getLocale() == "ar" ? "فحص الاتصال الحي" : "Test API Connection" }}');
-            }
+            })
+            .catch(function() {
+                renderAlert('danger', isAr ? 'تعذر الاتصال بالخادم.' : 'Network error.');
+            })
+            .finally(function() {
+                btn.disabled = false;
+            });
         });
     });
 });

@@ -116,7 +116,7 @@ Route::group(['prefix' => 'payments', 'as' => 'payments.web.', 'middleware' => [
             'status'       => $request->status,
             'source'       => $request->source,
         ]);
-    })->name('callback');
+    })->whereIn('payment_type', ['mada', 'visa_master', 'apple_pay', 'tabby', 'tamara', 'tap'])->name('callback');
 });
 
 
@@ -609,11 +609,11 @@ Route::middleware(['auth', 'isCustomer'])->prefix('customer')->name('customer.')
 // });
 
 
-// Payment Routes
-Route::middleware(['auth'])->group(function () {
-    Route::get('/payment/{booking}', [App\Http\Controllers\Web\WebPaymentController::class, 'show'])->name('payment.show');
-    Route::post('/payment/{booking}', [App\Http\Controllers\Web\WebPaymentController::class, 'process'])->name('payment.process');
-    Route::get('/payment/callback/{gateway}', [App\Http\Controllers\Web\WebPaymentController::class, 'callbackWithGateway'])->name('payment.callback.web');
+// Payment Routes (legacy web fallback — protected by operations.lock & payment rate limit)
+Route::middleware(['auth', 'throttle:payment-action'])->group(function () {
+    Route::get('/payment/{booking}', [App\Http\Controllers\Web\WebPaymentController::class, 'show'])->middleware('operations.lock')->name('payment.show');
+    Route::post('/payment/{booking}', [App\Http\Controllers\Web\WebPaymentController::class, 'process'])->middleware('operations.lock')->name('payment.process');
+    Route::get('/payment/callback/{gateway}', [App\Http\Controllers\Web\WebPaymentController::class, 'callbackWithGateway'])->whereIn('gateway', ['hyperpay', 'tabby', 'tamara'])->name('payment.callback.web');
 });
 
 require __DIR__.'/auth.php';

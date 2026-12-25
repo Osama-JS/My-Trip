@@ -319,84 +319,13 @@
                     </div>
                 </div>
 
-                @if(\App\Models\Setting::get('insurance_enabled', '1') == '1')
-                {{-- ═══ TRAVEL INSURANCE CROSS-SELL COMPONENT (FLIGHTS) ═══ --}}
-                <div class="fe-insurance-component" id="insuranceSection">
-                    <div class="fe-insurance-card">
-                        {{-- Header --}}
-                        <div class="fe-ins-header">
-                            <div class="fe-ins-header-main">
-                                <div class="fe-ins-shield-icon" style="background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);">
-                                    <i class="fas fa-plane-departure"></i>
-                                </div>
-                                <div class="fe-ins-titles">
-                                    <div class="fe-ins-title-row">
-                                        <h4 class="fe-ins-title">{{ __('Comprehensive Flight & Travel Protection') }}</h4>
-                                        <span class="fe-ins-badge">✈️ {{ __('Flight & Travel Approved') }}</span>
-                                    </div>
-                                    <p class="fe-ins-subtitle">{{ __('Global coverage for medical emergencies, flight delays, cancellations, and lost luggage.') }}</p>
-                                </div>
-                            </div>
-                            <div class="fe-ins-price-pill">
-                                <span class="fe-ins-price-label">{{ __('Starting from') }}</span>
-                                <span class="fe-ins-price-val" id="insurancePriceDisplay">
-                                    <span class="spinner-border spinner-border-sm text-primary" role="status" style="width: 12px; height: 12px; border-width: 2px;"></span>
-                                    <span class="fs-12 text-muted ms-1">{{ __('Calculating...') }}</span>
-                                </span>
-                                <span class="fe-ins-price-unit">/ {{ __('person') }}</span>
-                            </div>
-                        </div>
-
-                        {{-- Benefits Grid --}}
-                        <div class="fe-ins-benefits-grid">
-                            <div class="fe-ins-benefit-item">
-                                <div class="fe-ins-benefit-icon"><i class="fas fa-check-circle"></i></div>
-                                <div class="fe-ins-benefit-text">{{ __('Emergency medical & hospitalization up to $100,000') }}</div>
-                            </div>
-                            <div class="fe-ins-benefit-item">
-                                <div class="fe-ins-benefit-icon"><i class="fas fa-check-circle"></i></div>
-                                <div class="fe-ins-benefit-text">{{ __('Flight delay & cancellation compensation') }}</div>
-                            </div>
-                            <div class="fe-ins-benefit-item">
-                                <div class="fe-ins-benefit-icon"><i class="fas fa-check-circle"></i></div>
-                                <div class="fe-ins-benefit-text">{{ __('Lost or delayed luggage compensation') }}</div>
-                            </div>
-                            <div class="fe-ins-benefit-item">
-                                <div class="fe-ins-benefit-icon"><i class="fas fa-check-circle"></i></div>
-                                <div class="fe-ins-benefit-text">{{ __('Official certificate for Schengen & Embassy visa applications') }}</div>
-                            </div>
-                        </div>
-
-                        {{-- Selectable Choices --}}
-                        <div class="fe-ins-options">
-                            <label class="fe-ins-option-card" id="optAddInsuranceWrapper">
-                                <div class="fe-ins-opt-left">
-                                    <input type="radio" name="include_insurance" value="1" id="optAddInsurance" class="fe-ins-radio">
-                                    <div class="fe-ins-opt-info">
-                                        <span class="fe-ins-opt-title">{{ __('Yes, add comprehensive flight travel insurance for all passengers') }}</span>
-                                        <span class="fe-ins-opt-desc">{{ __('Highly recommended for flight cancellations & lost baggage') }}</span>
-                                    </div>
-                                </div>
-                                <div class="fe-ins-opt-price" id="insuranceTotalOptionPrice">
-                                    <span class="spinner-border spinner-border-sm text-primary me-1" role="status" style="width: 12px; height: 12px; border-width: 2px;"></span>
-                                    <span class="fs-12 text-muted">{{ __('Calculating...') }}</span>
-                                </div>
-                            </label>
-
-                            <label class="fe-ins-option-card selected" id="optNoInsuranceWrapper">
-                                <div class="fe-ins-opt-left">
-                                    <input type="radio" name="include_insurance" value="0" id="optNoInsurance" checked class="fe-ins-radio">
-                                    <div class="fe-ins-opt-info">
-                                        <span class="fe-ins-opt-title" style="color: #64748b; font-weight: 700;">{{ __('No, I decline flight protection (I assume all cancellation & delay risks)') }}</span>
-                                    </div>
-                                </div>
-                            </label>
-                        </div>
-
-                        <input type="hidden" name="insurance_quote_id" id="hiddenInsuranceQuoteId" value="">
-                        <input type="hidden" name="insurance_amount" id="hiddenInsuranceAmount" value="0">
-                    </div>
-                </div>
+                @if(\App\Services\SitataConfig::isEnabled())
+                {{-- ═══ TRAVEL INSURANCE CROSS-SELL COMPONENT (FLIGHTS - SITATA COMPLIANT) ═══ --}}
+                @include('frontend.partials.sitata-insurance-card', [
+                    'bookingType'  => 'flight',
+                    'iconClass'    => 'fas fa-plane-departure',
+                    'iconGradient' => 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+                ])
                 @endif
 
                 <div class="fe-booking-action">
@@ -2206,23 +2135,27 @@ $(document).ready(function() {
             success: function(res) {
                 if (res && res.success) {
                     window.insuranceQuoteData = res;
-                    const uPrice = parseFloat(res.unit_price) || 0;
-                    const sPrice = parseFloat(res.selling_price) || 0;
-                    $('#insurancePriceDisplay').text(uPrice.toFixed(2) + ' SAR');
-                    $('#insuranceTotalOptionPrice').text('+ ' + sPrice.toFixed(2) + ' SAR');
-                    $('#hiddenInsuranceQuoteId').val(res.quote_id);
+                    if (typeof window.renderSitataInsuranceQuote === 'function') {
+                        window.renderSitataInsuranceQuote(res);
+                    }
                     if ($('input[name="include_insurance"]:checked').val() == '1') {
                         updateMainTotal();
                     }
                 } else {
-                    $('#insurancePriceDisplay').text('-- SAR');
-                    $('#insuranceTotalOptionPrice').text('-- SAR');
+                    window.insuranceQuoteData = null;
+                    if (typeof window.handleSitataInsuranceUnavailable === 'function') {
+                        window.handleSitataInsuranceUnavailable(res && res.message ? res.message : null);
+                    }
+                    updateMainTotal();
                 }
             },
-            error: function(err) {
-                console.warn('Could not load insurance quote', err);
-                $('#insurancePriceDisplay').text('-- SAR');
-                $('#insuranceTotalOptionPrice').text('-- SAR');
+            error: function(xhr) {
+                window.insuranceQuoteData = null;
+                const msg = xhr && xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : null;
+                if (typeof window.handleSitataInsuranceUnavailable === 'function') {
+                    window.handleSitataInsuranceUnavailable(msg);
+                }
+                updateMainTotal();
             }
         });
     }

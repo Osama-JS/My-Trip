@@ -79,6 +79,22 @@ class InsurancePolicy extends Model
         return $this->hasMany(InsuranceApiLog::class, 'policy_id');
     }
 
+    public function getOfficialDocumentsAttribute(): array
+    {
+        $raw = is_array($this->raw_policy_data) ? $this->raw_policy_data : [];
+        if (!empty($raw['official_documents']) && is_array($raw['official_documents'])) {
+            return $raw['official_documents'];
+        }
+        $docs = [];
+        if (!empty($this->pdf_url)) {
+            $docs[] = [
+                'name' => __('Official Policy Document'),
+                'url'  => $this->pdf_url,
+            ];
+        }
+        return $docs;
+    }
+
     public function getDestinationCountryNameAttribute()
     {
         if (!$this->destination_country) return __('Global');

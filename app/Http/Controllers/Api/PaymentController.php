@@ -151,9 +151,9 @@ class PaymentController extends Controller
         $rawBookingType = rtrim($request->booking_type, 's'); // 'flights' -> 'flight', 'hotels' -> 'hotel', 'trips' -> 'trip'
         $bookingType = in_array($rawBookingType, ['trip', 'hotel', 'flight']) ? $rawBookingType : 'trip';
 
-        // RESTRICTION: Bank Transfer only for Trips
-        if ($request->payment_type === 'bank_transfer' && $bookingType !== 'trip') {
-            return $this->apiResponse(true, __('Bank transfer is only available for trip bookings.'), null, null, 403);
+        // RESTRICTION: Enforce backend payment gateway enablement & trip-only bank transfer
+        if (!\App\Helpers\PaymentHelper::isMethodEnabled((string) $request->payment_type, $bookingType)) {
+            return $this->apiResponse(true, __('طريقة الدفع المختارة غير متاحة حالياً.'), null, null, 403);
         }
 
         try {
@@ -389,11 +389,26 @@ class PaymentController extends Controller
         try {
             $user = $request->user();
             
-            if ($request->type !== 'trip') {
-                 return $this->apiResponse(true, __('Bank transfer is only available for Trips.'), null, null, 403);
+            if ($request->type !== 'trip' || !\App\Helpers\PaymentHelper::isMethodEnabled('bank_transfer', 'trip')) {
+                 return $this->apiResponse(true, __('Bank transfer is currently unavailable for this booking.'), null, null, 403);
             }
 
             $booking = TripBooking::where('user_id', $user->id)->findOrFail($request->booking_id);
+
+            if (in_array($booking->status, ['confirmed', 'paid'], true)) {
+                return $this->apiResponse(true, __('This booking is already paid and confirmed.'), null, null, 400);
+            }
+
+            if ($booking->status === 'cancelled') {
+                return $this->apiResponse(true, __('Cannot submit a bank transfer for a cancelled booking.'), null, null, 400);
+            }
+
+            $hasPendingTransfer = \App\Models\BankTransfer::where('trip_booking_id', $booking->id)
+                ->where('status', 'pending')
+                ->exists();
+            if ($hasPendingTransfer) {
+                return $this->apiResponse(true, __('يوجد إيصال حوالة بنكية قيد المراجعة بالفعل لهذا الحجز.'), null, null, 409);
+            }
 
             // Handle File Upload (stored privately on local disk)
             $path = $request->file('receipt_image')->store('bank_transfers', 'local');
@@ -495,7 +510,8 @@ class PaymentController extends Controller
                 if ($status == 'authorized' || $status == 'closed') {
                      $bookingRef = $result['order']['reference_id'] ?? null;
                      $paidAmount = isset($result['amount']) ? (float) $result['amount'] : null;
-                     $this->updateBookingStatus($bookingRef, (string) $request->payment_id, 'tabby', 'installments', $paidAmount, $result, $request->user());
+                     $paidCurrency = $result['currency'] ?? null;
+                     $this->updateBookingStatus($bookingRef, (string) $request->payment_id, 'tabby', 'installments', $paidAmount, $result, $request->user(), $paidCurrency);
 
                      return $this->apiResponse(false, __('Payment successful.'), $result);
                 }
@@ -508,8 +524,12 @@ class PaymentController extends Controller
 
                  if ($status == 'authorised' || $status == 'fully_captured') {
                      $bookingRef = $result['order_reference_id'] ?? null;
-                     $paidAmount = isset($result['total_amount']['amount']) ? (float) $result['total_amount']['amount'] : null;
-                     $this->updateBookingStatus($bookingRef, (string) $request->payment_id, 'tamara', 'installments', $paidAmount, $result, $request->user());
+                     $paidAmount = isset($result['authorized_amount']['amount'])
+                         ? (float) $result['authorized_amount']['amount']
+                         : (isset($result['total_amount']['amount']) ? (float) $result['total_amount']['amount'] : null);
+                     $paidCurrency = $result['authorized_amount']['currency']
+                         ?? ($result['total_amount']['currency'] ?? null);
+                     $this->updateBookingStatus($bookingRef, (string) $request->payment_id, 'tamara', 'installments', $paidAmount, $result, $request->user(), $paidCurrency);
 
                      return $this->apiResponse(false, __('Payment successful.'), $result);
                 }
@@ -523,7 +543,8 @@ class PaymentController extends Controller
                 if ($status == 'CAPTURED' || $status == 'AUTHORIZED') {
                     $bookingRef = $result['metadata']['order_id'] ?? null;
                     $paidAmount = isset($result['amount']) ? (float) $result['amount'] : null;
-                    $this->updateBookingStatus($bookingRef, (string) $request->payment_id, 'tap', 'card', $paidAmount, $result, $request->user());
+                    $paidCurrency = $result['currency'] ?? null;
+                    $this->updateBookingStatus($bookingRef, (string) $request->payment_id, 'tap', 'card', $paidAmount, $result, $request->user(), $paidCurrency);
 
                     return $this->apiResponse(false, __('Payment successful.'), $result);
                 }
@@ -535,7 +556,7 @@ class PaymentController extends Controller
 
         } catch (\Exception $e) {
              Log::error("API Payment Verify Error: " . $e->getMessage());
-             $code = $e->getCode() === 403 ? 403 : ($e->getCode() === 400 ? 400 : 500);
+             $code = in_array((int) $e->getCode(), [400, 403, 409], true) ? (int) $e->getCode() : 500;
              $msg = ($code < 500 || config('app.debug')) ? $e->getMessage() : __('Payment verification failed.');
              return $this->apiResponse(true, $msg, null, null, $code);
         }
@@ -551,7 +572,8 @@ class PaymentController extends Controller
             if ($isSuccess) {
                 $bookingRef = $result['merchantTransactionId'] ?? null;
                 $paidAmount = isset($result['amount']) ? (float) $result['amount'] : null;
-                $this->updateBookingStatus($bookingRef, (string) $request->checkout_id, 'hyperpay', $request->payment_type, $paidAmount, $result, $request->user());
+                $paidCurrency = $result['currency'] ?? null;
+                $this->updateBookingStatus($bookingRef, (string) $request->checkout_id, 'hyperpay', $request->payment_type, $paidAmount, $result, $request->user(), $paidCurrency);
 
                 return $this->apiResponse(false, __('Payment successful.'), $result);
             }
@@ -569,7 +591,8 @@ class PaymentController extends Controller
         string $method = 'card',
         ?float $paidAmount = null,
         array $gatewayResponse = [],
-        $user = null
+        $user = null,
+        ?string $paidCurrency = null
     ) {
         $type = 'flight';
         $id = null;
@@ -613,16 +636,21 @@ class PaymentController extends Controller
             throw new \Exception(__('Unauthorized access to this booking payment.'), 403);
         }
 
-        // Verify paid amount against DB booking total
+        // Verify paid amount & currency against DB booking total
         $expectedAmount = (float) ($type === 'flight'
             ? ($booking->total_amount ?? 0)
             : ($booking->total_price ?? $booking->total_amount ?? 0));
+        $expectedCurrency = strtoupper((string) ($booking->currency ?? 'SAR'));
 
-        if ($paidAmount !== null && $expectedAmount > 0 && ($paidAmount + 0.10) < $expectedAmount) {
+        if ($paidCurrency !== null && $paidCurrency !== '' && strtoupper($paidCurrency) !== $expectedCurrency) {
+            throw new \Exception(__('Payment currency does not match booking currency.'), 400);
+        }
+
+        if ($expectedAmount > 0 && ($paidAmount === null || ($paidAmount + 0.10) < $expectedAmount)) {
             throw new \Exception(__('Paid amount does not match booking total.'), 400);
         }
 
-        $shouldFinalizeHotel = false;
+        $shouldFinalize = false;
         $modelClass = get_class($booking);
 
         DB::transaction(function () use (
@@ -635,9 +663,11 @@ class PaymentController extends Controller
             $method,
             $paidAmount,
             $expectedAmount,
+            $expectedCurrency,
             $gatewayResponse,
-            &$shouldFinalizeHotel
+            &$shouldFinalize
         ) {
+            $lockedPayment = null;
             if ($transactionId) {
                 $lockedPayment = Payment::where('transaction_id', $transactionId)->lockForUpdate()->first();
                 if ($lockedPayment && $lockedPayment->payable_id && (int) $lockedPayment->payable_id !== (int) $booking->id) {
@@ -646,6 +676,10 @@ class PaymentController extends Controller
             }
 
             $lockedBooking = $modelClass::where('id', $booking->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedBooking->status === 'cancelled' && (!$lockedPayment || $lockedPayment->status !== 'paid')) {
+                throw new \Exception(__('Cannot confirm payment for a cancelled booking.'), 409);
+            }
 
             if ($transactionId) {
                 Payment::updateOrCreate(
@@ -658,7 +692,7 @@ class PaymentController extends Controller
                         'payment_gateway' => $gateway,
                         'payment_method' => $method,
                         'amount' => $paidAmount ?? $expectedAmount,
-                        'currency' => $lockedBooking->currency ?? 'SAR',
+                        'currency' => $expectedCurrency,
                         'status' => 'paid',
                         'raw_response' => $gatewayResponse,
                     ]
@@ -679,15 +713,14 @@ class PaymentController extends Controller
                     $lockedBooking->update(['status' => 'paid', 'updated_at' => now()]);
                     Log::info("Booking {$bookingRef} of type {$type} marked as PAID via Payment Gateway");
                 }
-
-                if ($type === 'hotel' && empty($lockedBooking->supplier_confirmation_num)) {
-                    $shouldFinalizeHotel = true;
-                }
+                $shouldFinalize = true;
             }
         });
 
-        if ($shouldFinalizeHotel) {
-            $this->finalizeHotelSupplierBooking($booking->fresh());
+        if ($shouldFinalize) {
+            app(\App\Http\Controllers\Web\PaymentWebController::class)
+                ->triggerPostPaymentFinalization($booking->fresh(), $type, $gateway);
+            return;
         }
 
         // Send payment success notification to user (and admin/agent for trip bookings)

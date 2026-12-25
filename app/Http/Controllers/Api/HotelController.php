@@ -489,17 +489,41 @@ class HotelController extends Controller
         // The actual booking with Travelopro will happen in the post-payment finalization.
         $result = [];
         try {
-            // ALWAYS calculate insurance server-side when requested (never trust client-supplied insurance_amount)
-            $includeInsurance = ($request->get('include_insurance') == '1' || $request->get('include_insurance') === true);
+            // ALWAYS resolve real Sitata quote server-side when requested (never trust client-supplied insurance_amount)
+            $includeInsurance = ($request->get('include_insurance') == '1' || $request->get('include_insurance') === true || $request->boolean('include_insurance'));
             $insuranceAmount = 0.0;
+            $insuranceQuoteId = null;
             if ($includeInsurance) {
                 try {
                     $insuranceService = app(\App\Services\SitataInsuranceService::class);
                     $paxCount = max(1, (int) $request->adults + (int) $request->childs);
-                    $pricing = $insuranceService->calculatePricing(0, $paxCount);
-                    $insuranceAmount = max(0.0, floatval($pricing['selling_price'] ?? 0));
-                } catch (\Exception $e) {
+                    $guestDobs = [];
+                    if (is_array($request->paxDetails)) {
+                        foreach ($request->paxDetails as $roomItem) {
+                            foreach (($roomItem['pax'] ?? []) as $gp) {
+                                if (!empty($gp['dob'])) {
+                                    $guestDobs[] = $gp['dob'];
+                                }
+                            }
+                        }
+                    }
+                    $resolvedQuote = $insuranceService->resolveQuoteForBooking([
+                        'origin_country'      => 'SA',
+                        'destination_country' => $request->input('countryCode') ?: ($request->countryName ?: $request->cityName),
+                        'departure_date'      => $request->checkIn,
+                        'return_date'         => $request->checkOut,
+                        'trip_cost'           => $totalPrice,
+                        'passengers_count'    => $paxCount,
+                        'passengers_dobs'     => $guestDobs,
+                        'booking_type'        => 'hotel',
+                        'currency'            => $request->currency ?? 'SAR',
+                        'user_id'             => Auth::id(),
+                    ], $request->filled('insurance_quote_id') ? (int) $request->input('insurance_quote_id') : null);
+                    $insuranceAmount = max(0.0, floatval($resolvedQuote->selling_price));
+                    $insuranceQuoteId = $resolvedQuote->id;
+                } catch (\Throwable $e) {
                     Log::warning('API Hotel insurance server pricing failed: ' . $e->getMessage());
+                    return $this->apiResponse(true, __('Unable to verify travel insurance price with Sitata. Please try again or continue without insurance.'), null, null, 422);
                 }
             }
             $finalTotal = $totalPrice + $insuranceAmount;
@@ -518,6 +542,7 @@ class HotelController extends Controller
                 'total_price' => $finalTotal,
                 'provider_price' => $providerPrice,
                 'platform_profit' => $profit,
+                'insurance_quote_id' => $insuranceQuoteId,
                 'insurance_amount' => $insuranceAmount,
                 'currency' => $request->currency ?? 'SAR',
                 'status' => 'pending',

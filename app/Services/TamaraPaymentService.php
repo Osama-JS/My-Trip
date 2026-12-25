@@ -20,6 +20,26 @@ class TamaraPaymentService implements PaymentGatewayInterface
         $this->notificationKey = $cfg['notification_key'];
     }
 
+    protected function httpClient()
+    {
+        $http = Http::timeout(30)
+            ->acceptJson()
+            ->asJson()
+            ->withHeaders(['Expect' => ''])
+            ->withOptions(['curl' => [CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1]])
+            ->withToken($this->apiToken);
+        if (app()->isLocal()) {
+            $http = $http->withoutVerifying();
+        }
+        return $http;
+    }
+
+    protected function appendQueryParam(string $url, string $key, string $value): string
+    {
+        $separator = str_contains($url, '?') ? '&' : '?';
+        return $url . $separator . rawurlencode($key) . '=' . rawurlencode($value);
+    }
+
     /**
      * Initiate a checkout session.
      *
@@ -28,16 +48,25 @@ class TamaraPaymentService implements PaymentGatewayInterface
      */
     public function initiateCheckout(array $data): array
     {
+        if (empty($this->apiToken)) {
+            throw new \Exception('Tamara API token is not configured for the active environment.');
+        }
+
         $payload = $this->preparePayload($data);
 
-        Log::info('Tamara Checkout Request', ['url' => "{$this->baseUrl}/checkout", 'payload' => $payload]);
+        Log::info('Tamara Checkout Request', [
+            'url' => "{$this->baseUrl}/checkout",
+            'order_reference_id' => $payload['order_reference_id'] ?? null,
+            'amount' => $payload['total_amount'] ?? null,
+        ]);
 
-        $response = Http::withToken($this->apiToken)
+        $response = $this->httpClient()
             ->post("{$this->baseUrl}/checkout", $payload);
 
         Log::info('Tamara Checkout Response', [
             'status' => $response->status(),
-            'body' => $response->json() ?? $response->body()
+            'order_id' => $response->json('order_id'),
+            'checkout_id' => $response->json('checkout_id'),
         ]);
 
         if ($response->successful()) {
@@ -69,12 +98,30 @@ class TamaraPaymentService implements PaymentGatewayInterface
         Log::info("Tamara: Authorising order {$orderId}");
 
         // Step 1: Try to authorise the order (required after customer approves)
-        $response = Http::withToken($this->apiToken)
+        $response = $this->httpClient()
             ->post("{$this->baseUrl}/orders/{$orderId}/authorise");
 
         if ($response->successful()) {
-            $data = $response->json();
-            Log::info("Tamara: Order {$orderId} authorised successfully", ['response' => $data]);
+            $data = $response->json() ?? [];
+            Log::info("Tamara: Order {$orderId} authorised successfully", [
+                'status' => $data['status'] ?? 'authorised',
+            ]);
+
+            // Tamara /authorise returns `authorized_amount` and may omit `total_amount` / `order_reference_id`.
+            // Normalize amount/currency and fetch order details if reference or amount is missing.
+            if (empty($data['total_amount']['amount']) && !empty($data['authorized_amount']['amount'])) {
+                $data['total_amount'] = $data['authorized_amount'];
+            }
+
+            if (empty($data['total_amount']['amount']) || empty($data['order_reference_id'])) {
+                $detailsResponse = $this->httpClient()->get("{$this->baseUrl}/orders/{$orderId}");
+                if ($detailsResponse->successful()) {
+                    $details = $detailsResponse->json() ?? [];
+                    $data['total_amount'] = $data['total_amount'] ?? ($details['total_amount'] ?? null);
+                    $data['order_reference_id'] = $data['order_reference_id'] ?? ($details['order_reference_id'] ?? null);
+                }
+            }
+
             return array_merge($data, ['status' => $data['status'] ?? 'authorised']);
         }
 
@@ -84,7 +131,7 @@ class TamaraPaymentService implements PaymentGatewayInterface
         ]);
 
         // Step 2: If authorise fails (already authorised, cancelled, etc.), get order details
-        $detailsResponse = Http::withToken($this->apiToken)
+        $detailsResponse = $this->httpClient()
             ->get("{$this->baseUrl}/orders/{$orderId}");
 
         if ($detailsResponse->successful()) {
@@ -156,6 +203,9 @@ class TamaraPaymentService implements PaymentGatewayInterface
         $city = $data['city'] ?? 'Riyadh';
         $address = $data['address'] ?? 'Saudi Arabia';
 
+        $callbackUrl = (string) ($data['callback_url'] ?? url('/payments/callback/tamara'));
+        $notificationUrl = $data['notification_url'] ?? url('/api/webhooks/tamara');
+
         return [
             'total_amount' => [
                 'amount' => number_format((float)$amount, 2, '.', ''),
@@ -189,10 +239,10 @@ class TamaraPaymentService implements PaymentGatewayInterface
             'description' => $data['description'] ?? 'Trip Booking Payment',
             'locale' => app()->getLocale() === 'ar' ? 'ar_SA' : 'en_US',
             'merchant_url' => [
-                'success' => $data['callback_url'] . '?status=success',
-                'failure' => $data['callback_url'] . '?status=failure',
-                'cancel' => $data['callback_url'] . '?status=cancel',
-                'notification' => $data['notification_url'] ?? ($data['callback_url'] . '/webhook'),
+                'success' => $this->appendQueryParam($callbackUrl, 'status', 'success'),
+                'failure' => $this->appendQueryParam($callbackUrl, 'status', 'failure'),
+                'cancel' => $this->appendQueryParam($callbackUrl, 'status', 'cancel'),
+                'notification' => $notificationUrl,
             ],
             'payment_type' => $data['payment_type_tamara'] ?? 'PAY_BY_INSTALMENTS',
             'instalments' => $data['instalments'] ?? 3,

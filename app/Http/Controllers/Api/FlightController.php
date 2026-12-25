@@ -812,20 +812,6 @@ class FlightController extends Controller
 
             $uniqueId = $bookingData['BookFlightResult']['UniqueID'] ?? $bookingData['BookFlightResult']['uniqueID'] ?? $bookingData['CreateBookingResult']['UniqueID'] ?? null;
 
-            // ALWAYS compute insurance server-side when requested (never trust client insurance_amount)
-            $includeInsurance = ($request->get('include_insurance') == '1' || $request->boolean('include_insurance'));
-            $insuranceAmount = 0.0;
-            if ($includeInsurance) {
-                try {
-                    $insuranceService = app(\App\Services\SitataInsuranceService::class);
-                    $paxCount = max(1, count($request->input('passengers', [])));
-                    $pricing = $insuranceService->calculatePricing(0, $paxCount);
-                    $insuranceAmount = max(0.0, floatval($pricing['selling_price'] ?? 0));
-                } catch (\Exception $e) {
-                    Log::warning('API Flight insurance server pricing failed: ' . $e->getMessage());
-                }
-            }
-
             // Lock flight base fare against Travelopro response & cached revalidated fare (prevent downward total_amount tampering)
             $supplierFare = floatval($bookingData['BookFlightResult']['TotalAmount']
                 ?? $bookingData['CreateBookingResult']['TotalAmount']
@@ -839,9 +825,43 @@ class FlightController extends Controller
                     $cachedFare = (float) $cachedVal;
                 }
             }
-            $submittedBase = max(0.0, floatval($request->input('total_amount', 0)) - $insuranceAmount);
+            $submittedInsHint = max(0.0, floatval($request->input('insurance_amount', 0)));
+            $submittedBase = max(0.0, floatval($request->input('total_amount', 0)) - $submittedInsHint);
             $authoritativeFloor = max($supplierFare, $cachedFare);
             $flightFare = $authoritativeFloor > 0 ? max($authoritativeFloor, $submittedBase) : $submittedBase;
+
+            // ALWAYS resolve real Sitata quote server-side when requested (never trust client insurance_amount)
+            $includeInsurance = ($request->get('include_insurance') == '1' || $request->boolean('include_insurance'));
+            $insuranceAmount = 0.0;
+            $insuranceQuoteId = null;
+            if ($includeInsurance) {
+                try {
+                    $insuranceService = app(\App\Services\SitataInsuranceService::class);
+                    $rawPassengers = $request->input('passengers', []);
+                    $paxCount = max(1, count($rawPassengers));
+                    $paxDobs = array_values(array_filter(array_map(fn($p) => $p['dob'] ?? null, $rawPassengers)));
+                    $originDest = $request->OriginDestinationInfo[0] ?? [];
+                    $resolvedQuote = $insuranceService->resolveQuoteForBooking([
+                        'origin_country'      => $originDest['airportOriginCode'] ?? $request->input('origin', 'SA'),
+                        'destination_country' => $originDest['airportDestinationCode'] ?? $request->input('destination'),
+                        'departure_date'      => $originDest['departureDate'] ?? $request->input('departure_date'),
+                        'return_date'         => ($request->OriginDestinationInfo[1]['departureDate'] ?? null) ?? $request->input('return_date'),
+                        'trip_cost'           => $flightFare,
+                        'passengers_count'    => $paxCount,
+                        'passengers_dobs'     => $paxDobs,
+                        'booking_type'        => 'flight',
+                        'currency'            => 'SAR',
+                        'user_id'             => Auth::id(),
+                    ], $request->filled('insurance_quote_id') ? (int) $request->input('insurance_quote_id') : null);
+                    $insuranceAmount = max(0.0, floatval($resolvedQuote->selling_price));
+                    $insuranceQuoteId = $resolvedQuote->id;
+                } catch (\Throwable $e) {
+                    Log::warning('API Flight insurance server pricing failed: ' . $e->getMessage());
+                    $insuranceAmount = 0.0;
+                    $insuranceQuoteId = null;
+                }
+            }
+
             $totalAmount = $flightFare + $insuranceAmount;
 
             Log::info('Extracted Booking Identity', ['uniqueId' => $uniqueId, 'totalAmount' => $totalAmount]);
@@ -873,6 +893,7 @@ class FlightController extends Controller
                     'total_amount' => $totalAmount,
                     'provider_price' => $providerPrice,
                     'platform_profit' => $profit,
+                    'insurance_quote_id' => $insuranceQuoteId,
                     'insurance_amount' => $insuranceAmount,
                     'currency' => 'SAR',
                     'contact_email' => $request->customerEmail,

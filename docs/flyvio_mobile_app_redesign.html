@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlyVio Mobile App — Redesign Prototype (فلاي فيو)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Studio */
+      --studio-bg: #0b1120;
+      --studio-panel: rgba(255, 255, 255, 0.06);
+      --studio-border: rgba(255, 255, 255, 0.11);
+
+      /* FlyVio Light Theme */
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-2: #f8fafd;
+      --border: #e5ebf3;
+      --text: #0b1730;
+      --text-muted: #64748b;
+      --navy: #06183d;
+      --primary: #1e63ff;
+      --primary-soft: rgba(30, 99, 255, 0.10);
+      --accent: #f59e0b;
+      --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.12);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.10);
+      --shadow-sm: 0 2px 10px rgba(6, 24, 61, 0.05);
+      --shadow-md: 0 10px 30px rgba(6, 24, 61, 0.09);
+      --nav-bg: rgba(255, 255, 255, 0.96);
+    }
+
+    .phone.dark {
+      --bg: #0b1220;
+      --surface: #131e33;
+      --surface-2: #192640;
+      --border: #233350;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --navy: #08152e;
+      --primary: #3b82f6;
+      --primary-soft: rgba(59, 130, 246, 0.18);
+      --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.45);
+      --nav-bg: rgba(19, 30, 51, 0.96);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Cairo', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 15% 20%, rgba(30, 99, 255, 0.22), transparent 36%),
+        radial-gradient(circle at 85% 80%, rgba(16, 185, 129, 0.14), transparent 35%),
+        var(--studio-bg);
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      gap: 36px;
+    }
+
+    /* ===== Studio Sidebar ===== */
+    .studio-panel {
+      width: 300px;
+      background: var(--studio-panel);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--studio-border);
+      border-radius: 24px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      max-height: 860px;
+      overflow-y: auto;
+    }
+    .studio-brand { display: flex; align-items: center; gap: 12px; }
+    .studio-logo {
+      width: 42px; height: 42px; border-radius: 14px;
+      background: linear-gradient(135deg, #1e63ff, #06183d);
+      display: grid; place-items: center;
+      box-shadow: 0 8px 20px rgba(30, 99, 255, 0.35);
+    }
+    .studio-brand h1 { font-size: 1.05rem; font-weight: 800; line-height: 1.2; }
+    .studio-brand p { font-size: 0.72rem; color: #94a3b8; }
+
+    .studio-section-title {
+      font-size: 0.72rem; font-weight: 700; color: #94a3b8;
+      letter-spacing: 0.3px; margin-bottom: 8px;
+    }
+    .studio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .studio-btn {
+      font-family: inherit;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      color: #e2e8f0;
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      text-align: center;
+    }
+    .studio-btn:hover { background: rgba(30, 99, 255, 0.22); border-color: rgba(30, 99, 255, 0.5); }
+    .studio-btn.active { background: #1e63ff; border-color: #1e63ff; color: #fff; box-shadow: 0 6px 14px rgba(30, 99, 255, 0.35); }
+
+    .theme-switch {
+      display: flex; background: rgba(255,255,255,0.06); border-radius: 12px; padding: 4px; gap: 4px;
+    }
+    .theme-switch button {
+      flex: 1; font-family: inherit; border: none; background: transparent; color: #cbd5e1;
+      padding: 7px; border-radius: 9px; font-size: 0.76rem; font-weight: 700; cursor: pointer; transition: 0.2s;
+    }
+    .theme-switch button.active { background: #fff; color: #06183d; }
+
+    .studio-note {
+      font-size: 0.72rem; line-height: 1.65; color: #94a3b8;
+      border-top: 1px solid var(--studio-border); padding-top: 12px;
+    }
+
+    /* ===== Realistic Phone Frame ===== */
+    .phone-wrap { position: relative; }
+    .phone {
+      width: 392px;
+      height: 836px;
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 50px;
+      border: 10px solid #101726;
+      box-shadow:
+        0 0 0 2px rgba(255, 255, 255, 0.14),
+        0 35px 80px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    /* Status bar + Dynamic Island */
+    .status-bar {
+      height: 44px;
+      padding: 12px 24px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      font-weight: 800;
+      position: relative;
+      z-index: 40;
+      flex-shrink: 0;
+      color: var(--text);
+    }
+    .status-bar.on-hero { color: #fff; background: transparent; position: absolute; top: 0; left: 0; right: 0; }
+    .dynamic-island {
+      width: 112px; height: 28px; background: #05080f; border-radius: 20px;
+      position: absolute; left: 50%; transform: translateX(-50%); top: 10px;
+      display: flex; align-items: center; justify-content: flex-end; padding: 0 10px;
+    }
+    .dynamic-island::after {
+      content: ""; width: 9px; height: 9px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #2a3e6b, #080d1a);
+    }
+
+    /* Screens Container */
+    .screens { flex: 1; position: relative; overflow: hidden; }
+    .screen {
+      position: absolute; inset: 0;
+      overflow-y: auto; overflow-x: hidden;
+      padding-bottom: 92px;
+      opacity: 0; pointer-events: none;
+      transform: translateY(14px);
+      transition: opacity 0.24s ease, transform 0.26s cubic-bezier(.2,.8,.2,1);
+      scrollbar-width: none;
+    }
+    .screen::-webkit-scrollbar { display: none; }
+    .screen.active { opacity: 1; pointer-events: auto; transform: translateY(0); }
+
+    /* Shared UI Helpers */
+    .px { padding-inline: 18px; }
+    .section-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 20px 18px 11px;
+    }
+    .section-hdr h3 { font-size: 0.96rem; font-weight: 800; color: var(--text); }
+    .section-hdr a { font-size: 0.74rem; font-weight: 700; color: var(--primary); cursor: pointer; text-decoration: none; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+    .chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px;
+      font-size: 0.68rem; font-weight: 700;
+      background: var(--primary-soft); color: var(--primary);
+    }
+    .chip.green { background: var(--success-soft); color: var(--success); }
+    .chip.amber { background: rgba(245,158,11,0.14); color: #d97706; }
+    .chip.red { background: var(--danger-soft); color: var(--danger); }
+
+    .btn-primary {
+      font-family: inherit;
+      width: 100%; border: none; border-radius: 15px;
+      background: linear-gradient(135deg, #1e63ff, #0b3bb8);
+      color: #fff; font-weight: 800; font-size: 0.9rem;
+      padding: 13px; cursor: pointer;
+      box-shadow: 0 10px 22px rgba(30, 99, 255, 0.28);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .btn-primary:active { transform: scale(0.98); }
+
+    /* Top AppBar for inner screens */
+    .inner-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 18px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 20;
+    }
+    .inner-bar h2 { font-size: 0.96rem; font-weight: 800; }
+    .icon-circle {
+      width: 36px; height: 36px; border-radius: 12px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); display: grid; place-items: center;
+      cursor: pointer; position: relative;
+    }
+    .dot-badge {
+      position: absolute; top: 6px; left: 6px;
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #ef4444; border: 2px solid var(--surface);
+    }
+
+    /* ===== HOME SCREEN ===== */
+    .home-hero {
+      background: linear-gradient(155deg, #06183d 0%, #0d3282 62%, #1e63ff 100%);
+      color: #fff;
+      padding: 58px 18px 66px;
+      border-bottom-left-radius: 30px;
+      border-bottom-right-radius: 30px;
+      position: relative;
+      overflow: hidden;
+    }
+    .home-hero::before {
+      content: ""; position: absolute; top: -40px; left: -40px;
+      width: 190px; height: 190px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.16), transparent 70%);
+    }
+    .home-top {
+      display: flex; align-items: center; justify-content: space-between;
+      position: relative; z-index: 2;
+    }
+    .greeting { display: flex; align-items: center; gap: 10px; }
+    .avatar-sm {
+      width: 40px; height: 40px; border-radius: 14px;
+      background: linear-gradient(135deg, #60a5fa, #1e63ff);
+      display: grid; place-items: center; font-weight: 900; font-size: 0.95rem;
+      border: 2px solid rgba(255,255,255,0.35);
+    }
+    .greeting small { font-size: 0.7rem; opacity: 0.82; display: block; }
+    .greeting strong { font-size: 0.92rem; font-weight: 800; }
+    .hero-actions { display: flex; gap: 8px; }
+    .hero-icon-btn {
+      width: 38px; height: 38px; border-radius: 13px;
+      background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.2);
+      color: #fff; display: grid; place-items: center; cursor: pointer; position: relative;
+    }
+    .hero-title {
+      margin-top: 18px; font-size: 1.32rem; font-weight: 900; line-height: 1.35;
+      position: relative; z-index: 2;
+    }
+    .hero-sub { font-size: 0.76rem; opacity: 0.82; margin-top: 3px; position: relative; z-index: 2; }
+
+    /* Unified Floating Search Card */
+    .search-card {
+      margin: -48px 18px 0;
+      padding: 14px;
+      position: relative; z-index: 10;
+      border-radius: 24px;
+      box-shadow: var(--shadow-md);
+    }
+    .service-tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 6px; background: var(--surface-2); padding: 5px;
+      border-radius: 15px; margin-bottom: 12px;
+      border: 1px solid var(--border);
+    }
+    .service-tab {
+      font-family: inherit; border: none; background: transparent;
+      color: var(--text-muted); font-size: 0.76rem; font-weight: 800;
+      padding: 8px 4px; border-radius: 11px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+      transition: all 0.2s ease;
+    }
+    .service-tab.active {
+      background: var(--surface); color: var(--primary);
+      box-shadow: 0 3px 10px rgba(6, 24, 61, 0.08);
+    }
+    .trip-pills { display: flex; gap: 6px; margin-bottom: 10px; }
+    .trip-pill {
+      font-family: inherit; border: 1px solid var(--border); background: transparent;
+      color: var(--text-muted); font-size: 0.68rem; font-weight: 700;
+      padding: 4px 10px; border-radius: 999px; cursor: pointer;
+    }
+    .trip-pill.active { background: var(--primary-soft); color: var(--primary); border-color: rgba(30,99,255,0.28); }
+
+    .route-box {
+      position: relative; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px;
+    }
+    .input-tile {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 14px; padding: 9px 12px;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .input-tile small { display: block; font-size: 0.65rem; color: var(--text-muted); font-weight: 600; }
+    .input-tile strong { font-size: 0.84rem; color: var(--text); font-weight: 800; }
+    .swap-btn {
+      position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+      width: 34px; height: 34px; border-radius: 50%;
+      background: var(--surface); border: 1.5px solid var(--border);
+      color: var(--primary); display: grid; place-items: center;
+      cursor: pointer; box-shadow: var(--shadow-sm); z-index: 2;
+      transition: transform 0.25s ease;
+    }
+    .swap-btn:active { transform: translateY(-50%) rotate(180deg); }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+
+    /* Horizontal Carousel */
+    .h-scroll {
+      display: flex; gap: 12px; overflow-x: auto; padding: 2px 18px 8px;
+      scrollbar-width: none;
+    }
+    .h-scroll::-webkit-scrollbar { display: none; }
+    .dest-card {
+      min-width: 196px; height: 152px; border-radius: 20px;
+      position: relative; overflow: hidden; flex-shrink: 0;
+      padding: 13px; display: flex; flex-direction: column; justify-content: space-between;
+      color: #fff; cursor: pointer;
+    }
+    .dest-card::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(6,24,61,0.12) 0%, rgba(6,24,61,0.82) 100%);
+    }
+    .dest-card > * { position: relative; z-index: 2; }
+    .dest-tag {
+      align-self: flex-start; font-size: 0.65rem; font-weight: 800;
+      background: rgba(255,255,255,0.22); backdrop-filter: blur(8px);
+      padding: 3px 9px; border-radius: 999px;
+    }
+    .dest-card h4 { font-size: 0.96rem; font-weight: 800; }
+    .dest-card span { font-size: 0.72rem; opacity: 0.9; font-weight: 700; }
+
+    /* Wallet Mini Strip */
+    .wallet-strip {
+      margin: 14px 18px 0;
+      padding: 13px 15px;
+      background: linear-gradient(135deg, #06183d, #112d6b);
+      color: #fff; border-radius: 20px;
+      display: flex; align-items: center; justify-content: space-between;
+      cursor: pointer; box-shadow: 0 10px 24px rgba(6,24,61,0.2);
+    }
+    .wallet-strip small { font-size: 0.68rem; opacity: 0.78; display: block; }
+    .wallet-strip strong { font-size: 1.05rem; font-weight: 900; }
+    .wallet-cta {
+      background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.25);
+      color: #fff; font-size: 0.72rem; font-weight: 800;
+      padding: 6px 12px; border-radius: 11px;
+    }
+
+    /* Package Horizontal Card */
+    .pkg-card {
+      min-width: 245px; overflow: hidden; flex-shrink: 0; cursor: pointer;
+    }
+    .pkg-img {
+      height: 116px; position: relative; padding: 10px;
+      display: flex; align-items: flex-start; justify-content: space-between;
+    }
+    .pkg-body { padding: 11px 12px; }
+    .pkg-body h4 { font-size: 0.86rem; font-weight: 800; margin-bottom: 3px; }
+    .pkg-meta { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 8px; }
+    .pkg-foot { display: flex; align-items: center; justify-content: space-between; }
+    .pkg-price { font-size: 0.94rem; font-weight: 900; color: var(--primary); }
+    .pkg-price small { font-size: 0.68rem; color: var(--text-muted); font-weight: 600; }
+
+    /* ===== FLIGHT RESULTS (Boarding Pass Style) ===== */
+    .date-strip {
+      display: flex; gap: 7px; overflow-x: auto; padding: 12px 18px;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      scrollbar-width: none;
+    }
+    .date-pill {
+      min-width: 68px; text-align: center; padding: 7px 6px;
+      border-radius: 13px; border: 1px solid var(--border);
+      background: var(--surface-2); flex-shrink: 0; cursor: pointer;
+    }
+    .date-pill.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .date-pill small { display: block; font-size: 0.64rem; opacity: 0.85; }
+    .date-pill strong { font-size: 0.78rem; font-weight: 800; }
+
+    .flight-card {
+      margin: 12px 18px 0; padding: 14px; cursor: pointer;
+      position: relative;
+    }
+    .fc-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .airline { display: flex; align-items: center; gap: 8px; }
+    .airline-logo {
+      width: 32px; height: 32px; border-radius: 10px;
+      display: grid; place-items: center; font-weight: 900; font-size: 0.72rem; color: #fff;
+    }
+    .fc-times { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+    .time-block strong { font-size: 1.08rem; font-weight: 900; display: block; line-height: 1.1; }
+    .time-block span { font-size: 0.68rem; color: var(--text-muted); font-weight: 700; }
+    .flight-line { flex: 1; text-align: center; }
+    .flight-line small { font-size: 0.64rem; color: var(--text-muted); display: block; margin-bottom: 4px; }
+    .line-track {
+      height: 2px; background: var(--border); position: relative; border-radius: 2px;
+    }
+    .line-track::before, .line-track::after {
+      content: ""; position: absolute; top: -3px; width: 8px; height: 8px;
+      border-radius: 50%; background: var(--primary);
+    }
+    .line-track::before { right: 0; }
+    .line-track::after { left: 0; }
+    .fc-foot {
+      border-top: 1px dashed var(--border); padding-top: 10px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .price-big { font-size: 1.05rem; font-weight: 900; color: var(--primary); }
+
+    /* ===== SEAT MAP ===== */
+    .plane-shell {
+      margin: 14px 28px;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 46px 46px 20px 20px;
+      padding: 20px 18px;
+    }
+    .seat-legend { display: flex; justify-content: center; gap: 14px; margin-bottom: 14px; font-size: 0.7rem; color: var(--text-muted); }
+    .seat-row { display: grid; grid-template-columns: 1fr 1fr 24px 1fr 1fr; gap: 8px; margin-bottom: 8px; align-items: center; }
+    .seat-num { text-align: center; font-size: 0.68rem; color: var(--text-muted); font-weight: 700; }
+    .seat {
+      height: 36px; border-radius: 9px; border: 1.5px solid var(--border);
+      background: var(--surface-2); font-size: 0.66rem; font-weight: 800;
+      color: var(--text-muted); cursor: pointer; display: grid; place-items: center;
+      transition: all 0.14s ease;
+    }
+    .seat.taken { background: var(--border); opacity: 0.45; cursor: not-allowed; text-decoration: line-through; }
+    .seat.selected { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 4px 12px rgba(30,99,255,0.35); }
+    .seat.vip { border-color: #f59e0b; background: rgba(245,158,11,0.1); color: #d97706; }
+    .seat.vip.selected { background: #f59e0b; color: #fff; }
+
+    /* ===== HOTEL CARD ===== */
+    .hotel-card { margin: 14px 18px 0; overflow: hidden; }
+    .hotel-img { height: 158px; position: relative; padding: 12px; display: flex; justify-content: space-between; align-items: flex-start; }
+    .hotel-body { padding: 13px; }
+    .stars { color: #f59e0b; font-size: 0.75rem; }
+
+    /* ===== BOOKINGS / WALLET / PROFILE / SUPPORT / AUTH ===== */
+    .seg-tabs { display: flex; gap: 6px; padding: 12px 18px 4px; }
+    .seg-tab {
+      flex: 1; font-family: inherit; padding: 8px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--text-muted); font-size: 0.76rem; font-weight: 800; cursor: pointer;
+    }
+    .seg-tab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+    .booking-item { margin: 11px 18px 0; padding: 14px; }
+    .list-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 13px 15px; border-bottom: 1px solid var(--border); cursor: pointer;
+    }
+    .list-row:last-child { border-bottom: none; }
+    .list-left { display: flex; align-items: center; gap: 11px; }
+    .list-ico {
+      width: 36px; height: 36px; border-radius: 11px;
+      background: var(--primary-soft); color: var(--primary);
+      display: grid; place-items: center;
+    }
+
+    /* OTP */
+    .otp-boxes { display: flex; gap: 10px; justify-content: center; direction: ltr; margin: 22px 0; }
+    .otp-box {
+      width: 48px; height: 56px; border-radius: 14px;
+      border: 2px solid var(--border); background: var(--surface-2);
+      text-align: center; font-size: 1.35rem; font-weight: 900; color: var(--text);
+      outline: none; transition: 0.16s;
+    }
+    .otp-box:focus { border-color: var(--primary); background: var(--surface); box-shadow: 0 0 0 4px var(--primary-soft); }
+
+    /* ===== BOTTOM NAV (Flush, Crisp SVG Line Icons) ===== */
+    .bottom-nav {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      height: 74px; padding: 8px 8px 18px;
+      background: var(--nav-bg); backdrop-filter: blur(18px);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      z-index: 30;
+    }
+    .nav-btn {
+      font-family: inherit; border: none; background: transparent;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; color: var(--text-muted); font-size: 0.64rem; font-weight: 700;
+      cursor: pointer; position: relative; transition: color 0.18s ease;
+    }
+    .nav-btn svg { width: 21px; height: 21px; stroke-width: 1.9; transition: transform 0.2s ease; }
+    .nav-btn.active { color: var(--primary); font-weight: 800; }
+    .nav-btn.active svg { transform: translateY(-2px); stroke-width: 2.3; }
+    .nav-btn.active::before {
+      content: ""; position: absolute; top: -8px; width: 28px; height: 3px;
+      border-radius: 0 0 4px 4px; background: var(--primary);
+    }
+    .home-indicator {
+      position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%);
+      width: 126px; height: 4px; border-radius: 99px;
+      background: var(--text); opacity: 0.24; z-index: 40; pointer-events: none;
+    }
+
+    @media (max-width: 820px) {
+      body { flex-direction: column; padding: 14px; }
+      .studio-panel { width: 100%; max-width: 420px; order: 2; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Studio Control Panel -->
+  <aside class="studio-panel">
+    <div class="studio-brand">
+      <div class="studio-logo">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
+      </div>
+      <div>
+        <h1>FlyVio App — v2 Redesign</h1>
+        <p>نموذج تفاعلي HTML قبل تطبيقه على Flutter</p>
+      </div>
+    </div>
+
+    <div>
+      <div class="studio-section-title">الوضع البصري (Theme)</div>
+      <div class="theme-switch">
+        <button id="themeLightBtn" class="active" onclick="setTheme('light')">☀ فاتح</button>
+        <button id="themeDarkBtn" onclick="setTheme('dark')">☾ داكن</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="studio-section-title">التنقل السريع بين الشاشات</div>
+      <div class="studio-grid">
+        <button class="studio-btn active" data-go="home">الرئيسية والبحث</button>
+        <button class="studio-btn" data-go="flights">نتائج الطيران</button>
+        <button class="studio-btn" data-go="seats">اختيار المقعد</button>
+        <button class="studio-btn" data-go="hotels">الفنادق</button>
+        <button class="studio-btn" data-go="bookings">حجوزاتي</button>
+        <button class="studio-btn" data-go="wallet">المحفظة</button>
+        <button class="studio-btn" data-go="notifications">الإشعارات</button>
+        <button class="studio-btn" data-go="support">الدعم الفني</button>
+        <button class="studio-btn" data-go="profile">حسابي</button>
+        <button class="studio-btn" data-go="auth">الدخول / OTP</button>
+      </div>
+    </div>
+
+    <div class="studio-note">
+      <strong style="color:#fff;">أبرز الأفكار الجديدة في التصميم:</strong><br/>
+      • بطاقة بحث موحدة عائمة (طيران / فنادق / باقات) داخل الهيدر بتبديل فوري.<br/>
+      • كروت رحلات بأسلوب <strong>Boarding Pass</strong> مع مسار واضح وزمن الرحلة.<br/>
+      • خريطة مقاعد تفاعلية مباشرة داخل الهاتف.<br/>
+      • شريط سفلي نظيف بـ 5 أيقونات خطية احترافية + مؤشر تفعيل أنيق.<br/>
+      • دعم كامل للوضعين الفاتح والداكن متوافق مع هوية <code>#06183D</code> + <code>#1E63FF</code>.
+    </div>
+  </aside>
+
+  <!-- Phone Frame -->
+  <div class="phone-wrap">
+    <div class="phone" id="phone">
+      <!-- Status Bar -->
+      <div class="status-bar on-hero" id="statusBar">
+        <span>9:41</span>
+        <div class="dynamic-island"></div>
+        <span style="display:flex;align-items:center;gap:5px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M2 18h2v-4H2v4zm4 0h2v-7H6v7zm4 0h2V8h-2v10zm4 0h2V5h-2v13z"/></svg>
+          <svg width="18" height="12" viewBox="0 0 24 14" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="1" width="19" height="12" rx="3"/><rect x="3" y="3" width="13" height="8" rx="1.5" fill="currentColor"/><path d="M22 4.5v5"/></svg>
+        </span>
+      </div>
+
+      <!-- Screens -->
+      <div class="screens">
+
+        <!-- 1. HOME -->
+        <section class="screen active" id="scr-home">
+          <div class="home-hero">
+            <div class="home-top">
+              <div class="greeting">
+                <div class="avatar-sm">أ</div>
+                <div>
+                  <small>أهلاً بك، رحلة سعيدة ✈</small>
+                  <strong>أسامة الصامومي</strong>
+                </div>
+              </div>
+              <div class="hero-actions">
+                <button class="hero-icon-btn" onclick="go('wallet')" title="المحفظة">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
+                </button>
+                <button class="hero-icon-btn" onclick="go('notifications')" title="الإشعارات">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                  <span class="dot-badge" style="border-color:#0b2a6d;"></span>
+                </button>
+              </div>
+            </div>
+            <div class="hero-title">وين وجهتك القادمة؟</div>
+            <div class="hero-sub">احجز طيرانك وفندقك وباقتك السياحية في ثوانٍ بأفضل الأسعار</div>
+          </div>
+
+          <!-- Unified Floating Search -->
+          <div class="card search-card">
+            <div class="service-tabs">
+              <button class="service-tab active" onclick="switchService(this,'flight')">✈ طيران</button>
+              <button class="service-tab" onclick="switchService(this,'hotel')">🏨 فنادق</button>
+              <button class="service-tab" onclick="switchService(this,'pkg')">🌍 باقات</button>
+            </div>
+
+            <div class="trip-pills" id="tripPills">
+              <button class="trip-pill active" onclick="pickPill(this)">ذهاب فقط</button>
+              <button class="trip-pill" onclick="pickPill(this)">ذهاب وعودة</button>
+              <button class="trip-pill" onclick="pickPill(this)">متعدد الوجهات</button>
+            </div>
+
+            <div class="route-box">
+              <div class="input-tile">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 5 8 12 8 12s8-7 8-12a8 8 0 0 0-8-8Z"/></svg>
+                <div><small>من</small><strong id="fromTxt">الرياض (RUH)</strong></div>
+              </div>
+              <button class="swap-btn" onclick="swapRoute()" title="تبديل">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 16V4m0 0L3 8m4-4 4 4M17 8v12m0 0 4-4m-4 4-4-4"/></svg>
+              </button>
+              <div class="input-tile">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                <div><small>إلى</small><strong id="toTxt">جدة (JED)</strong></div>
+              </div>
+            </div>
+
+            <div class="row-2">
+              <div class="input-tile">
+                <div><small>تاريخ المغادرة</small><strong>28 ديسمبر</strong></div>
+              </div>
+              <div class="input-tile">
+                <div><small>المسافرون</small><strong>1 بالغ • سياحية</strong></div>
+              </div>
+            </div>
+
+            <button class="btn-primary" id="searchCtaBtn" onclick="go(currentService === 'hotel' ? 'hotels' : 'flights')">
+              بحث عن أفضل الرحلات
+            </button>
+          </div>
+
+          <!-- Wallet Strip -->
+          <div class="wallet-strip" onclick="go('wallet')">
+            <div>
+              <small>رصيد محفظة فلاي فيو</small>
+              <strong>1,250.00 ر.س</strong>
+            </div>
+            <span class="wallet-cta">عرض العمليات ←</span>
+          </div>
+
+          <!-- Popular Destinations -->
+          <div class="section-hdr">
+            <h3>وجهات رائجة الآن</h3>
+            <a onclick="go('hotels')">عرض الكل</a>
+          </div>
+          <div class="h-scroll">
+            <div class="dest-card" onclick="go('hotels')" style="background:linear-gradient(135deg,#0f4c81,#0ea5e9);">
+              <span class="dest-tag">الأكثر طلباً</span>
+              <div><h4>دبي، الإمارات</h4><span>تبدأ من 420 ر.س</span></div>
+            </div>
+            <div class="dest-card" onclick="go('hotels')" style="background:linear-gradient(135deg,#7c2d12,#ea580c);">
+              <span class="dest-tag">عروض الشتاء</span>
+              <div><h4>إسطنبول، تركيا</h4><span>تبدأ من 890 ر.س</span></div>
+            </div>
+            <div class="dest-card" onclick="go('hotels')" style="background:linear-gradient(135deg,#065f46,#10b981);">
+              <span class="dest-tag">شهر عسل</span>
+              <div><h4>المالديف</h4><span>تبدأ من 2,450 ر.س</span></div>
+            </div>
+          </div>
+
+          <!-- Packages -->
+          <div class="section-hdr">
+            <h3>باقات سياحية مختارة</h3>
+            <a>تصفح المزيد</a>
+          </div>
+          <div class="h-scroll">
+            <div class="card pkg-card">
+              <div class="pkg-img" style="background:linear-gradient(135deg,#1e3a8a,#3b82f6);">
+                <span class="chip" style="background:#fff;color:#1e3a8a;">5 أيام / 4 ليالٍ</span>
+                <span class="chip amber" style="background:rgba(0,0,0,0.45);color:#fde68a;">★ 4.9</span>
+              </div>
+              <div class="pkg-body">
+                <h4>باقة دبي العائلية الفاخرة</h4>
+                <div class="pkg-meta">طيران مباشر + فندق 5 نجوم + إفطار</div>
+                <div class="pkg-foot">
+                  <div class="pkg-price">3,290 <small>ر.س / شخص</small></div>
+                  <span class="chip green">متاحة</span>
+                </div>
+              </div>
+            </div>
+            <div class="card pkg-card">
+              <div class="pkg-img" style="background:linear-gradient(135deg,#0f766e,#2dd4bf);">
+                <span class="chip" style="background:#fff;color:#0f766e;">7 أيام / 6 ليالٍ</span>
+                <span class="chip amber" style="background:rgba(0,0,0,0.45);color:#fde68a;">★ 4.8</span>
+              </div>
+              <div class="pkg-body">
+                <h4>رحلة طرابزون والشمال التركي</h4>
+                <div class="pkg-meta">طيران + سائق خاص + جولات</div>
+                <div class="pkg-foot">
+                  <div class="pkg-price">4,150 <small>ر.س / شخص</small></div>
+                  <span class="chip">خصم 15%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. FLIGHTS RESULTS -->
+        <section class="screen" id="scr-flights">
+          <div class="inner-bar">
+            <button class="icon-circle" onclick="go('home')">→</button>
+            <div style="text-align:center;">
+              <h2>RUH ← JED</h2>
+              <small style="font-size:0.68rem;color:var(--text-muted);">28 ديسمبر • 1 مسافر • سياحية</small>
+            </div>
+            <button class="icon-circle" title="فلترة">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M7 12h10M10 18h4"/></svg>
+            </button>
+          </div>
+
+          <div class="date-strip">
+            <div class="date-pill"><small>الأحد</small><strong>340 ر.س</strong></div>
+            <div class="date-pill active"><small>الإثنين</small><strong>289 ر.س</strong></div>
+            <div class="date-pill"><small>الثلاثاء</small><strong>315 ر.س</strong></div>
+            <div class="date-pill"><small>الأربعاء</small><strong>390 ر.س</strong></div>
+            <div class="date-pill"><small>الخميس</small><strong>460 ر.س</strong></div>
+          </div>
+
+          <div class="card flight-card" onclick="go('seats')">
+            <div class="fc-top">
+              <div class="airline">
+                <div class="airline-logo" style="background:#006c35;">SV</div>
+                <div><strong style="font-size:0.84rem;display:block;">الخطوط السعودية</strong><small style="font-size:0.67rem;color:var(--text-muted);">SV 1024 • Airbus A320</small></div>
+              </div>
+              <span class="chip green">الأرخص</span>
+            </div>
+            <div class="fc-times">
+              <div class="time-block"><strong>08:15</strong><span>RUH</span></div>
+              <div class="flight-line">
+                <small>1س 45د • مباشر</small>
+                <div class="line-track"></div>
+              </div>
+              <div class="time-block" style="text-align:left;"><strong>10:00</strong><span>JED</span></div>
+            </div>
+            <div class="fc-foot">
+              <div style="display:flex;gap:6px;"><span class="chip">حقيبة 23 كجم</span><span class="chip amber">قابل للاسترداد</span></div>
+              <div class="price-big">289 <small style="font-size:0.7rem;color:var(--text-muted);">ر.س</small></div>
+            </div>
+          </div>
+
+          <div class="card flight-card" onclick="go('seats')">
+            <div class="fc-top">
+              <div class="airline">
+                <div class="airline-logo" style="background:#00a8a8;">XY</div>
+                <div><strong style="font-size:0.84rem;display:block;">طيران ناس</strong><small style="font-size:0.67rem;color:var(--text-muted);">XY 061 • A320neo</small></div>
+              </div>
+              <span class="chip">الأسرع</span>
+            </div>
+            <div class="fc-times">
+              <div class="time-block"><strong>13:30</strong><span>RUH</span></div>
+              <div class="flight-line">
+                <small>1س 40د • مباشر</small>
+                <div class="line-track"></div>
+              </div>
+              <div class="time-block" style="text-align:left;"><strong>15:10</strong><span>JED</span></div>
+            </div>
+            <div class="fc-foot">
+              <div style="display:flex;gap:6px;"><span class="chip">حقيبة يد 7 كجم</span></div>
+              <div class="price-big">318 <small style="font-size:0.7rem;color:var(--text-muted);">ر.س</small></div>
+            </div>
+          </div>
+
+          <div class="card flight-card" onclick="go('seats')">
+            <div class="fc-top">
+              <div class="airline">
+                <div class="airline-logo" style="background:#4f2d7f;">F3</div>
+                <div><strong style="font-size:0.84rem;display:block;">طيران أديل</strong><small style="font-size:0.67rem;color:var(--text-muted);">F3 119 • A320</small></div>
+              </div>
+              <span class="chip red">بقي 3 مقاعد</span>
+            </div>
+            <div class="fc-times">
+              <div class="time-block"><strong>19:45</strong><span>RUH</span></div>
+              <div class="flight-line">
+                <small>1س 50د • مباشر</small>
+                <div class="line-track"></div>
+              </div>
+              <div class="time-block" style="text-align:left;"><strong>21:35</strong><span>JED</span></div>
+            </div>
+            <div class="fc-foot">
+              <div style="display:flex;gap:6px;"><span class="chip">اقتصادية لايت</span></div>
+              <div class="price-big">352 <small style="font-size:0.7rem;color:var(--text-muted);">ر.س</small></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. SEAT MAP -->
+        <section class="screen" id="scr-seats">
+          <div class="inner-bar">
+            <button class="icon-circle" onclick="go('flights')">→</button>
+            <h2>اختيار المقعد • SV 1024</h2>
+            <span class="chip" id="seatChosenBadge">12A</span>
+          </div>
+
+          <div class="seat-legend" style="margin-top:14px;">
+            <span>⬜ متاح</span>
+            <span style="color:var(--primary);font-weight:700;">🟦 مختار</span>
+            <span style="color:#d97706;">🟨 مميز</span>
+            <span>⬛ محجوز</span>
+          </div>
+
+          <div class="plane-shell">
+            <div style="text-align:center;font-size:0.68rem;color:var(--text-muted);margin-bottom:14px;font-weight:800;">▲ مقدمة الطائرة ▲</div>
+            <div id="seatGrid"></div>
+          </div>
+
+          <div class="px">
+            <button class="btn-primary" onclick="go('bookings')">تأكيد المقعد ومتابعة الدفع • 289 ر.س</button>
+          </div>
+        </section>
+
+        <!-- 4. HOTELS -->
+        <section class="screen" id="scr-hotels">
+          <div class="inner-bar">
+            <button class="icon-circle" onclick="go('home')">→</button>
+            <div style="text-align:center;">
+              <h2>فنادق دبي</h2>
+              <small style="font-size:0.68rem;color:var(--text-muted);">28 - 31 ديسمبر • ليلتان • غرفة واحدة</small>
+            </div>
+            <button class="icon-circle">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M7 12h10M10 18h4"/></svg>
+            </button>
+          </div>
+
+          <div class="card hotel-card">
+            <div class="hotel-img" style="background:linear-gradient(135deg,#0c4a6e,#0284c7);">
+              <span class="chip" style="background:#fff;color:#0c4a6e;">إفطار مجاني</span>
+              <span class="chip" style="background:rgba(0,0,0,0.45);color:#fff;">♥</span>
+            </div>
+            <div class="hotel-body">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <h4 style="font-size:0.94rem;font-weight:800;">فندق العنوان وسط المدينة</h4>
+                <span class="chip green">9.3 ممتاز</span>
+              </div>
+              <div class="stars" style="margin:3px 0;">★★★★★ <span style="color:var(--text-muted);font-size:0.68rem;">• قرب برج خليفة</span></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+                <div><small style="font-size:0.66rem;color:var(--text-muted);display:block;">لليلة الواحدة</small><strong class="price-big">1,120 ر.س</strong></div>
+                <button class="btn-primary" style="width:auto;padding:8px 16px;font-size:0.78rem;" onclick="go('bookings')">اختر الغرفة</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card hotel-card">
+            <div class="hotel-img" style="background:linear-gradient(135deg,#334155,#64748b);">
+              <span class="chip green" style="background:#fff;color:#059669;">إلغاء مجاني</span>
+              <span class="chip" style="background:rgba(0,0,0,0.45);color:#fff;">♡</span>
+            </div>
+            <div class="hotel-body">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <h4 style="font-size:0.94rem;font-weight:800;">سوفيتيل دبي النخلة</h4>
+                <span class="chip green">9.0 رائع</span>
+              </div>
+              <div class="stars" style="margin:3px 0;">★★★★★ <span style="color:var(--text-muted);font-size:0.68rem;">• نخلة جميرا</span></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+                <div><small style="font-size:0.66rem;color:var(--text-muted);display:block;">لليلة الواحدة</small><strong class="price-big">940 ر.س</strong></div>
+                <button class="btn-primary" style="width:auto;padding:8px 16px;font-size:0.78rem;" onclick="go('bookings')">اختر الغرفة</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. MY BOOKINGS -->
+        <section class="screen" id="scr-bookings">
+          <div class="inner-bar">
+            <h2>حجوزاتي</h2>
+            <span class="chip">3 حجوزات</span>
+          </div>
+          <div class="seg-tabs">
+            <button class="seg-tab active" onclick="pickSeg(this)">القادمة</button>
+            <button class="seg-tab" onclick="pickSeg(this)">المكتملة</button>
+            <button class="seg-tab" onclick="pickSeg(this)">الملغاة</button>
+          </div>
+          <div class="card booking-item">
+            <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+              <span class="chip">✈ طيران</span>
+              <span class="chip green">مؤكد • PNR: FLY84K</span>
+            </div>
+            <strong style="font-size:0.92rem;display:block;">الرياض (RUH) ← جدة (JED)</strong>
+            <small style="color:var(--text-muted);font-size:0.72rem;">الإثنين 28 ديسمبر • 08:15 ص • الخطوط السعودية</small>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:11px;padding-top:10px;border-top:1px solid var(--border);">
+              <strong style="color:var(--primary);">289.00 ر.س</strong>
+              <span style="font-size:0.74rem;font-weight:800;color:var(--primary);">تحميل التذكرة ↓</span>
+            </div>
+          </div>
+          <div class="card booking-item">
+            <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+              <span class="chip amber">🏨 فندق</span>
+              <span class="chip green">مؤكد</span>
+            </div>
+            <strong style="font-size:0.92rem;display:block;">فندق العنوان وسط المدينة - دبي</strong>
+            <small style="color:var(--text-muted);font-size:0.72rem;">28 - 31 ديسمبر • ليلتان • غرفة ديلوكس</small>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:11px;padding-top:10px;border-top:1px solid var(--border);">
+              <strong style="color:var(--primary);">2,240.00 ر.س</strong>
+              <span style="font-size:0.74rem;font-weight:800;color:var(--primary);">عرض القسيمة ←</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. WALLET -->
+        <section class="screen" id="scr-wallet">
+          <div class="inner-bar">
+            <button class="icon-circle" onclick="go('home')">→</button>
+            <h2>المحفظة الإلكترونية</h2>
+            <span style="width:36px;"></span>
+          </div>
+          <div class="wallet-strip" style="margin-top:16px;padding:22px;flex-direction:column;align-items:flex-start;gap:14px;">
+            <div>
+              <small>الرصيد المتاح للاستخدام الفوري</small>
+              <strong style="font-size:1.75rem;">1,250.00 <span style="font-size:0.9rem;">ر.س</span></strong>
+            </div>
+            <div style="display:flex;gap:8px;width:100%;">
+              <button class="wallet-cta" style="flex:1;padding:9px;text-align:center;">+ شحن الرصيد</button>
+              <button class="wallet-cta" style="flex:1;padding:9px;text-align:center;background:rgba(255,255,255,0.08);">سجل الحوالات</button>
+            </div>
+          </div>
+          <div class="section-hdr"><h3>آخر العمليات</h3></div>
+          <div class="card" style="margin:0 18px;">
+            <div class="list-row">
+              <div class="list-left"><div class="list-ico" style="background:var(--success-soft);color:var(--success);">↓</div><div><strong style="font-size:0.82rem;display:block;">استرداد حجز طيران</strong><small style="font-size:0.68rem;color:var(--text-muted);">20 ديسمبر 2026</small></div></div>
+              <strong style="color:var(--success);font-size:0.86rem;">+450.00</strong>
+            </div>
+            <div class="list-row">
+              <div class="list-left"><div class="list-ico" style="background:var(--danger-soft);color:var(--danger);">↑</div><div><strong style="font-size:0.82rem;display:block;">دفع حجز فندق</strong><small style="font-size:0.68rem;color:var(--text-muted);">15 ديسمبر 2026</small></div></div>
+              <strong style="color:var(--danger);font-size:0.86rem;">-320.00</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. NOTIFICATIONS -->
+        <section class="screen" id="scr-notifications">
+          <div class="inner-bar">
+            <button class="icon-circle" onclick="go('home')">→</button>
+            <h2>الإشعارات</h2>
+            <span class="chip">جديدان</span>
+          </div>
+          <div class="card" style="margin:14px 18px;">
+            <div class="list-row" style="background:var(--primary-soft);">
+              <div class="list-left"><div class="list-ico">✈</div><div><strong style="font-size:0.82rem;display:block;">تم تأكيد حجزك SV 1024</strong><small style="font-size:0.7rem;color:var(--text-muted);">تم إصدار التذكرة الإلكترونية بنجاح.</small></div></div>
+            </div>
+            <div class="list-row">
+              <div class="list-left"><div class="list-ico" style="background:var(--success-soft);color:var(--success);">%</div><div><strong style="font-size:0.82rem;display:block;">عرض خاص على فنادق دبي</strong><small style="font-size:0.7rem;color:var(--text-muted);">خصم حتى 25% لنهاية الأسبوع.</small></div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. SUPPORT -->
+        <section class="screen" id="scr-support">
+          <div class="inner-bar">
+            <h2>مركز المساعدة والدعم</h2>
+            <span class="chip green">متاح 24/7</span>
+          </div>
+          <div class="card" style="margin:14px 18px;padding:16px;text-align:center;">
+            <div style="font-size:2rem;margin-bottom:6px;">💬</div>
+            <h4 style="font-size:0.95rem;font-weight:800;">كيف يمكننا مساعدتك اليوم؟</h4>
+            <p style="font-size:0.74rem;color:var(--text-muted);margin:4px 0 12px;">فريق فلاي فيو يرد على التذاكر خلال دقائق</p>
+            <button class="btn-primary">فتح تذكرة دعم جديدة</button>
+          </div>
+          <div class="section-hdr"><h3>تذاكري الحالية</h3></div>
+          <div class="card booking-item">
+            <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+              <strong style="font-size:0.84rem;">تعديل موعد رحلة #1042</strong>
+              <span class="chip amber">قيد المتابعة</span>
+            </div>
+            <small style="color:var(--text-muted);font-size:0.7rem;">آخر رد من الدعم قبل 12 دقيقة</small>
+          </div>
+        </section>
+
+        <!-- 9. PROFILE -->
+        <section class="screen" id="scr-profile">
+          <div class="inner-bar">
+            <h2>حسابي</h2>
+            <button class="icon-circle" onclick="toggleTheme()" title="الوضع الليلي">☾</button>
+          </div>
+          <div class="card" style="margin:14px 18px;padding:16px;display:flex;align-items:center;gap:12px;">
+            <div class="avatar-sm" style="width:52px;height:52px;font-size:1.2rem;border-radius:17px;">أ</div>
+            <div style="flex:1;">
+              <strong style="font-size:0.98rem;display:block;">أسامة الصامومي</strong>
+              <small style="font-size:0.72rem;color:var(--text-muted);">osama@flyvio.net</small>
+            </div>
+            <span class="chip green">موثّق</span>
+          </div>
+          <div class="card" style="margin:12px 18px;">
+            <div class="list-row" onclick="go('wallet')"><div class="list-left"><div class="list-ico">💳</div><strong style="font-size:0.84rem;">المحفظة الإلكترونية</strong></div><span>←</span></div>
+            <div class="list-row" onclick="go('bookings')"><div class="list-left"><div class="list-ico">🎫</div><strong style="font-size:0.84rem;">جميع حجوزاتي</strong></div><span>←</span></div>
+            <div class="list-row" onclick="go('notifications')"><div class="list-left"><div class="list-ico">🔔</div><strong style="font-size:0.84rem;">الإشعارات</strong></div><span>←</span></div>
+            <div class="list-row" onclick="go('support')"><div class="list-left"><div class="list-ico">🎧</div><strong style="font-size:0.84rem;">الدعم الفني</strong></div><span>←</span></div>
+            <div class="list-row" onclick="go('auth')"><div class="list-left"><div class="list-ico" style="background:var(--danger-soft);color:var(--danger);">↪</div><strong style="font-size:0.84rem;color:var(--danger);">تسجيل الدخول / الخروج</strong></div><span>←</span></div>
+          </div>
+        </section>
+
+        <!-- 10. AUTH / OTP -->
+        <section class="screen" id="scr-auth" style="padding:28px 22px 92px;background:var(--surface);">
+          <div style="text-align:center;margin-top:26px;">
+            <div class="studio-logo" style="margin:0 auto 14px;width:58px;height:58px;border-radius:18px;">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
+            </div>
+            <h2 style="font-size:1.3rem;font-weight:900;">التحقق من الرمز (OTP)</h2>
+            <p style="font-size:0.78rem;color:var(--text-muted);margin-top:6px;">أدخل الرمز المكون من 4 أرقام المرسل إلى<br/><strong style="color:var(--text);" dir="ltr">osama@flyvio.net</strong></p>
+          </div>
+          <div class="otp-boxes">
+            <input class="otp-box" maxlength="1" value="5" />
+            <input class="otp-box" maxlength="1" value="8" />
+            <input class="otp-box" maxlength="1" value="" placeholder="•" />
+            <input class="otp-box" maxlength="1" value="" placeholder="•" />
+          </div>
+          <button class="btn-primary" onclick="go('home')">تأكيد ودخول</button>
+          <p style="text-align:center;font-size:0.74rem;color:var(--text-muted);margin-top:16px;">
+            لم يصلك الرمز؟ <a style="color:var(--primary);font-weight:800;cursor:pointer;">إعادة الإرسال (00:42)</a>
+          </p>
+        </section>
+      </div>
+
+      <!-- Bottom Navigation -->
+      <nav class="bottom-nav">
+        <button class="nav-btn active" data-tab="home" onclick="go('home')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          <span>الرئيسية</span>
+        </button>
+        <button class="nav-btn" data-tab="flights" onclick="go('flights')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
+          <span>الطيران</span>
+        </button>
+        <button class="nav-btn" data-tab="bookings" onclick="go('bookings')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+          <span>حجوزاتي</span>
+        </button>
+        <button class="nav-btn" data-tab="support" onclick="go('support')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z"/></svg>
+          <span>الدعم</span>
+        </button>
+        <button class="nav-btn" data-tab="profile" onclick="go('profile')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span>حسابي</span>
+        </button>
+      </nav>
+      <div class="home-indicator"></div>
+    </div>
+  </div>
+
+  <script>
+    let currentService = 'flight';
+
+    function go(name) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      const target = document.getElementById('scr-' + name);
+      if (target) target.classList.add('active');
+
+      const bar = document.getElementById('statusBar');
+      bar.classList.toggle('on-hero', name === 'home');
+
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === name);
+      });
+      document.querySelectorAll('.studio-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.go === name);
+      });
+    }
+
+    document.querySelectorAll('.studio-btn').forEach(btn => {
+      btn.addEventListener('click', () => go(btn.dataset.go));
+    });
+
+    function setTheme(mode) {
+      const phone = document.getElementById('phone');
+      phone.classList.toggle('dark', mode === 'dark');
+      document.getElementById('themeLightBtn').classList.toggle('active', mode === 'light');
+      document.getElementById('themeDarkBtn').classList.toggle('active', mode === 'dark');
+    }
+    function toggleTheme() {
+      const isDark = document.getElementById('phone').classList.contains('dark');
+      setTheme(isDark ? 'light' : 'dark');
+    }
+
+    function switchService(btn, type) {
+      currentService = type;
+      document.querySelectorAll('.service-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tripPills').style.display = type === 'flight' ? 'flex' : 'none';
+      const cta = document.getElementById('searchCtaBtn');
+      cta.textContent = type === 'hotel' ? 'بحث عن الفنادق' : (type === 'pkg' ? 'استكشاف الباقات' : 'بحث عن أفضل الرحلات');
+    }
+
+    function pickPill(el) {
+      el.parentElement.querySelectorAll('.trip-pill').forEach(p => p.classList.remove('active'));
+      el.classList.add('active');
+    }
+    function pickSeg(el) {
+      el.parentElement.querySelectorAll('.seg-tab').forEach(p => p.classList.remove('active'));
+      el.classList.add('active');
+    }
+
+    function swapRoute() {
+      const f = document.getElementById('fromTxt');
+      const t = document.getElementById('toTxt');
+      const tmp = f.textContent; f.textContent = t.textContent; t.textContent = tmp;
+    }
+
+    // Build interactive seat map
+    (function buildSeats() {
+      const grid = document.getElementById('seatGrid');
+      const cols = ['A', 'B', 'C', 'D'];
+      const taken = new Set(['10B', '11A', '11D', '13C', '14B']);
+      for (let r = 10; r <= 15; r++) {
+        const row = document.createElement('div');
+        row.className = 'seat-row';
+        cols.forEach((c, idx) => {
+          if (idx === 2) {
+            const num = document.createElement('div');
+            num.className = 'seat-num';
+            num.textContent = r;
+            row.appendChild(num);
+          }
+          const code = r + c;
+          const btn = document.createElement('button');
+          btn.className = 'seat' + (r <= 11 ? ' vip' : '') + (taken.has(code) ? ' taken' : '') + (code === '12A' ? ' selected' : '');
+          btn.textContent = code;
+          if (!taken.has(code)) {
+            btn.addEventListener('click', () => {
+              grid.querySelectorAll('.seat.selected').forEach(s => s.classList.remove('selected'));
+              btn.classList.add('selected');
+              document.getElementById('seatChosenBadge').textContent = code;
+            });
+          }
+          row.appendChild(btn);
+        });
+        grid.appendChild(row);
+      }
+    })();
+
+    // Auto-advance OTP boxes
+    document.querySelectorAll('.otp-box').forEach((box, i, all) => {
+      box.addEventListener('input', () => {
+        if (box.value && all[i + 1]) all[i + 1].focus();
+      });
+    });
+  </script>
+</body>
+</html>

@@ -49,6 +49,7 @@ class HotelBooking extends Model
         'payment_method',
         'invoice_path',
         'insurance_policy_id',
+        'insurance_quote_id',
         'insurance_amount',
     ];
 
@@ -80,6 +81,11 @@ class HotelBooking extends Model
     public function insurancePolicy()
     {
         return $this->hasOne(InsurancePolicy::class, 'hotel_booking_id');
+    }
+
+    public function insuranceQuote(): BelongsTo
+    {
+        return $this->belongsTo(InsuranceQuote::class, 'insurance_quote_id');
     }
 }
 

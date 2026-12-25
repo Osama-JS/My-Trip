@@ -6,6 +6,40 @@ use App\Models\Setting;
 
 class PaymentHelper
 {
+    public const ALLOWED_METHODS = [
+        'mada',
+        'visa_master',
+        'apple_pay',
+        'tabby',
+        'tamara',
+        'tap',
+        'bank_transfer',
+    ];
+
+    /**
+     * Authoritative backend check to verify whether a payment method is enabled
+     * for the given booking type.
+     */
+    public static function isMethodEnabled(string $method, string $bookingType = 'trip'): bool
+    {
+        $method = strtolower(trim($method));
+        $bookingType = strtolower(trim($bookingType));
+
+        if (!in_array($method, self::ALLOWED_METHODS, true)) {
+            return false;
+        }
+
+        // Bank transfer is strictly restricted to Trip bookings
+        if ($method === 'bank_transfer' && $bookingType !== 'trip') {
+            return false;
+        }
+
+        // Tap defaults to disabled unless explicitly enabled in settings
+        $default = $method === 'tap' ? '0' : '1';
+
+        return Setting::get("payment_{$method}_enabled", $default) == '1';
+    }
+
     /**
      * Get a list of enabled payment methods based on platform settings.
      * 
@@ -81,10 +115,7 @@ class PaymentHelper
         $enabledMethods = [];
 
         foreach ($allMethods as $method) {
-            // Check if enabled in settings (Default is '1' / enabled if not found)
-            $isEnabled = Setting::get("payment_{$method['key']}_enabled", '1') == '1';
-            
-            if ($isEnabled) {
+            if (self::isMethodEnabled($method['key'], $bookingType)) {
                 // Attach signed temporary URL if booking ID is provided (protects against checkout IDOR while supporting Mobile WebView)
                 if ($bookingId) {
                     $method['url'] = \Illuminate\Support\Facades\URL::temporarySignedRoute(

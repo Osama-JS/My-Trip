@@ -171,6 +171,19 @@ class BankTransferController extends Controller implements HasMiddleware
                 return back()->with('error', __('This transfer has already been processed.'));
             }
 
+            // Lock the booking row to prevent double-approval or approving an already paid/cancelled booking
+            $booking = \App\Models\TripBooking::where('id', $transfer->trip_booking_id)->lockForUpdate()->firstOrFail();
+
+            if (in_array($booking->status, ['confirmed', 'paid'], true)) {
+                DB::rollBack();
+                return back()->with('error', __('This booking has already been paid or confirmed.'));
+            }
+
+            if ($booking->status === 'cancelled') {
+                DB::rollBack();
+                return back()->with('error', __('Cannot approve a bank transfer for a cancelled booking.'));
+            }
+
             // 1. Update Transfer Status
             $transfer->update([
                 'status' => 'approved',
@@ -178,8 +191,18 @@ class BankTransferController extends Controller implements HasMiddleware
                 'reviewed_at' => now()
             ]);
 
+            // Auto-close any other duplicate pending transfers for this same booking
+            BankTransfer::where('trip_booking_id', $booking->id)
+                ->where('id', '!=', $transfer->id)
+                ->where('status', 'pending')
+                ->update([
+                    'status' => 'rejected',
+                    'rejection_reason' => __('Superseded by approved transfer #' . $transfer->id),
+                    'reviewed_by' => auth()->id(),
+                    'reviewed_at' => now(),
+                ]);
+
             // 2. Update Booking Status
-            $booking = $transfer->booking;
             $oldState = $booking->booking_state;
             $booking->update([
                 'status' => 'confirmed',

@@ -748,9 +748,13 @@
                     <a href="{{ route('customer.insurances.pdf', $policy->id) }}" class="ins-btn ins-btn-primary">
                         <i class="fas fa-file-pdf"></i> {{ __('Download PDF') }}
                     </a>
-                    <a href="{{ route('customer.insurances.certificate', $policy->id) }}" class="ins-btn ins-btn-outline">
-                        <i class="fas fa-award"></i> {{ __('Certificate') }}
-                    </a>
+                    @foreach($policy->official_documents as $doc)
+                        @if(!empty($doc['url']))
+                            <a href="{{ $doc['url'] }}" target="_blank" rel="noopener noreferrer" class="ins-btn ins-btn-outline">
+                                <i class="fas fa-external-link-alt"></i> {{ $doc['name'] ?? __('Policy Document') }}
+                            </a>
+                        @endif
+                    @endforeach
                 </div>
             </div>
         </div>

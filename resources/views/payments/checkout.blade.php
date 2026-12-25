@@ -572,7 +572,7 @@
                 <p style="font-size: 0.9rem; color: var(--text-muted); text-align: center; margin-bottom: 24px;">
                     سيتم توجيهك الآن إلى صفحة الدفع الرسمية لإكمال العملية بأمان.
                 </p>
-                <button id="btn-redirect" class="btn-redirect">
+                <button type="button" id="btn-redirect" class="btn-redirect">
                     متابعة الدفع الآن 💳
                 </button>
             @endif
@@ -593,128 +593,201 @@
     <p>جاري تأمين الاتصال ومعالجة طلبك...</p>
 </div>
 
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-
 <script>
+    function showCheckoutAlert(options) {
+        if (typeof Swal !== 'undefined') {
+            return Swal.fire(options);
+        }
+        alert((options.title ? options.title + '\n' : '') + (options.text || ''));
+        return Promise.resolve();
+    }
+
     function updateFileName(input) {
         const fileName = input.files[0] ? input.files[0].name : "اضغط هنا لرفع الوثيقة";
-        document.getElementById('file-name').textContent = fileName;
+        const label = document.getElementById('file-name');
+        if (label) label.textContent = fileName;
     }
 
     function selectBank(element) {
-        $('.bank-card').removeClass('selected');
-        $(element).addClass('selected');
-        $('#selected_bank_id').val($(element).data('id'));
+        document.querySelectorAll('.bank-card').forEach(card => card.classList.remove('selected'));
+        element.classList.add('selected');
+        const hidden = document.getElementById('selected_bank_id');
+        if (hidden) hidden.value = element.dataset.id || '';
     }
 
     function copyIBAN(iban, btn) {
+        if (!navigator.clipboard) return;
         navigator.clipboard.writeText(iban).then(() => {
-            const originalText = $(btn).html();
-            $(btn).addClass('copied').html('<i class="fas fa-check"></i> تم النسخ');
+            const originalHtml = btn.innerHTML;
+            btn.classList.add('copied');
+            btn.innerHTML = '<i class="fas fa-check"></i> تم النسخ';
             setTimeout(() => {
-                $(btn).removeClass('copied').html(originalText);
+                btn.classList.remove('copied');
+                btn.innerHTML = originalHtml;
             }, 2000);
         });
     }
 
-    $(document).ready(function() {
-        // Handle Redirect Payments (Tabby/Tamara)
-        $('#btn-redirect').on('click', function() {
-            const $btn = $(this);
-            $('#loader').css('display', 'flex');
-            $btn.prop('disabled', true);
+    (function initCheckoutActions() {
+        const bind = function() {
+            const loader = document.getElementById('loader');
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || "{{ csrf_token() }}";
 
-            $.ajax({
-                url: "{{ route('payments.web.initiate') }}",
-                method: "POST",
-                data: {
-                    _token: "{{ csrf_token() }}",
-                    booking_id: "{{ $booking->id }}",
-                    method: "{{ $method }}",
-                    type: "{{ $booking_type }}",
-                    source: "{{ $source }}"
-                },
-                success: function(response) {
-                    if (response.checkout_url || response.redirect_url) {
-                        window.location.href = response.checkout_url || response.redirect_url;
-                    } else if (response.payment_id || response.order_id) {
-                         $('#loader').hide();
-                         Swal.fire({
-                            icon: 'info',
-                            title: 'تم إصدار رقم الدفع',
-                            text: (response.payment_id || response.order_id),
-                         });
-                    } else {
-                        $('#loader').hide();
-                        Swal.fire({
+            const setLoader = function(visible) {
+                if (loader) loader.style.display = visible ? 'flex' : 'none';
+            };
+
+            // Handle Redirect Payments (Tabby/Tamara/Tap) using native fetch (no jQuery dependency)
+            const redirectBtn = document.getElementById('btn-redirect');
+            if (redirectBtn) {
+                redirectBtn.addEventListener('click', async function() {
+                    setLoader(true);
+                    redirectBtn.disabled = true;
+
+                    try {
+                        const body = new URLSearchParams({
+                            _token: csrfToken,
+                            booking_id: "{{ $booking->id }}",
+                            method: "{{ $method }}",
+                            type: "{{ $booking_type }}",
+                            source: "{{ $source ?? '' }}"
+                        });
+
+                        const res = await fetch("{{ route('payments.web.initiate') }}", {
+                            method: "POST",
+                            credentials: "same-origin",
+                            headers: {
+                                "Accept": "application/json",
+                                "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+                                "X-CSRF-TOKEN": csrfToken,
+                                "X-Requested-With": "XMLHttpRequest"
+                            },
+                            body: body.toString()
+                        });
+
+                        let data = null;
+                        try {
+                            data = await res.json();
+                        } catch (parseErr) {
+                            data = null;
+                        }
+
+                        if (!res.ok) {
+                            setLoader(false);
+                            redirectBtn.disabled = false;
+                            const errMsg = (data && data.message)
+                                ? data.message
+                                : (res.status === 419
+                                    ? 'انتهت صلاحية الجلسة، يرجى تحديث الصفحة والمحاولة مرة أخرى.'
+                                    : 'فشل الاتصال ببوابة الدفع (HTTP ' + res.status + ')');
+                            await showCheckoutAlert({
+                                icon: 'error',
+                                title: 'فشل بدء الدفع',
+                                text: errMsg,
+                                confirmButtonText: 'حسناً'
+                            });
+                            return;
+                        }
+
+                        if (data && (data.checkout_url || data.redirect_url)) {
+                            window.location.href = data.checkout_url || data.redirect_url;
+                        } else if (data && (data.payment_id || data.order_id)) {
+                            setLoader(false);
+                            redirectBtn.disabled = false;
+                            await showCheckoutAlert({
+                                icon: 'info',
+                                title: 'تم إصدار رقم الدفع',
+                                text: String(data.payment_id || data.order_id),
+                                confirmButtonText: 'حسناً'
+                            });
+                        } else {
+                            setLoader(false);
+                            redirectBtn.disabled = false;
+                            await showCheckoutAlert({
+                                icon: 'error',
+                                title: 'خطأ',
+                                text: (data && data.message) || 'خطأ في استلام رابط الدفع من البوابة',
+                                confirmButtonText: 'حسناً'
+                            });
+                        }
+                    } catch (err) {
+                        setLoader(false);
+                        redirectBtn.disabled = false;
+                        await showCheckoutAlert({
                             icon: 'error',
-                            title: 'خطأ',
-                            text: 'خطأ في استلام رابط الدفع',
+                            title: 'فشل الاتصال',
+                            text: 'تعذر الاتصال بالخادم، يرجى التحقق من الإنترنت والمحاولة مجدداً.',
+                            confirmButtonText: 'حسناً'
                         });
-                        $btn.prop('disabled', false);
                     }
-                },
-                error: function(xhr) {
-                    $('#loader').hide();
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'فشل التشغيل',
-                        text: (xhr.responseJSON?.message || 'خطأ غير معروف في الاتصال بالخادم'),
-                    });
-                    $btn.prop('disabled', false);
-                }
-            });
-        });
+                });
+            }
 
-        // Handle Bank Transfer Form
-        $('#bank-transfer-form').on('submit', function(e) {
-            e.preventDefault();
-            const formData = new FormData(this);
-            const $btn = $(this).find('button');
-            
-            $('#loader').css('display', 'flex');
-            $btn.prop('disabled', true);
+            // Handle Bank Transfer Form using native fetch
+            const bankForm = document.getElementById('bank-transfer-form');
+            if (bankForm) {
+                bankForm.addEventListener('submit', async function(e) {
+                    e.preventDefault();
+                    const formData = new FormData(bankForm);
+                    const submitBtn = bankForm.querySelector('button[type="submit"]');
 
-            $.ajax({
-                url: "{{ route('payments.web.bank_transfer') }}",
-                method: "POST",
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function(response) {
-                    $('#loader').hide();
-                    if (!response.error) {
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'تم الإرسال بنجاح',
-                            text: response.message,
-                            confirmButtonText: 'حسناً',
-                            timer: 3000,
-                            timerProgressBar: true
-                        }).then(() => {
+                    setLoader(true);
+                    if (submitBtn) submitBtn.disabled = true;
+
+                    try {
+                        const res = await fetch("{{ route('payments.web.bank_transfer') }}", {
+                            method: "POST",
+                            credentials: "same-origin",
+                            headers: {
+                                "Accept": "application/json",
+                                "X-CSRF-TOKEN": csrfToken,
+                                "X-Requested-With": "XMLHttpRequest"
+                            },
+                            body: formData
+                        });
+
+                        const data = await res.json().catch(() => null);
+                        setLoader(false);
+
+                        if (res.ok && data && !data.error) {
+                            await showCheckoutAlert({
+                                icon: 'success',
+                                title: 'تم الإرسال بنجاح',
+                                text: data.message,
+                                confirmButtonText: 'حسناً',
+                                timer: 3000,
+                                timerProgressBar: true
+                            });
                             window.location.href = "{{ route('payments.web.success') }}?booking_id={{ $booking->id }}&type={{ $booking_type }}";
+                        } else {
+                            await showCheckoutAlert({
+                                icon: 'warning',
+                                title: 'تنبيه',
+                                text: (data && data.message) || 'حدث خطأ غير متوقع أثناء إرسال البيانات',
+                                confirmButtonText: 'حسناً'
+                            });
+                            if (submitBtn) submitBtn.disabled = false;
+                        }
+                    } catch (err) {
+                        setLoader(false);
+                        await showCheckoutAlert({
+                            icon: 'error',
+                            title: 'خطأ في النظام',
+                            text: 'حدث خطأ غير متوقع أثناء إرسال البيانات',
+                            confirmButtonText: 'حسناً'
                         });
-                    } else {
-                        Swal.fire({
-                            icon: 'warning',
-                            title: 'تنبيه',
-                            text: response.message
-                        });
-                        $btn.prop('disabled', false);
+                        if (submitBtn) submitBtn.disabled = false;
                     }
-                },
-                error: function(xhr) {
-                    $('#loader').hide();
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'خطأ في النظام',
-                        text: (xhr.responseJSON?.message || 'حدث خطأ غير متوقع أثناء إرسال البيانات')
-                    });
-                    $btn.prop('disabled', false);
-                }
-            });
-        });
-    });
+                });
+            }
+        };
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', bind);
+        } else {
+            bind();
+        }
+    })();
 </script>
 
 </body>

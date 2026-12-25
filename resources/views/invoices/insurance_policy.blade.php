@@ -550,7 +550,15 @@
             </div>
         </div>
 
-        <!-- ─── SCHENGEN COMPLIANCE BADGE ─── -->
+        @php
+            $rawPol = is_array($policy->raw_policy_data) ? $policy->raw_policy_data : [];
+            $isSchengenCompliant = (bool) ($rawPol['products'][0]['schengen_compliant'] ?? $policy->quote?->raw_quote_data['schengen_compliant'] ?? false);
+            $sitataProductName = $rawPol['product_name'] ?? $rawPol['products'][0]['name'] ?? ($policy->coverage_type ?: 'Sitata Travel Protection');
+            $sitataDisclaimer = $rawPol['disclaimer'] ?? ($policy->quote?->raw_quote_data['disclaimer'] ?? '');
+        @endphp
+
+        @if($isSchengenCompliant)
+        <!-- ─── SCHENGEN COMPLIANCE BADGE (Only shown when Sitata product is schengen_compliant=true) ─── -->
         <div class="compliance-badge">
             <table width="100%" cellpadding="0" cellspacing="0">
                 <tr>
@@ -559,7 +567,7 @@
                             ✓ {{ __('Schengen Visa Compliant Certificate') }} (REG. EC 810/2009)
                         </div>
                         <div style="font-size: 8.5px; color: #15803d; margin-top: 2px;">
-                            {{ __('Minimum coverage exceeds €30,000 EUR across all Schengen Territory Member States and worldwide destinations.') }}
+                            {{ __('Coverage verified as Schengen compliant by Sitata for the specified period.') }}
                         </div>
                     </td>
                     <td width="30%" style="text-align: {{ app()->getLocale() == 'ar' ? 'left' : 'right' }}; vertical-align: middle;">
@@ -570,6 +578,28 @@
                 </tr>
             </table>
         </div>
+        @else
+        <!-- ─── SITATA TRAVEL PROTECTION VERIFICATION BADGE ─── -->
+        <div class="compliance-badge" style="background: #f0f9ff; border-color: #7dd3fc;">
+            <table width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                    <td width="75%" valign="middle">
+                        <div style="font-weight: 800; color: #0369a1; font-size: 10px;">
+                            ✓ {{ $sitataProductName }} — {{ __('Issued via Sitata Travel Protection') }}
+                        </div>
+                        <div style="font-size: 8.5px; color: #0c4a6e; margin-top: 2px;">
+                            {{ __('Official coverage terms, limits, and exclusions are governed by the Sitata Policy Wording attached to this subscription.') }}
+                        </div>
+                    </td>
+                    <td width="25%" style="text-align: {{ app()->getLocale() == 'ar' ? 'left' : 'right' }}; vertical-align: middle;">
+                        <span style="background: #0284c7; color: #fff; font-size: 8.5px; font-weight: 800; padding: 3px 7px; border-radius: 10px; text-transform: uppercase;">
+                            {{ strtoupper($policy->status) }}
+                        </span>
+                    </td>
+                </tr>
+            </table>
+        </div>
+        @endif
 
         <!-- ─── DETAILS GRID: Policyholder & Linked Booking ─── -->
         <table class="details-grid" width="100%" cellpadding="0" cellspacing="0">
@@ -829,12 +859,16 @@
             </tbody>
         </table>
 
-        <!-- ─── OFFICIAL COMPLIANCE DECLARATION ─── -->
+        <!-- ─── OFFICIAL SITATA DISCLOSURE & UNDERWRITER NOTICE ─── -->
         <div class="terms-section">
             <div class="terms-title">
-                ⚠️ {{ __('Official Visa Compliance Declaration:') }}
+                ⚠️ {{ __('Official Coverage & Underwriter Notice:') }}
             </div>
-            {{ __('This insurance certificate confirms that the named insured person(s) are covered by a policy meeting all required standards of the European Union (Regulation EC No 810/2009 establishing a Community Code on Visas). The policy covers emergency medical expenses and medical repatriation with a minimum coverage limit exceeding €30,000 Euros across all Schengen Territory Member States and worldwide destinations throughout the specified coverage period.') }}
+            @if(!empty($sitataDisclaimer))
+                {{ $sitataDisclaimer }}
+            @else
+                {{ __('This summary confirms that the named insured person(s) hold an active travel protection subscription distributed via FlyVio and provided through Sitata and its licensed underwriting partners. All coverage limits, exclusions, cancellation windows, and claims procedures are strictly governed by the official Sitata Policy Wording document.') }}
+            @endif
         </div>
 
         <!-- ─── IMPORTANT NOTES ─── -->

@@ -70,7 +70,8 @@
                     <div class="card-title">
                         <i class="fa-solid fa-users text-primary me-2"></i> {{ app()->getLocale() == 'ar' ? 'المسافرين المشمولين بالتغطية' : 'Insured Travelers' }}
                     </div>
-                    <span class="badge-v2 badge-primary">{{ count($policy->travelers ?? []) }} {{ app()->getLocale() == 'ar' ? 'مؤمّن' : 'Insured' }}</span>
+                    @php $insuredList = is_array($policy->insured_passengers) ? $policy->insured_passengers : []; @endphp
+                    <span class="badge-v2 badge-primary">{{ count($insuredList) }} {{ app()->getLocale() == 'ar' ? 'مؤمّن' : 'Insured' }}</span>
                 </div>
 
                 <div class="table-responsive">
@@ -78,24 +79,25 @@
                         <thead>
                             <tr>
                                 <th>{{ app()->getLocale() == 'ar' ? 'الاسم الكامل' : 'Traveler Name' }}</th>
-                                <th>{{ app()->getLocale() == 'ar' ? 'رقم وثيقة السفر / الجواز' : 'Passport No' }}</th>
+                                <th>{{ app()->getLocale() == 'ar' ? 'رقم الجواز' : 'Passport No' }}</th>
                                 <th>{{ app()->getLocale() == 'ar' ? 'تاريخ الميلاد' : 'DOB' }}</th>
-                                <th>{{ app()->getLocale() == 'ar' ? 'الجنس' : 'Gender' }}</th>
+                                <th>{{ app()->getLocale() == 'ar' ? 'الجنسية / النوع' : 'Nationality / Type' }}</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse($policy->travelers ?? [] as $t)
+                            @forelse($insuredList as $t)
                             <tr>
                                 <td>
                                     <div style="font-weight: 700; color: var(--text-main);">
-                                        <i class="fa-solid fa-user-shield text-info me-1"></i> {{ $t->first_name ?? '' }} {{ $t->last_name ?? '' }}
+                                        <i class="fa-solid fa-user-shield text-info me-1"></i>
+                                        {{ $t['full_name'] ?? trim(($t['first_name'] ?? '') . ' ' . ($t['last_name'] ?? '')) }}
                                     </div>
                                 </td>
                                 <td>
-                                    <span style="font-family: monospace; font-weight: 700;">{{ $t->passport_number ?? '---' }}</span>
+                                    <span style="font-family: monospace; font-weight: 700;">{{ $t['passport_no'] ?? $t['passport_number'] ?? '---' }}</span>
                                 </td>
-                                <td>{{ $t->dob ? \Carbon\Carbon::parse($t->dob)->format('Y-m-d') : '---' }}</td>
-                                <td>{{ ucfirst($t->gender ?? '---') }}</td>
+                                <td>{{ !empty($t['dob']) ? \Carbon\Carbon::parse($t['dob'])->format('Y-m-d') : '---' }}</td>
+                                <td>{{ strtoupper($t['nationality'] ?? $t['home_country'] ?? '---') }} / {{ ucfirst($t['type'] ?? 'adult') }}</td>
                             </tr>
                             @empty
                             <tr>
@@ -113,24 +115,41 @@
             <div class="admin-card">
                 <div class="card-header-flex mb-3 pb-2" style="border-bottom: 1px solid var(--border-light);">
                     <div class="card-title">
-                        <i class="fa-solid fa-code text-secondary me-2"></i> {{ app()->getLocale() == 'ar' ? 'بيانات مزود خدمة التأمين' : 'Insurance Provider Integration' }}
+                        <i class="fa-solid fa-code text-secondary me-2"></i> {{ app()->getLocale() == 'ar' ? 'بيانات مزود خدمة التأمين (Sitata)' : 'Insurance Provider Integration (Sitata)' }}
                     </div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; font-size: 0.875rem;">
                     <div>
-                        <span style="color: var(--text-muted); display: block; font-size: 0.75rem;">{{ app()->getLocale() == 'ar' ? 'مرجع المزود (Provider Ref):' : 'Provider Ref:' }}</span>
-                        <strong style="font-family: monospace;">{{ $policy->provider_reference ?? '---' }}</strong>
+                        <span style="color: var(--text-muted); display: block; font-size: 0.75rem;">{{ app()->getLocale() == 'ar' ? 'معرّف الاشتراك في Sitata:' : 'Sitata Subscription ID:' }}</span>
+                        <strong style="font-family: monospace;">{{ $policy->external_policy_id ?? '---' }}</strong>
                     </div>
                     <div>
-                        <span style="color: var(--text-muted); display: block; font-size: 0.75rem;">{{ app()->getLocale() == 'ar' ? 'رقم المعاملة (Tx ID):' : 'Transaction ID:' }}</span>
-                        <strong style="font-family: monospace;">{{ $policy->transaction_id ?? '---' }}</strong>
+                        <span style="color: var(--text-muted); display: block; font-size: 0.75rem;">{{ app()->getLocale() == 'ar' ? 'رقم الشهادة / Human ID:' : 'Certificate / Human ID:' }}</span>
+                        <strong style="font-family: monospace;">{{ $policy->certificate_number ?? '---' }}</strong>
                     </div>
                     <div>
-                        <span style="color: var(--text-muted); display: block; font-size: 0.75rem;">{{ app()->getLocale() == 'ar' ? 'حالة الاعتماد في API:' : 'API Status:' }}</span>
-                        <span class="badge-v2 badge-success">{{ strtoupper($policy->status) }}</span>
+                        <span style="color: var(--text-muted); display: block; font-size: 0.75rem;">{{ app()->getLocale() == 'ar' ? 'حالة الوثيقة:' : 'Policy Status:' }}</span>
+                        <span class="badge-v2 {{ $policy->status === 'active' ? 'badge-success' : 'badge-danger' }}">{{ strtoupper($policy->status) }}</span>
                     </div>
                 </div>
+
+                @if(count($policy->official_documents) > 0)
+                    <div class="mt-3 pt-3" style="border-top: 1px solid var(--border-light);">
+                        <span style="color: var(--text-muted); display: block; font-size: 0.75rem; margin-bottom: 0.5rem;">
+                            {{ app()->getLocale() == 'ar' ? 'مستندات Sitata الرسمية:' : 'Official Sitata Policy Documents:' }}
+                        </span>
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach($policy->official_documents as $doc)
+                                @if(!empty($doc['url']))
+                                    <a href="{{ $doc['url'] }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">
+                                        <i class="fa-solid fa-up-right-from-square me-1"></i> {{ $doc['name'] ?? 'Policy Document' }}
+                                    </a>
+                                @endif
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
             </div>
         </div>
 
@@ -146,20 +165,20 @@
 
                 <div style="display: flex; flex-direction: column; gap: 0.75rem; font-size: 0.875rem;">
                     <div style="display: flex; justify-content: space-between;">
-                        <span style="color: var(--text-muted);">{{ app()->getLocale() == 'ar' ? 'تكلفة المزود الأساسية:' : 'Provider Cost:' }}</span>
-                        <strong>{{ number_format($policy->base_cost ?? $policy->cost_amount ?? 0, 2) }} SAR</strong>
+                        <span style="color: var(--text-muted);">{{ app()->getLocale() == 'ar' ? 'صافي المستحق لـ Sitata:' : 'Net Payable to Sitata:' }}</span>
+                        <strong>{{ number_format($policy->net_cost ?? 0, 2) }} {{ $policy->currency ?: 'SAR' }}</strong>
                     </div>
 
                     <div style="display: flex; justify-content: space-between;">
-                        <span style="color: var(--text-muted);">{{ app()->getLocale() == 'ar' ? 'هامش ربح المنصة المحقق:' : 'Platform Margin:' }}</span>
-                        <strong style="color: var(--success);">+{{ number_format($policy->platform_margin ?? $policy->profit_amount ?? 0, 2) }} SAR</strong>
+                        <span style="color: var(--text-muted);">{{ app()->getLocale() == 'ar' ? 'عمولة FlyVio المدمجة (Sitata Split):' : 'Platform Commission (Sitata Split):' }}</span>
+                        <strong style="color: var(--success);">+{{ number_format($policy->platform_profit ?? 0, 2) }} {{ $policy->currency ?: 'SAR' }}</strong>
                     </div>
 
                     <hr style="border-color: var(--border-light); margin: 0.5rem 0;">
 
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-weight: 800; color: var(--text-main);">{{ app()->getLocale() == 'ar' ? 'إجمالي السعر للعميل:' : 'Total Price:' }}</span>
-                        <strong style="font-size: 1.3rem; color: var(--primary);">{{ number_format($policy->total_amount ?? $policy->price, 2) }} <small style="font-size: 0.8rem;">SAR</small></strong>
+                        <span style="font-weight: 800; color: var(--text-main);">{{ app()->getLocale() == 'ar' ? 'إجمالي السعر للعميل (شامل الضرائب):' : 'Total Customer Price (incl. taxes):' }}</span>
+                        <strong style="font-size: 1.3rem; color: var(--primary);">{{ number_format($policy->selling_price ?? 0, 2) }} <small style="font-size: 0.8rem;">{{ $policy->currency ?: 'SAR' }}</small></strong>
                     </div>
                 </div>
             </div>
@@ -180,9 +199,14 @@
                             {{ app()->getLocale() == 'ar' ? 'عرض حجز الطيران' : 'View Flight' }}
                         </a>
                     </div>
+                @elseif($policy->booking_type === 'hotel' && $policy->hotelBooking)
+                    <div style="font-size: 0.875rem;">
+                        <span class="badge-v2 badge-success mb-2"><i class="fa-solid fa-hotel"></i> {{ app()->getLocale() == 'ar' ? 'حجز فندق' : 'Hotel' }}</span>
+                        <div><strong>#{{ $policy->hotelBooking->reference_num ?? $policy->hotelBooking->id }} — {{ $policy->hotelBooking->hotel_name }}</strong></div>
+                    </div>
                 @elseif($policy->booking_type === 'trip' && $policy->tripBooking)
                     <div style="font-size: 0.875rem;">
-                        <span class="badge-v2 badge-warning mb-2"><i class="fa-solid fa-suitcase"></i> {{ app()->getLocale() == 'ar' ? 'حجز رحلة سياحية' : 'Tour Package' }}</span>
+                        <span class="badge-v2 badge-warning mb-2"><i class="fa-solid fa-suitcase"></i> {{ app()->getLocale() == 'ar' ? 'حجز باقة سياحية' : 'Tour Package' }}</span>
                         <div><strong>#{{ $policy->tripBooking->id }}</strong></div>
                         <a href="{{ route('admin.trip-bookings.show', $policy->tripBooking->id) }}" class="btn btn-sm btn-outline-primary mt-2">
                             {{ app()->getLocale() == 'ar' ? 'عرض حجز الرحلة' : 'View Booking' }}

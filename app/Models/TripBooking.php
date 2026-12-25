@@ -46,6 +46,7 @@ class TripBooking extends Model
         'booking_state',
         'addons',
         'insurance_policy_id',
+        'insurance_quote_id',
         'insurance_amount',
     ];
 
@@ -179,5 +180,10 @@ class TripBooking extends Model
     public function insurancePolicy()
     {
         return $this->hasOne(InsurancePolicy::class, 'trip_booking_id');
+    }
+
+    public function insuranceQuote(): BelongsTo
+    {
+        return $this->belongsTo(InsuranceQuote::class, 'insurance_quote_id');
     }
 }
