@@ -235,7 +235,7 @@ class InsurancePolicyController extends Controller implements HasMiddleware
         $prevMode = \App\Services\SitataConfig::activeMode();
         $prevEnabled = \App\Services\SitataConfig::isEnabled() ? '1' : '0';
 
-        $newEnabled = $request->has('insurance_enabled') ? '1' : '0';
+        $newEnabled = $request->boolean('insurance_enabled') ? '1' : '0';
         $newMode = $validated['sitata_active_mode'];
 
         // Disable legacy mock mode permanently — all insurance must come directly from Sitata API

@@ -78,6 +78,7 @@
                             </small>
                         </div>
                         <div class="form-check form-switch">
+                            <input type="hidden" name="insurance_enabled" value="0">
                             <input class="form-check-input" type="checkbox" name="insurance_enabled" value="1" id="insurance_enabled" {{ ($settings['insurance_enabled'] ?? '1') == '1' ? 'checked' : '' }} style="width: 2.2em; height: 1.2em;">
                         </div>
                     </div>
