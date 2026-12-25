@@ -163,7 +163,7 @@ class InsurancePolicyController extends Controller implements HasMiddleware
             'insurance_emergency_email'      => Setting::get('insurance_emergency_email', config('insurance.emergency_email', 'assistance@sitata.com')),
         ];
 
-        return view('admin.insurance.settings', compact('settings'));
+        return view('admin_v2.insurance.settings', compact('settings'));
     }
 
     /**
@@ -171,28 +171,65 @@ class InsurancePolicyController extends Controller implements HasMiddleware
      */
     public function updateSettings(Request $request)
     {
-        $validated = $request->validate([
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
             'admin_password'                 => 'required|string',
             'sitata_active_mode'             => 'required|in:staging,live',
             'sitata_staging_organization_id' => 'nullable|string|max:120',
             'sitata_staging_api_key'         => 'nullable|string|max:255',
             'sitata_staging_public_token'    => 'nullable|string|max:255',
-            'sitata_staging_api_url'         => 'nullable|url|max:255',
+            'sitata_staging_api_url'         => 'nullable|string|max:255',
             'sitata_live_organization_id'    => 'nullable|string|max:120',
             'sitata_live_api_key'            => 'nullable|string|max:255',
             'sitata_live_public_token'       => 'nullable|string|max:255',
-            'sitata_live_api_url'            => 'nullable|url|max:255',
+            'sitata_live_api_url'            => 'nullable|string|max:255',
             'insurance_currency'             => 'nullable|string|in:SAR,USD,EUR,GBP,AED',
             'insurance_emergency_phone'      => 'nullable|string|max:50',
             'insurance_emergency_email'      => 'nullable|email|max:120',
         ]);
 
+        if ($validator->fails()) {
+            return redirect()
+                ->route('admin.insurance.settings')
+                ->withErrors($validator)
+                ->withInput($request->except(['admin_password', 'sitata_staging_api_key', 'sitata_live_api_key']));
+        }
+
+        $validated = $validator->validated();
+
         // Mandatory Admin Password Confirmation for security/financial provider changes
         if (!\Illuminate\Support\Facades\Hash::check($validated['admin_password'], auth()->user()->password)) {
-            \App\Services\AuditService::log('settings.sitata_password_confirmation_failed', null, null, [
-                'admin_id' => auth()->id(),
-            ]);
-            return redirect()->back()->withErrors(['admin_password' => __('Incorrect admin password. Changes were not saved.')])->withInput($request->except(['admin_password', 'sitata_staging_api_key', 'sitata_live_api_key']));
+            try {
+                \App\Services\AuditService::log('settings.sitata_password_confirmation_failed', null, null, [
+                    'admin_id' => auth()->id(),
+                ]);
+            } catch (\Throwable $e) {
+            }
+
+            $msg = app()->getLocale() === 'ar'
+                ? 'كلمة مرور المدير غير صحيحة. لم يتم حفظ التعديلات.'
+                : __('Incorrect admin password. Changes were not saved.');
+
+            return redirect()
+                ->route('admin.insurance.settings')
+                ->with('error', $msg)
+                ->withErrors(['admin_password' => $msg])
+                ->withInput($request->except(['admin_password', 'sitata_staging_api_key', 'sitata_live_api_key']));
+        }
+
+        $stagingUrl = \App\Services\SitataConfig::normalizeApiUrl(
+            (string) ($validated['sitata_staging_api_url'] ?? ''),
+            \App\Services\SitataConfig::DEFAULT_STAGING_URL
+        );
+        $liveUrl = \App\Services\SitataConfig::normalizeApiUrl(
+            (string) ($validated['sitata_live_api_url'] ?? ''),
+            \App\Services\SitataConfig::DEFAULT_LIVE_URL
+        );
+
+        if (!filter_var($stagingUrl, FILTER_VALIDATE_URL) || !filter_var($liveUrl, FILTER_VALIDATE_URL)) {
+            return redirect()
+                ->route('admin.insurance.settings')
+                ->withErrors(['sitata_staging_api_url' => __('Please enter valid Sitata API URLs.')])
+                ->withInput($request->except(['admin_password', 'sitata_staging_api_key', 'sitata_live_api_key']));
         }
 
         $prevMode = \App\Services\SitataConfig::activeMode();
@@ -209,7 +246,7 @@ class InsurancePolicyController extends Controller implements HasMiddleware
         // Staging environment
         Setting::set('sitata_staging_organization_id', trim((string) ($validated['sitata_staging_organization_id'] ?? '')));
         Setting::set('sitata_staging_public_token', trim((string) ($validated['sitata_staging_public_token'] ?? '')));
-        Setting::set('sitata_staging_api_url', \App\Services\SitataConfig::normalizeApiUrl((string) ($validated['sitata_staging_api_url'] ?? ''), \App\Services\SitataConfig::DEFAULT_STAGING_URL));
+        Setting::set('sitata_staging_api_url', $stagingUrl);
 
         $keysRotated = [];
         if (!empty($validated['sitata_staging_api_key'])) {
@@ -220,7 +257,7 @@ class InsurancePolicyController extends Controller implements HasMiddleware
         // Production (Live) environment
         Setting::set('sitata_live_organization_id', trim((string) ($validated['sitata_live_organization_id'] ?? '')));
         Setting::set('sitata_live_public_token', trim((string) ($validated['sitata_live_public_token'] ?? '')));
-        Setting::set('sitata_live_api_url', \App\Services\SitataConfig::normalizeApiUrl((string) ($validated['sitata_live_api_url'] ?? ''), \App\Services\SitataConfig::DEFAULT_LIVE_URL));
+        Setting::set('sitata_live_api_url', $liveUrl);
 
         if (!empty($validated['sitata_live_api_key'])) {
             \App\Services\SitataConfig::storeEncryptedApiKey(\App\Services\SitataConfig::MODE_LIVE, $validated['sitata_live_api_key']);
@@ -231,16 +268,24 @@ class InsurancePolicyController extends Controller implements HasMiddleware
         Setting::set('insurance_emergency_phone', trim((string) ($validated['insurance_emergency_phone'] ?? '+1-800-456-7890')));
         Setting::set('insurance_emergency_email', trim((string) ($validated['insurance_emergency_email'] ?? 'assistance@sitata.com')));
 
-        \App\Services\AuditService::log('settings.sitata_updated', null, [
-            'mode' => $prevMode,
-            'enabled' => $prevEnabled,
-        ], [
-            'mode' => $newMode,
-            'enabled' => $newEnabled,
-            'keys_rotated' => $keysRotated,
-        ]);
+        try {
+            \App\Services\AuditService::log('settings.sitata_updated', null, [
+                'mode' => $prevMode,
+                'enabled' => $prevEnabled,
+            ], [
+                'mode' => $newMode,
+                'enabled' => $newEnabled,
+                'keys_rotated' => $keysRotated,
+            ]);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Sitata settings audit log warning: ' . $e->getMessage());
+        }
 
-        return redirect()->back()->with('success', __('Sitata insurance settings updated and encrypted successfully.'));
+        return redirect()
+            ->route('admin.insurance.settings')
+            ->with('success', app()->getLocale() === 'ar'
+                ? 'تم حفظ وتشفير إعدادات التأمين (Sitata) بنجاح.'
+                : __('Sitata insurance settings updated and encrypted successfully.'));
     }
 
     /**

@@ -34,6 +34,13 @@
         </div>
     @endif
 
+    @if(session('error'))
+        <div class="alert alert-danger d-flex align-items-center gap-2 mb-4" style="border-radius: var(--radius-md);">
+            <i class="fa-solid fa-circle-xmark fa-lg"></i>
+            <div>{{ session('error') }}</div>
+        </div>
+    @endif
+
     @if($errors->any())
         <div class="alert alert-danger mb-4" style="border-radius: var(--radius-md);">
             <ul class="mb-0 ps-3">
@@ -115,7 +122,7 @@
                                     <span class="badge bg-success ms-1">{{ $isAr ? 'محفوظ ومشفّر' : 'Saved & Encrypted' }}</span>
                                 @endif
                             </label>
-                            <input type="password" name="sitata_staging_api_key" id="stagingApiKey" class="form-control" autocomplete="new-password" placeholder="{{ !empty($settings['sitata_staging_has_key']) ? ($isAr ? 'اتركه فارغاً للإبقاء على المفتاح المشفّر الحالي' : 'Leave blank to keep existing encrypted key') : '' }}" dir="ltr">
+                            <input type="password" name="sitata_staging_api_key" id="stagingApiKey" class="form-control" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly');" placeholder="{{ !empty($settings['sitata_staging_has_key']) ? ($isAr ? 'اتركه فارغاً للإبقاء على المفتاح المشفّر الحالي' : 'Leave blank to keep existing encrypted key') : '' }}" dir="ltr">
                         </div>
 
                         <div class="row g-2">
@@ -125,7 +132,7 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label text-sm fw-bold">{{ $isAr ? 'رابط API' : 'API Base URL' }}</label>
-                                <input type="url" name="sitata_staging_api_url" id="stagingApiUrl" class="form-control" value="{{ old('sitata_staging_api_url', $settings['sitata_staging_api_url'] ?? 'https://staging.sitata.com/api/v2') }}" dir="ltr">
+                                <input type="text" name="sitata_staging_api_url" id="stagingApiUrl" class="form-control" value="{{ old('sitata_staging_api_url', $settings['sitata_staging_api_url'] ?? 'https://staging.sitata.com/api/v2') }}" dir="ltr">
                             </div>
                         </div>
                     </div>
@@ -154,7 +161,7 @@
                                     <span class="badge bg-success ms-1">{{ $isAr ? 'محفوظ ومشفّر' : 'Saved & Encrypted' }}</span>
                                 @endif
                             </label>
-                            <input type="password" name="sitata_live_api_key" id="liveApiKey" class="form-control" autocomplete="new-password" placeholder="{{ !empty($settings['sitata_live_has_key']) ? ($isAr ? 'اتركه فارغاً للإبقاء على المفتاح المشفّر الحالي' : 'Leave blank to keep existing encrypted key') : '' }}" dir="ltr">
+                            <input type="password" name="sitata_live_api_key" id="liveApiKey" class="form-control" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly');" placeholder="{{ !empty($settings['sitata_live_has_key']) ? ($isAr ? 'اتركه فارغاً للإبقاء على المفتاح المشفّر الحالي' : 'Leave blank to keep existing encrypted key') : '' }}" dir="ltr">
                         </div>
 
                         <div class="row g-2">
@@ -164,7 +171,7 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label text-sm fw-bold">{{ $isAr ? 'رابط API' : 'API Base URL' }}</label>
-                                <input type="url" name="sitata_live_api_url" id="liveApiUrl" class="form-control" value="{{ old('sitata_live_api_url', $settings['sitata_live_api_url'] ?? 'https://www.sitata.com/api/v2') }}" dir="ltr">
+                                <input type="text" name="sitata_live_api_url" id="liveApiUrl" class="form-control" value="{{ old('sitata_live_api_url', $settings['sitata_live_api_url'] ?? 'https://www.sitata.com/api/v2') }}" dir="ltr">
                             </div>
                         </div>
                     </div>
