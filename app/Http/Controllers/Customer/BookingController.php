@@ -409,6 +409,15 @@ class BookingController extends Controller
         }
 
         $booking->loadMissing('trip');
+        try {
+            app(\App\Services\SitataInsuranceService::class)->cancelLinkedPolicyForBooking(
+                $booking,
+                'trip',
+                'Customer cancelled pending trip booking'
+            );
+        } catch (\Throwable $e) {
+            Log::warning("Trip #{$booking->id} linked insurance cancel warning: " . $e->getMessage());
+        }
         $booking->passengers()->delete();
         $booking->update(['status' => 'cancelled']);
 
@@ -519,6 +528,8 @@ class BookingController extends Controller
 
             $wasPaid = in_array($booking->status, ['paid', 'confirmed', 'completed'], true);
             $totalPrice = (float) $booking->total_price;
+            $insuranceAmount = round(max(0.0, (float) ($booking->insurance_amount ?? 0)), 2);
+            $hotelBasePrice = max(0.0, round($totalPrice - $insuranceAmount, 2));
 
             $policyText = $booking->cancellation_policy ?? '';
             $isNonRefundable = false;
@@ -529,16 +540,13 @@ class BookingController extends Controller
             }
 
             if ($isNonRefundable || ($booking->check_in && $booking->check_in->isPast())) {
-                $charge = $totalPrice;
-                $refundAmount = 0.0;
+                $hotelRefund = 0.0;
             } else {
-                $charge = 0.0;
-                $refundAmount = $totalPrice;
+                $hotelRefund = $hotelBasePrice;
             }
 
             if (!$wasPaid) {
-                $charge = 0.0;
-                $refundAmount = 0.0;
+                $hotelRefund = 0.0;
             }
 
             $result = $hotelService->cancel([
@@ -570,6 +578,25 @@ class BookingController extends Controller
                 ));
 
             if ($isSuccess) {
+                // Cancel linked Sitata insurance policy BEFORE computing final refund so platform never loses uncancelled premiums
+                $insCancel = ['has_policy' => false, 'cancelled' => false, 'refundable_insurance' => 0.0, 'non_refundable_insurance' => 0.0];
+                if ($insuranceAmount > 0 || !empty($booking->insurance_policy_id)) {
+                    try {
+                        $insCancel = app(\App\Services\SitataInsuranceService::class)->cancelLinkedPolicyForBooking(
+                            $booking,
+                            'hotel',
+                            $request->input('reason', 'Hotel booking cancelled by customer')
+                        );
+                    } catch (\Throwable $e) {
+                        Log::error("Hotel #{$booking->id} Sitata policy cancel exception: " . $e->getMessage());
+                        $insCancel['refundable_insurance'] = 0.0;
+                        $insCancel['non_refundable_insurance'] = $insuranceAmount;
+                    }
+                }
+
+                $refundAmount = $wasPaid ? round(min($totalPrice, $hotelRefund + ($insCancel['refundable_insurance'] ?? 0.0)), 2) : 0.0;
+                $charge = $wasPaid ? round(max(0.0, $totalPrice - $refundAmount), 2) : 0.0;
+
                 $didCancel = false;
                 $newWalletBalance = null;
                 $creditedAmount = 0.0;
@@ -842,6 +869,8 @@ class BookingController extends Controller
 
             $wasPaid = in_array($booking->status, ['paid', 'confirmed', 'ticketed', 'completed'], true);
             $totalAmount = (float) $booking->total_amount;
+            $insuranceAmount = round(max(0.0, (float) ($booking->insurance_amount ?? 0)), 2);
+            $flightBaseAmount = max(0.0, round($totalAmount - $insuranceAmount, 2));
             $refundAmount = 0.0;
             $penalty = 0.0;
 
@@ -867,6 +896,25 @@ class BookingController extends Controller
                     }
                 }
 
+                // Cancel linked Sitata insurance policy BEFORE computing final refund
+                $insCancel = ['refundable_insurance' => 0.0, 'non_refundable_insurance' => 0.0];
+                if ($insuranceAmount > 0 || !empty($booking->insurance_policy_id)) {
+                    try {
+                        $insCancel = app(\App\Services\SitataInsuranceService::class)->cancelLinkedPolicyForBooking(
+                            $booking,
+                            'flight',
+                            'Flight booking cancelled prior to ticketing'
+                        );
+                    } catch (\Throwable $e) {
+                        Log::error("Flight #{$booking->id} Sitata policy cancel exception: " . $e->getMessage());
+                        $insCancel['refundable_insurance'] = 0.0;
+                        $insCancel['non_refundable_insurance'] = $insuranceAmount;
+                    }
+                }
+
+                $effectiveRefund = $wasPaid ? round(min($totalAmount, $flightBaseAmount + ($insCancel['refundable_insurance'] ?? 0.0)), 2) : 0.0;
+                $effectiveFee = $wasPaid ? round(max(0.0, $totalAmount - $effectiveRefund), 2) : 0.0;
+
                 $didCancel = false;
                 $newWalletBalance = null;
                 $creditedAmount = 0.0;
@@ -874,7 +922,8 @@ class BookingController extends Controller
                 \Illuminate\Support\Facades\DB::transaction(function () use (
                     $booking,
                     $wasPaid,
-                    $totalAmount,
+                    $effectiveRefund,
+                    $effectiveFee,
                     $walletService,
                     &$didCancel,
                     &$newWalletBalance,
@@ -892,14 +941,17 @@ class BookingController extends Controller
                     $lockedBooking->update([
                         'status' => 'cancelled',
                         'ticket_status' => 'cancelled',
+                        'cancellation_fee' => $effectiveFee,
+                        'refund_amount' => $effectiveRefund,
+                        'cancelled_at' => now(),
                     ]);
                     $didCancel = true;
 
-                    if ($wasPaid && $totalAmount > 0) {
+                    if ($wasPaid && $effectiveRefund > 0) {
                         $wallet = $walletService->getOrCreateWallet($lockedBooking->user_id);
                         $tx = $walletService->creditOnce(
                             $wallet->id,
-                            $totalAmount,
+                            $effectiveRefund,
                             __('استرداد قيمة حجز طيران ملغى: :ref (:airline)', [
                                 'ref' => $lockedBooking->booking_reference ?? $lockedBooking->pnr_code ?? '#' . $lockedBooking->id,
                                 'airline' => $lockedBooking->airline_name ?? 'Flight'
@@ -909,8 +961,8 @@ class BookingController extends Controller
                         );
                         if ($tx) {
                             $newWalletBalance = $tx->balance_after;
-                            $creditedAmount = $totalAmount;
-                            Log::info("Credited {$totalAmount} to wallet for user #{$lockedBooking->user_id} on un-ticketed Flight #{$lockedBooking->id} cancellation.");
+                            $creditedAmount = $effectiveRefund;
+                            Log::info("Credited {$effectiveRefund} to wallet for user #{$lockedBooking->user_id} on un-ticketed Flight #{$lockedBooking->id} cancellation.");
                         }
                     }
                 });
@@ -1041,7 +1093,25 @@ class BookingController extends Controller
                     : back()->with('error', $errMsg);
             }
 
-            $refundAmount = min(max(0.0, $refundAmount), $totalAmount);
+            // Cancel linked Sitata insurance policy and add its refundable portion ONLY if Sitata confirmed cancellation
+            $insCancel = ['refundable_insurance' => 0.0, 'non_refundable_insurance' => 0.0];
+            if ($insuranceAmount > 0 || !empty($booking->insurance_policy_id)) {
+                try {
+                    $insCancel = app(\App\Services\SitataInsuranceService::class)->cancelLinkedPolicyForBooking(
+                        $booking,
+                        'flight',
+                        'Ticketed flight cancelled by customer'
+                    );
+                } catch (\Throwable $e) {
+                    Log::error("Ticketed Flight #{$booking->id} Sitata policy cancel exception: " . $e->getMessage());
+                    $insCancel['refundable_insurance'] = 0.0;
+                    $insCancel['non_refundable_insurance'] = $insuranceAmount;
+                }
+            }
+
+            $airlineRefund = min(max(0.0, $refundAmount), $flightBaseAmount);
+            $refundAmount = round(min($totalAmount, $airlineRefund + ($insCancel['refundable_insurance'] ?? 0.0)), 2);
+            $penalty = round(max(0.0, $totalAmount - $refundAmount), 2);
             $didCancel = false;
             $newWalletBalance = null;
             $creditedAmount = 0.0;

@@ -146,6 +146,9 @@ class PrivateFileController extends Controller
                 if (HotelBooking::where('invoice_path', $path)->where('user_id', $userId)->exists()) {
                     return true;
                 }
+                if (\App\Models\InsurancePolicy::where('pdf_path', $path)->where('user_id', $userId)->exists()) {
+                    return true;
+                }
                 return false;
 
             case 'bookings/tickets/':
@@ -157,10 +160,24 @@ class PrivateFileController extends Controller
                 return false;
 
             case 'tickets/attachments/':
-                $msg = TicketMessage::with('ticket')
-                    ->where('attachments', 'like', '%' . $path . '%')
-                    ->first();
-                return $msg && $msg->ticket && (int) $msg->ticket->user_id === $userId;
+                // Escape SQL LIKE wildcards (%, _, \) and verify exact path membership on a ticket owned by this user
+                $escaped = addcslashes($path, '\\%_');
+                $candidateMessages = TicketMessage::whereHas('ticket', fn($q) => $q->where('user_id', $userId))
+                    ->where('attachments', 'like', '%' . $escaped . '%')
+                    ->get(['id', 'attachments']);
+
+                foreach ($candidateMessages as $msg) {
+                    $attachments = is_array($msg->attachments)
+                        ? $msg->attachments
+                        : (json_decode((string) $msg->attachments, true) ?: []);
+                    foreach ($attachments as $att) {
+                        $attPath = is_array($att) ? ($att['path'] ?? $att['url'] ?? '') : (string) $att;
+                        if (ltrim(str_replace('\\', '/', $attPath), '/') === $path) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
         }
 
         return false;

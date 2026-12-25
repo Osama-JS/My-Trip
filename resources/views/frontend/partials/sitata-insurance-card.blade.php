@@ -296,6 +296,27 @@
         }
 
         if (discBox) discBox.style.display = hasDisclosure ? 'block' : 'none';
+
+        if (typeof window.syncSitataConsentVisibility === 'function') {
+            window.syncSitataConsentVisibility();
+        }
+    };
+
+    window.syncSitataConsentVisibility = function() {
+        const addRadio = document.getElementById('optAddInsurance');
+        const consentBox = document.getElementById('sitataConsentBox');
+        const consentCb = document.getElementById('insuranceConsentCheckbox');
+        const wantIns = !!(addRadio && addRadio.checked && !addRadio.disabled);
+
+        if (consentBox) {
+            consentBox.style.display = wantIns ? 'block' : 'none';
+        }
+        if (consentCb) {
+            consentCb.required = wantIns;
+            if (!wantIns) {
+                consentCb.checked = false;
+            }
+        }
     };
 
     window.handleSitataInsuranceUnavailable = function(msg) {
@@ -312,13 +333,7 @@
         if (addWrap) addWrap.classList.remove('selected');
         if (noWrap) noWrap.classList.add('selected');
 
-        const consentBox = document.getElementById('sitataConsentBox');
-        const consentCb = document.getElementById('insuranceConsentCheckbox');
-        if (consentBox) consentBox.style.display = 'none';
-        if (consentCb) {
-            consentCb.required = false;
-            consentCb.checked = false;
-        }
+        window.syncSitataConsentVisibility();
 
         const unitEl = document.getElementById('insurancePriceDisplay');
         if (unitEl) unitEl.textContent = '--';
@@ -337,17 +352,28 @@
         if (unavailMsg && msg) unavailMsg.textContent = msg;
     };
 
+    // Listen to native DOM change AND wrapper clicks
     document.addEventListener('change', function(e) {
         if (e.target && e.target.name === 'include_insurance') {
-            const wantIns = e.target.value === '1';
-            const consentBox = document.getElementById('sitataConsentBox');
-            const consentCb = document.getElementById('insuranceConsentCheckbox');
-            if (consentBox) consentBox.style.display = wantIns ? 'block' : 'none';
-            if (consentCb) {
-                consentCb.required = wantIns;
-                if (!wantIns) consentCb.checked = false;
-            }
+            window.syncSitataConsentVisibility();
         }
+    });
+
+    document.addEventListener('click', function(e) {
+        if (e.target && (e.target.closest('#optAddInsuranceWrapper') || e.target.closest('#optNoInsuranceWrapper'))) {
+            setTimeout(window.syncSitataConsentVisibility, 0);
+        }
+    });
+
+    // Also bind to jQuery .trigger('change') events used by booking pages & draft restore
+    document.addEventListener('DOMContentLoaded', function() {
+        if (window.jQuery) {
+            window.jQuery(document).on('change', 'input[name="include_insurance"]', function() {
+                window.syncSitataConsentVisibility();
+            });
+        }
+        window.syncSitataConsentVisibility();
+        setTimeout(window.syncSitataConsentVisibility, 400);
     });
 })();
 </script>

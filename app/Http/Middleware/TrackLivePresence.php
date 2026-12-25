@@ -38,16 +38,12 @@ class TrackLivePresence
             return;
         }
 
-        if (!Schema::hasTable('live_presences')) {
-            return;
-        }
-
         $user = $request->user() ?: auth()->user();
         $ua = (string) ($request->userAgent() ?? '');
         $channel = $this->detectChannel($request, $ua);
         $sessionKey = $this->buildSessionKey($request, $channel, $user);
 
-        // Throttle DB writes to once per 15s unless path or auth user changed
+        // 1. Check 15-second throttle in Cache FIRST (zero DB queries on hot requests)
         $normalizedPath = $path === '' ? '/' : '/' . $path;
         $fingerprint = $normalizedPath . '|' . ($user?->id ?? 0);
         $throttleKey = 'live_presence_seen:' . sha1($sessionKey);
@@ -55,6 +51,15 @@ class TrackLivePresence
         if (Cache::get($throttleKey) === $fingerprint) {
             return;
         }
+
+        // 2. Cache Schema::hasTable() check so MySQL information_schema is NEVER queried per-request
+        $hasTable = Cache::remember('schema_has_live_presences', 3600, function () {
+            return Schema::hasTable('live_presences');
+        });
+        if (!$hasTable) {
+            return;
+        }
+
         Cache::put($throttleKey, $fingerprint, now()->addSeconds(15));
 
         $visitorType = $this->resolveVisitorType($user);
@@ -64,25 +69,10 @@ class TrackLivePresence
         $pageLabel = $this->resolvePageLabel($normalizedPath);
 
         $now = now();
-        $existing = LivePresence::where('session_key', $sessionKey)->first();
 
-        if ($existing) {
-            $existing->update([
-                'user_id'      => $user?->id,
-                'channel'      => $channel,
-                'visitor_type' => $visitorType,
-                'device_type'  => $deviceType,
-                'platform'     => $platform,
-                'browser'      => $browser,
-                'ip_address'   => $request->ip(),
-                'current_path' => mb_substr($normalizedPath, 0, 255),
-                'page_label'   => mb_substr($pageLabel, 0, 120),
-                'http_method'  => strtoupper($request->method()),
-                'user_agent'   => mb_substr($ua, 0, 255),
-                'last_seen_at' => $now,
-            ]);
-        } else {
-            LivePresence::create([
+        // 3. Atomic upsert on session_key (eliminates first()->create() race conditions under load)
+        LivePresence::upsert(
+            [[
                 'session_key'   => $sessionKey,
                 'user_id'       => $user?->id,
                 'channel'       => $channel,
@@ -97,12 +87,30 @@ class TrackLivePresence
                 'user_agent'    => mb_substr($ua, 0, 255),
                 'first_seen_at' => $now,
                 'last_seen_at'  => $now,
-            ]);
-        }
+                'created_at'    => $now,
+                'updated_at'    => $now,
+            ]],
+            ['session_key'],
+            [
+                'user_id',
+                'channel',
+                'visitor_type',
+                'device_type',
+                'platform',
+                'browser',
+                'ip_address',
+                'current_path',
+                'page_label',
+                'http_method',
+                'user_agent',
+                'last_seen_at',
+                'updated_at',
+            ]
+        );
 
-        // Occasional lightweight cleanup of stale records older than 24 hours
-        if (random_int(1, 100) === 1) {
-            LivePresence::where('last_seen_at', '<', now()->subHours(24))->delete();
+        // 4. Rate-limited cleanup (at most once every 5 minutes globally across all workers)
+        if (Cache::add('live_presence_cleanup_lock', 1, 300)) {
+            LivePresence::where('last_seen_at', '<', now()->subHours(24))->limit(500)->delete();
         }
     }
 

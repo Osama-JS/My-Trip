@@ -16,7 +16,7 @@ class WhatsAppService
     public function startVerification($phone)
     {
         // For testing/simulation, we can use a hardcoded OTP (e.g. 1234)
-        if (config('services.whatsapp.simulation', false)) {
+        if (!app()->isProduction() && config('services.whatsapp.simulation', false)) {
             Log::info("SIMULATED WHATSAPP OTP sent to {$phone}");
             // Return a dummy verification ID for simulation
             return 'sim_' . time();
@@ -45,6 +45,8 @@ class WhatsAppService
 
         try {
             $response = Http::withToken($token)
+                ->connectTimeout(5)
+                ->timeout(15)
                 ->post($endpoint, $payload);
 
             if ($response->successful()) {
@@ -81,7 +83,7 @@ class WhatsAppService
      */
     public function checkVerification($verificationId, $code)
     {
-        if (config('services.whatsapp.simulation', false)) {
+        if (!app()->isProduction() && config('services.whatsapp.simulation', false)) {
             Log::info("SIMULATED WHATSAPP OTP checked. ID: {$verificationId}, Code: {$code}");
             // In simulation mode, accept '1234' as valid code
             return $code === '1234';
@@ -104,6 +106,8 @@ class WhatsAppService
 
         try {
             $response = Http::withToken($token)
+                ->connectTimeout(5)
+                ->timeout(15)
                 ->post($endpoint, $payload);
 
             if ($response->successful()) {

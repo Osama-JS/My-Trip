@@ -1270,6 +1270,17 @@ class TripController extends Controller
             ], null, 400);
         }
 
+        // Safety-net: cancel any linked Sitata insurance policy if present
+        try {
+            app(\App\Services\SitataInsuranceService::class)->cancelLinkedPolicyForBooking(
+                $booking,
+                'trip',
+                'Customer cancelled pending trip booking via API'
+            );
+        } catch (\Throwable $e) {
+            Log::warning("API Trip #{$booking->id} linked insurance cancel warning: " . $e->getMessage());
+        }
+
         // Delete associated passengers
         $booking->passengers()->delete();
 

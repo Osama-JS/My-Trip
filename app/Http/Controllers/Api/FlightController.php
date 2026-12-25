@@ -1457,15 +1457,32 @@ class FlightController extends Controller
             return $this->apiResponse(true, $result['message'], $result['details'] ?? null, null, 500);
         }
 
+        // Cancel linked Sitata insurance policy if present
+        $insCancel = null;
+        if (($booking->insurance_amount ?? 0) > 0 || !empty($booking->insurance_policy_id)) {
+            try {
+                $insCancel = app(\App\Services\SitataInsuranceService::class)->cancelLinkedPolicyForBooking(
+                    $booking,
+                    'flight',
+                    'Flight booking cancelled via API'
+                );
+            } catch (\Throwable $e) {
+                Log::error("API Flight #{$booking->id} Sitata policy cancel exception: " . $e->getMessage());
+            }
+        }
+
         // Update local DB
         try {
             $booking->update([
                 'status' => 'cancelled',
+                'cancelled_at' => now(),
                 'updated_at' => now()
             ]);
         } catch (\Exception $e) {
             Log::error('Failed to update booking status on cancel', ['error' => $e->getMessage()]);
         }
+
+        $result['insurance_cancellation'] = $insCancel;
 
         return $this->apiResponse(false, __('Booking cancelled successfully.'), $result, null, 200);
     }

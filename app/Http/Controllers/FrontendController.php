@@ -853,6 +853,21 @@ class FrontendController extends Controller
                 }
             }
 
+            // Calculate Hotel Platform Profit Margin on base hotel stay (excluding Sitata insurance)
+            $hotelMargin = floatval(\App\Models\Setting::get('hotel_margin', 0));
+            $hotelMarginType = \App\Models\Setting::get('hotel_margin_type', 'percentage');
+            $hotelProfit = 0.0;
+            $hotelProviderPrice = $baseTotal;
+            if ($hotelMargin > 0) {
+                if ($hotelMarginType === 'fixed') {
+                    $hotelProfit = $hotelMargin;
+                    $hotelProviderPrice = max(0.0, $baseTotal - $hotelProfit);
+                } else {
+                    $hotelProviderPrice = $baseTotal / (1 + ($hotelMargin / 100));
+                    $hotelProfit = $baseTotal - $hotelProviderPrice;
+                }
+            }
+
             $finalTotal = $baseTotal + $insuranceAmount;
 
             $hotelBooking = \App\Models\HotelBooking::create([
@@ -867,6 +882,8 @@ class FrontendController extends Controller
                 'adults'      => (int) $request->get('adults', 1),
                 'childs'      => (int) $request->get('childs', 0),
                 'total_price' => $finalTotal,
+                'provider_price' => round($hotelProviderPrice, 2),
+                'platform_profit' => round($hotelProfit, 2),
                 'insurance_quote_id' => $insuranceQuoteId,
                 'insurance_amount' => $insuranceAmount,
                 'currency'    => $request->get('currency', 'SAR'),

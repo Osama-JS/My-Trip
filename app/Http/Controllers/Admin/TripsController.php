@@ -57,14 +57,19 @@ class TripsController extends Controller implements HasMiddleware
 
     public function storeItinerary(Request $request, Trip $trip)
     {
-        $request->validate([
-            'day_number' => 'required|integer',
-            'sort_order' => 'nullable|integer',
-            'title' => 'required|string',
-            'description' => 'nullable|string',
+        $validated = $request->validate([
+            'day_number' => 'required|integer|min:1|max:365',
+            'sort_order' => 'nullable|integer|min:0',
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string|max:5000',
         ]);
 
-        $trip->itineraries()->create($request->all());
+        $trip->itineraries()->create([
+            'day_number'  => $validated['day_number'],
+            'sort_order'  => $validated['sort_order'] ?? (($trip->itineraries()->max('sort_order') ?? 0) + 1),
+            'title'       => $validated['title'],
+            'description' => $validated['description'] ?? null,
+        ]);
 
         return redirect()->back()->with('success', __('Itinerary added successfully'));
     }
@@ -77,12 +82,16 @@ class TripsController extends Controller implements HasMiddleware
 
     public function updateItinerary(Request $request, TripItinerary $itinerary)
     {
-        $request->validate([
-            'day_number'  => 'required|integer',
-            'title'       => 'required|string',
-            'description' => 'nullable|string',
+        $validated = $request->validate([
+            'day_number'  => 'required|integer|min:1|max:365',
+            'title'       => 'required|string|max:255',
+            'description' => 'nullable|string|max:5000',
         ]);
-        $itinerary->update($request->all());
+        $itinerary->update([
+            'day_number'  => $validated['day_number'],
+            'title'       => $validated['title'],
+            'description' => $validated['description'] ?? null,
+        ]);
         return response()->json(['success' => true, 'message' => __('Itinerary updated successfully')]);
     }
 

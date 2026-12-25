@@ -42,7 +42,7 @@ class WebhookController extends Controller
     public function handleAutomize(Request $request)
     {
         try {
-            // Verify HMAC-SHA256 signature if a webhook app secret is configured
+            // Verify HMAC-SHA256 signature (fail-closed in production if META_APP_SECRET is not configured)
             $appSecret = (string) (config('services.automize.webhook_secret') ?? env('META_APP_SECRET', ''));
             if ($appSecret !== '') {
                 $signature = (string) $request->header('X-Hub-Signature-256', '');
@@ -52,10 +52,17 @@ class WebhookController extends Controller
                     return response('Invalid signature', 403);
                 }
             } elseif (app()->isProduction()) {
-                Log::warning('Automize Webhook received without META_APP_SECRET configured; set META_APP_SECRET in .env to enforce HMAC verification.', ['ip' => $request->ip()]);
+                Log::error('Automize Webhook rejected: META_APP_SECRET is not configured in production.', ['ip' => $request->ip()]);
+                return response('Webhook secret not configured', 403);
             }
 
-            $payload = $request->all();
+            // Cap raw payload size to prevent DB log flooding
+            if (strlen($request->getContent()) > 65536) {
+                Log::warning('Automize Webhook payload exceeded 64KB limit.', ['ip' => $request->ip()]);
+                return response('Payload too large', 413);
+            }
+
+            $payload = $request->json()->all();
 
             // Meta wraps events in an 'entry' array
             $eventType = 'unknown';

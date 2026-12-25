@@ -146,12 +146,14 @@ class AgentTripController extends Controller
             $trip->categories()->sync($request->category_ids);
         }
 
-        // Handle Thumbnail Upload
+        // Handle Thumbnail Upload (converted safely to WebP)
         if ($request->hasFile('thumbnail')) {
             try {
-                $file = $request->file('thumbnail');
-                $fileName = time() . '_thumb_' . uniqid() . '.' . $file->getClientOriginalExtension();
-                $path = $file->storeAs('trips/' . $trip->id, $fileName, 'public');
+                $path = app(\App\Services\ImageUploadService::class)->storeAsWebp(
+                    $request->file('thumbnail'),
+                    'trips/' . $trip->id,
+                    'public'
+                );
 
                 TripImage::create([
                     'trip_id'    => $trip->id,
@@ -162,12 +164,12 @@ class AgentTripController extends Controller
             }
         }
 
-        // Handle Additional Gallery Images
+        // Handle Additional Gallery Images (converted safely to WebP)
         if ($request->hasFile('images')) {
+            $imageUploader = app(\App\Services\ImageUploadService::class);
             foreach ($request->file('images') as $file) {
                 try {
-                    $fileName = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-                    $path = $file->storeAs('trips/' . $trip->id, $fileName, 'public');
+                    $path = $imageUploader->storeAsWebp($file, 'trips/' . $trip->id, 'public');
 
                     TripImage::create([
                         'trip_id'    => $trip->id,
@@ -251,12 +253,14 @@ class AgentTripController extends Controller
             $trip->categories()->sync($request->category_ids);
         }
 
-        // Handle Thumbnail Upload if provided
+        // Handle Thumbnail Upload if provided (converted safely to WebP)
         if ($request->hasFile('thumbnail')) {
             try {
-                $file = $request->file('thumbnail');
-                $fileName = time() . '_thumb_' . uniqid() . '.' . $file->getClientOriginalExtension();
-                $path = $file->storeAs('trips/' . $trip->id, $fileName, 'public');
+                $path = app(\App\Services\ImageUploadService::class)->storeAsWebp(
+                    $request->file('thumbnail'),
+                    'trips/' . $trip->id,
+                    'public'
+                );
 
                 TripImage::create([
                     'trip_id'    => $trip->id,
@@ -267,12 +271,12 @@ class AgentTripController extends Controller
             }
         }
 
-        // Handle Additional Gallery Images if provided
+        // Handle Additional Gallery Images if provided (converted safely to WebP)
         if ($request->hasFile('images')) {
+            $imageUploader = app(\App\Services\ImageUploadService::class);
             foreach ($request->file('images') as $file) {
                 try {
-                    $fileName = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-                    $path = $file->storeAs('trips/' . $trip->id, $fileName, 'public');
+                    $path = $imageUploader->storeAsWebp($file, 'trips/' . $trip->id, 'public');
 
                     TripImage::create([
                         'trip_id'    => $trip->id,
@@ -340,14 +344,16 @@ class AgentTripController extends Controller
         $this->authorizeAgent($trip);
 
         $request->validate([
-            'file' => 'required|image|mimes:jpeg,png,jpg,gif,jfif|max:5120',
+            'file' => 'required|image|mimes:jpeg,png,jpg,gif,webp,jfif|max:5120',
         ]);
 
         try {
             return DB::transaction(function () use ($request, $trip_id) {
-                $file = $request->file('file');
-                $fileName = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-                $path = $file->storeAs('trips/' . $trip_id, $fileName, 'public');
+                $path = app(\App\Services\ImageUploadService::class)->storeAsWebp(
+                    $request->file('file'),
+                    'trips/' . $trip_id,
+                    'public'
+                );
 
                 $newImage = TripImage::create([
                     'trip_id'    => $trip_id,
@@ -440,25 +446,34 @@ class AgentTripController extends Controller
     public function storeItinerary(Request $request, Trip $trip)
     {
         $this->authorizeAgent($trip);
-        $request->validate([
-            'day_number'  => 'required|integer',
-            'title'       => 'required|string',
-            'description' => 'nullable|string',
+        $validated = $request->validate([
+            'day_number'  => 'required|integer|min:1|max:365',
+            'title'       => 'required|string|max:255',
+            'description' => 'nullable|string|max:5000',
         ]);
         $lastOrder = $trip->itineraries()->max('sort_order') ?? 0;
-        $trip->itineraries()->create(array_merge($request->all(), ['sort_order' => $lastOrder + 1]));
+        $trip->itineraries()->create([
+            'day_number'  => $validated['day_number'],
+            'title'       => $validated['title'],
+            'description' => $validated['description'] ?? null,
+            'sort_order'  => $lastOrder + 1,
+        ]);
         return redirect()->back()->with('success', __('Itinerary added successfully'));
     }
 
     public function updateItinerary(Request $request, TripItinerary $itinerary)
     {
         $this->authorizeAgent($itinerary->trip);
-        $request->validate([
-            'day_number'  => 'required|integer',
-            'title'       => 'required|string',
-            'description' => 'nullable|string',
+        $validated = $request->validate([
+            'day_number'  => 'required|integer|min:1|max:365',
+            'title'       => 'required|string|max:255',
+            'description' => 'nullable|string|max:5000',
         ]);
-        $itinerary->update($request->all());
+        $itinerary->update([
+            'day_number'  => $validated['day_number'],
+            'title'       => $validated['title'],
+            'description' => $validated['description'] ?? null,
+        ]);
         return response()->json(['success' => true, 'message' => __('Itinerary updated successfully')]);
     }
 
@@ -471,13 +486,27 @@ class AgentTripController extends Controller
 
     public function reorderItinerary(Request $request)
     {
-        $request->validate([
-            'order'   => 'required|array',
-            'order.*' => 'exists:trip_itineraries,id',
+        $validated = $request->validate([
+            'order'   => 'required|array|max:200',
+            'order.*' => 'required|integer|exists:trip_itineraries,id',
         ]);
-        foreach ($request->order as $index => $id) {
+
+        $companyId = Auth::user()->company_id;
+        $uniqueIds = array_values(array_unique(array_map('intval', $validated['order'])));
+
+        // Strict cross-company ownership check (prevents IDOR across companies)
+        $ownedCount = TripItinerary::whereIn('id', $uniqueIds)
+            ->whereHas('trip', fn($q) => $q->where('company_id', $companyId))
+            ->count();
+
+        if ($ownedCount !== count($uniqueIds)) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        foreach ($uniqueIds as $index => $id) {
             TripItinerary::where('id', $id)->update(['sort_order' => $index + 1]);
         }
+
         return response()->json(['success' => true, 'message' => __('Itinerary reordered successfully')]);
     }
 
@@ -508,7 +537,11 @@ class AgentTripController extends Controller
             ]);
             return response()->json(['success' => true, 'message' => __('Add-on created successfully')]);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()]);
+            Log::error("Agent storeAddon failed for trip {$trip->id}: " . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => config('app.debug') ? $e->getMessage() : __('An error occurred while saving the add-on.'),
+            ], 500);
         }
     }
 
@@ -533,7 +566,11 @@ class AgentTripController extends Controller
             ]);
             return response()->json(['success' => true, 'message' => __('Add-on updated successfully')]);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()]);
+            Log::error("Agent updateAddon failed for addon {$addon->id}: " . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => config('app.debug') ? $e->getMessage() : __('An error occurred while saving the add-on.'),
+            ], 500);
         }
     }
 

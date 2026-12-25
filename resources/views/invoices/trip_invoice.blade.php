@@ -119,9 +119,14 @@
                                 </div>
                                 @endif
                             </td>
+                            @php
+                                $addonsTotal = collect($booking->addons)->sum('price') * ($booking->tickets_count ?: 1);
+                                $insuranceTotal = (float) ($booking->insurance_amount ?? 0);
+                                $baseTripSubtotal = max(0, (float) $booking->total_price - $addonsTotal - $insuranceTotal);
+                            @endphp
                             <td>{{ $booking->tickets_count }}</td>
-                            <td>{{ number_format(($booking->total_price - (collect($booking->addons)->sum('price') * $booking->tickets_count)) / ($booking->tickets_count ?: 1), 2) }} {{ $booking->currency ?? 'USD' }}</td>
-                            <td>{{ number_format($booking->total_price - (collect($booking->addons)->sum('price') * $booking->tickets_count), 2) }} {{ $booking->currency ?? 'USD' }}</td>
+                            <td>{{ number_format($baseTripSubtotal / ($booking->tickets_count ?: 1), 2) }} {{ $booking->currency ?? 'SAR' }}</td>
+                            <td>{{ number_format($baseTripSubtotal, 2) }} {{ $booking->currency ?? 'SAR' }}</td>
                         </tr>
                         @if($booking->addons && count($booking->addons) > 0)
                             @foreach($booking->addons as $addon)

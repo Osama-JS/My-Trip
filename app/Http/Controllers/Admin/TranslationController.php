@@ -24,11 +24,13 @@ class TranslationController extends Controller implements HasMiddleware
      */
     public function translate(Request $request)
     {
-        $text = trim((string) $request->input('text', ''));
-        $target = strtolower((string) $request->input('target', 'en'));
-        if (!in_array($target, ['ar', 'en'], true)) {
-            $target = 'en';
-        }
+        $validated = $request->validate([
+            'text'   => 'nullable|string|max:5000',
+            'target' => 'nullable|string|in:ar,en',
+        ]);
+
+        $text = trim((string) ($validated['text'] ?? ''));
+        $target = strtolower((string) ($validated['target'] ?? 'en'));
 
         if ($text === '') {
             return response()->json([
@@ -73,15 +75,22 @@ class TranslationController extends Controller implements HasMiddleware
         ], 503);
     }
 
+    protected function httpClient(int $connectTimeout = 4, int $timeout = 8): \Illuminate\Http\Client\PendingRequest
+    {
+        $client = Http::connectTimeout($connectTimeout)->timeout($timeout);
+        if (app()->isLocal()) {
+            $client = $client->withoutVerifying();
+        }
+        return $client;
+    }
+
     protected function tryGoogleTranslate(string $text, string $source, string $target): ?string
     {
         try {
             $url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=' . $source . '&tl=' . $target . '&dt=t&q=' . urlencode($text);
 
-            $response = Http::withoutVerifying()
+            $response = $this->httpClient(4, 8)
                 ->withHeaders(['User-Agent' => 'Mozilla/5.0'])
-                ->connectTimeout(4)
-                ->timeout(8)
                 ->get($url);
 
             if ($response->successful()) {
@@ -108,14 +117,12 @@ class TranslationController extends Controller implements HasMiddleware
     protected function tryMyMemoryTranslate(string $text, string $source, string $target): ?string
     {
         try {
-            // Split longer texts into <=420-char chunks so MyMemory accepts them cleanly
-            $chunks = $this->splitTextIntoChunks($text, 420);
+            // Split longer texts into <=420-char chunks (capped to max 12 chunks to prevent worker exhaustion)
+            $chunks = array_slice($this->splitTextIntoChunks($text, 420), 0, 12);
             $parts = [];
 
             foreach ($chunks as $chunk) {
-                $response = Http::withoutVerifying()
-                    ->connectTimeout(5)
-                    ->timeout(10)
+                $response = $this->httpClient(5, 10)
                     ->get('https://api.mymemory.translated.net/get', [
                         'q'        => $chunk,
                         'langpair' => $source . '|' . $target,
@@ -143,10 +150,7 @@ class TranslationController extends Controller implements HasMiddleware
     {
         try {
             $url = 'https://lingva.ml/api/v1/' . $source . '/' . $target . '/' . rawurlencode($text);
-            $response = Http::withoutVerifying()
-                ->connectTimeout(4)
-                ->timeout(8)
-                ->get($url);
+            $response = $this->httpClient(4, 8)->get($url);
 
             if ($response->successful()) {
                 $translated = $response->json('translation');

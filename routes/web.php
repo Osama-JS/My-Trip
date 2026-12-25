@@ -36,7 +36,7 @@ Route::get('/flights/booking', [FrontendController::class, 'flightBookingForm'])
 Route::post('/flights/book', [FrontendController::class, 'processFlightBooking'])->middleware(['operations.lock', 'throttle:payment-action'])->name('flights.book.process');
 Route::get('/flights/book/resume', [FrontendController::class, 'resumeFlightBooking'])->middleware(['auth', 'operations.lock'])->name('flights.book.process.resume');
 Route::get('/flights/payment/{booking_id}', [FrontendController::class, 'flightSelectPayment'])->middleware(['auth', 'operations.lock'])->name('flights.payment.select');
-Route::get('/airports/search', [FrontendController::class, 'searchAirports'])->name('airports.search');
+Route::get('/airports/search', [FrontendController::class, 'searchAirports'])->middleware('throttle:60,1')->name('airports.search');
 
 Route::post('/ocr/passport', [\App\Http\Controllers\OcrController::class, 'scanPassport'])->middleware(['auth', 'throttle:ocr-ai'])->name('ocr.passport');
 
@@ -52,7 +52,7 @@ Route::post('/hotels/book', [FrontendController::class, 'processHotelBooking'])-
 Route::get('/hotels/book/resume', [FrontendController::class, 'resumeHotelBooking'])->middleware(['auth', 'operations.lock'])->name('hotels.book.process.resume');
 Route::get('/hotels/payment/{booking_id}', [FrontendController::class, 'hotelSelectPayment'])->middleware(['auth', 'operations.lock'])->name('hotels.payment.select');
 Route::get('/trips/payment/{booking_id}', [FrontendController::class, 'tripSelectPayment'])->middleware(['auth', 'operations.lock'])->name('trips.payment.select');
-Route::get('/hotels/cities/search', [FrontendController::class, 'searchHotelCities'])->name('hotels.cities.search');
+Route::get('/hotels/cities/search', [FrontendController::class, 'searchHotelCities'])->middleware('throttle:60,1')->name('hotels.cities.search');
 
 Route::get('/destinations', [FrontendController::class, 'destinations'])->name('destinations');
 Route::get('/about', [FrontendController::class, 'about'])->name('about');
@@ -127,13 +127,6 @@ Route::get('lang/{locale}', function ($locale) {
     }
     return redirect()->back();
 })->name('lang.switch');
-
-// =============================================================================
-// FRONTEND (PUBLIC) ROUTES
-// =============================================================================
-Route::get('/', [FrontendController::class, 'home'])->name('home');
-Route::get('/trips', [FrontendController::class, 'trips'])->name('trips.index');
-Route::get('/trips/{id}', [FrontendController::class, 'tripDetails'])->name('trips.show');
 
 // Redirect logged-in users from login
 Route::get('/login', function () {

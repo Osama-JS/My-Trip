@@ -2171,9 +2171,9 @@ $(document).ready(function() {
         updateMainTotal();
     });
 
-    // Make wrapper labels clickable directly
+    // Make wrapper labels clickable directly (only when radio is enabled)
     $('#optAddInsuranceWrapper').on('click', function(e) {
-        if (e.target.tagName !== 'INPUT') {
+        if (e.target.tagName !== 'INPUT' && !$('#optAddInsurance').is(':disabled')) {
             $('#optAddInsurance').prop('checked', true).trigger('change');
         }
     });

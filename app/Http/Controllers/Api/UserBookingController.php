@@ -944,6 +944,8 @@ class UserBookingController extends Controller
 
             $wasPaid = in_array($booking->status, ['paid', 'confirmed', 'ticketed', 'completed'], true);
             $totalAmount = (float) $booking->total_amount;
+            $insuranceAmount = round(max(0.0, (float) ($booking->insurance_amount ?? 0)), 2);
+            $flightBaseAmount = max(0.0, round($totalAmount - $insuranceAmount, 2));
             $refundAmount = 0.0;
             $penalty = 0.0;
             $cancelReason = $request->input('reason', __('إلغاء التذكرة بناءً على طلب العميل'));
@@ -964,6 +966,23 @@ class UserBookingController extends Controller
                     }
                 }
 
+                $insCancel = ['refundable_insurance' => 0.0, 'non_refundable_insurance' => 0.0];
+                if ($insuranceAmount > 0 || !empty($booking->insurance_policy_id)) {
+                    try {
+                        $insCancel = app(\App\Services\SitataInsuranceService::class)->cancelLinkedPolicyForBooking(
+                            $booking,
+                            'flight',
+                            $cancelReason ?: 'Flight booking cancelled via API'
+                        );
+                    } catch (\Throwable $e) {
+                        Log::error("API Flight #{$booking->id} Sitata policy cancel exception: " . $e->getMessage());
+                        $insCancel['refundable_insurance'] = 0.0;
+                    }
+                }
+
+                $effectiveRefund = $wasPaid ? round(min($totalAmount, $flightBaseAmount + ($insCancel['refundable_insurance'] ?? 0.0)), 2) : 0.0;
+                $effectiveFee = $wasPaid ? round(max(0.0, $totalAmount - $effectiveRefund), 2) : 0.0;
+
                 $didCancel = false;
                 $newWalletBalance = null;
                 $creditedAmount = 0.0;
@@ -973,7 +992,8 @@ class UserBookingController extends Controller
                     $request,
                     $cancelReason,
                     $wasPaid,
-                    $totalAmount,
+                    $effectiveRefund,
+                    $effectiveFee,
                     $walletService,
                     &$didCancel,
                     &$newWalletBalance,
@@ -991,16 +1011,18 @@ class UserBookingController extends Controller
                     $lockedBooking->update([
                         'status' => 'cancelled',
                         'ticket_status' => 'cancelled',
+                        'cancellation_fee' => $effectiveFee,
+                        'refund_amount' => $effectiveRefund,
                         'cancelled_at' => now(),
                         'cancellation_reason' => $cancelReason
                     ]);
                     $didCancel = true;
 
-                    if ($wasPaid && $totalAmount > 0) {
+                    if ($wasPaid && $effectiveRefund > 0) {
                         $wallet = $walletService->getOrCreateWallet($lockedBooking->user_id);
                         $tx = $walletService->creditOnce(
                             $wallet->id,
-                            $totalAmount,
+                            $effectiveRefund,
                             __('استرداد قيمة حجز طيران ملغى: :ref (:airline)', [
                                 'ref' => $lockedBooking->booking_reference ?? $lockedBooking->pnr_code ?? '#' . $lockedBooking->id,
                                 'airline' => $lockedBooking->airline_name ?? 'Flight'
@@ -1010,8 +1032,8 @@ class UserBookingController extends Controller
                         );
                         if ($tx) {
                             $newWalletBalance = $tx->balance_after;
-                            $creditedAmount = $totalAmount;
-                            Log::info("Credited {$totalAmount} to wallet for user #{$lockedBooking->user_id} on un-ticketed Flight #{$lockedBooking->id} cancellation via API.");
+                            $creditedAmount = $effectiveRefund;
+                            Log::info("Credited {$effectiveRefund} to wallet for user #{$lockedBooking->user_id} on un-ticketed Flight #{$lockedBooking->id} cancellation via API.");
                         }
                     }
                 });
@@ -1142,7 +1164,23 @@ class UserBookingController extends Controller
                 return $this->apiResponse(true, __('تعذر إتمام الإلغاء لدى شركة الطيران حالياً. لم يتم إلغاء الحجز أو خصم أي مبلغ، يرجى المحاولة لاحقاً أو التواصل مع الدعم.'), null, null, 502);
             }
 
-            $refundAmount = min(max(0.0, $refundAmount), $totalAmount);
+            $insCancel = ['refundable_insurance' => 0.0, 'non_refundable_insurance' => 0.0];
+            if ($insuranceAmount > 0 || !empty($booking->insurance_policy_id)) {
+                try {
+                    $insCancel = app(\App\Services\SitataInsuranceService::class)->cancelLinkedPolicyForBooking(
+                        $booking,
+                        'flight',
+                        $cancelReason ?: 'Ticketed flight cancelled via API'
+                    );
+                } catch (\Throwable $e) {
+                    Log::error("API Ticketed Flight #{$booking->id} Sitata policy cancel exception: " . $e->getMessage());
+                    $insCancel['refundable_insurance'] = 0.0;
+                }
+            }
+
+            $airlineRefund = min(max(0.0, $refundAmount), $flightBaseAmount);
+            $refundAmount = round(min($totalAmount, $airlineRefund + ($insCancel['refundable_insurance'] ?? 0.0)), 2);
+            $penalty = round(max(0.0, $totalAmount - $refundAmount), 2);
             $didCancel = false;
             $newWalletBalance = null;
             $creditedAmount = 0.0;

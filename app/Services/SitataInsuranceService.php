@@ -782,6 +782,86 @@ class SitataInsuranceService
     }
 
     /**
+     * Cancel any active Sitata policy linked to a Flight, Hotel, or Trip booking.
+     * Returns exact financial guidance on whether the insurance premium is refundable to the customer.
+     */
+    public function cancelLinkedPolicyForBooking($booking, string $bookingType, string $reason = 'Linked booking cancelled by customer'): array
+    {
+        $insAmount = round(max(0.0, floatval($booking->insurance_amount ?? 0)), 2);
+
+        // Find active linked InsurancePolicy
+        $policy = null;
+        if (!empty($booking->insurance_policy_id)) {
+            $policy = InsurancePolicy::find($booking->insurance_policy_id);
+        }
+        if (!$policy) {
+            $q = InsurancePolicy::query();
+            if ($bookingType === 'flight') {
+                $q->where('booking_id', $booking->id);
+            } elseif ($bookingType === 'hotel') {
+                $q->where('hotel_booking_id', $booking->id);
+            } elseif ($bookingType === 'trip') {
+                $q->where('trip_booking_id', $booking->id);
+            }
+            $policy = $q->latest()->first();
+        }
+
+        // Check if an automatic issuance-failure refund was already credited to wallet
+        $alreadyAutoRefunded = \App\Models\WalletTransaction::where('reference_type', "insurance_issue_refund_{$bookingType}")
+            ->where('reference_id', (int) $booking->id)
+            ->exists();
+
+        if (!$policy) {
+            $refundable = ($insAmount > 0 && !$alreadyAutoRefunded) ? $insAmount : 0.0;
+            return [
+                'has_policy'               => false,
+                'cancelled'                => false,
+                'refundable_insurance'     => $refundable,
+                'non_refundable_insurance' => 0.0,
+                'policy'                   => null,
+                'message'                  => null,
+            ];
+        }
+
+        $policyValue = $insAmount > 0 ? $insAmount : round(floatval($policy->selling_price ?? 0), 2);
+
+        if ($policy->status === 'cancelled') {
+            return [
+                'has_policy'               => true,
+                'cancelled'                => true,
+                'refundable_insurance'     => $alreadyAutoRefunded ? 0.0 : $policyValue,
+                'non_refundable_insurance' => 0.0,
+                'policy'                   => $policy,
+                'message'                  => __('Linked insurance policy was already cancelled.'),
+            ];
+        }
+
+        $cancelResult = $this->cancelPolicy($policy, $reason);
+
+        if (!empty($cancelResult['success'])) {
+            return [
+                'has_policy'               => true,
+                'cancelled'                => true,
+                'refundable_insurance'     => $alreadyAutoRefunded ? 0.0 : $policyValue,
+                'non_refundable_insurance' => 0.0,
+                'policy'                   => $policy->fresh(),
+                'message'                  => $cancelResult['message'] ?? __('Linked insurance policy cancelled with Sitata.'),
+            ];
+        }
+
+        // Sitata refused cancellation (e.g. past 14-day cooling-off window or trip already started):
+        // Policy remains ACTIVE for the traveler, so do NOT refund insurance premium out of platform funds.
+        return [
+            'has_policy'               => true,
+            'cancelled'                => false,
+            'refundable_insurance'     => 0.0,
+            'non_refundable_insurance' => $policyValue,
+            'policy'                   => $policy->fresh(),
+            'message'                  => $cancelResult['message'] ?? __('Insurance policy could not be cancelled with Sitata and remains active.'),
+        ];
+    }
+
+    /**
      * Fetch organization's prepaid balance status from Sitata:
      * GET /api/v2/org/{company_id}/prepaid
      */
