@@ -78,9 +78,13 @@
         .fe-lang-switch,
         .fe-theme-toggle,
         .fe-mobile-theme-btn,
-        .fe-menu-toggle,
         .fe-nav-close {
             display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .fe-menu-toggle {
             align-items: center;
             justify-content: center;
             gap: 6px;
