@@ -25,7 +25,7 @@ class InsurancePolicyController extends Controller implements HasMiddleware
             new Middleware('permission:insurance.policies.cancel', only: ['cancel']),
             new Middleware('permission:insurance.profits.view', only: ['profits']),
             new Middleware('permission:settings.insurance.view', only: ['settings']),
-            new Middleware('permission:settings.insurance.edit', only: ['updateSettings']),
+            new Middleware('permission:settings.insurance.edit', only: ['updateSettings', 'toggleEnabled']),
             new Middleware('permission:settings.insurance.test', only: ['testConnection']),
         ];
     }
@@ -286,6 +286,38 @@ class InsurancePolicyController extends Controller implements HasMiddleware
             ->with('success', app()->getLocale() === 'ar'
                 ? 'تم حفظ وتشفير إعدادات التأمين (Sitata) بنجاح.'
                 : __('Sitata insurance settings updated and encrypted successfully.'));
+    }
+
+    /**
+     * Instant AJAX toggle for enabling/disabling Travel Insurance across the platform.
+     */
+    public function toggleEnabled(Request $request)
+    {
+        $prevEnabled = \App\Services\SitataConfig::isEnabled() ? '1' : '0';
+        $newEnabled = $request->boolean('enabled') ? '1' : '0';
+
+        Setting::set('insurance_enabled', $newEnabled);
+
+        try {
+            \App\Services\AuditService::log('settings.insurance_enabled_toggled', null, [
+                'insurance_enabled' => $prevEnabled,
+            ], [
+                'insurance_enabled' => $newEnabled,
+            ]);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Insurance toggle audit warning: ' . $e->getMessage());
+        }
+
+        $isAr = app()->getLocale() === 'ar';
+        $msg = $newEnabled === '1'
+            ? ($isAr ? 'تم تفعيل عرض وبيع التأمين في المنصة بنجاح.' : 'Travel insurance enabled across the platform.')
+            : ($isAr ? 'تم إيقاف عرض وبيع التأمين في المنصة بنجاح.' : 'Travel insurance disabled across the platform.');
+
+        return response()->json([
+            'success' => true,
+            'enabled' => $newEnabled === '1',
+            'message' => $msg,
+        ]);
     }
 
     /**

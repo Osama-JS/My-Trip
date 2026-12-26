@@ -244,6 +244,7 @@ Route::middleware(['auth', 'isAdmin'])->prefix('admin')->name('admin.')->group(f
         Route::get('/profits', [App\Http\Controllers\Admin\InsurancePolicyController::class, 'profits'])->name('profits');
         Route::get('/settings', [App\Http\Controllers\Admin\InsurancePolicyController::class, 'settings'])->name('settings');
         Route::post('/settings', [App\Http\Controllers\Admin\InsurancePolicyController::class, 'updateSettings'])->name('settings.update');
+        Route::post('/settings/toggle-enabled', [App\Http\Controllers\Admin\InsurancePolicyController::class, 'toggleEnabled'])->name('settings.toggle-enabled');
         Route::post('/settings/test-connection', [App\Http\Controllers\Admin\InsurancePolicyController::class, 'testConnection'])->name('settings.test');
         Route::get('/{id}/show', [App\Http\Controllers\Admin\InsurancePolicyController::class, 'show'])->name('show');
         Route::get('/{id}/pdf', [App\Http\Controllers\Admin\InsurancePolicyController::class, 'downloadPdf'])->name('pdf');

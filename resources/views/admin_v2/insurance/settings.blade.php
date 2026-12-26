@@ -67,19 +67,24 @@
                         </span>
                     </div>
 
-                    <!-- Global Toggle -->
+                    <!-- Global Toggle (Auto-saves immediately via AJAX & also submitted with form) -->
                     <div class="p-3 rounded mb-3 d-flex justify-content-between align-items-center" style="background: var(--bg-body); border: 1px solid var(--border-light);">
                         <div>
-                            <strong style="color: var(--text-main); font-size: 0.9rem; display: block;">
-                                {{ $isAr ? 'تفعيل عرض وبيع التأمين في المنصة' : 'Enable Travel Insurance Across Platform' }}
-                            </strong>
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <strong style="color: var(--text-main); font-size: 0.9rem;">
+                                    {{ $isAr ? 'تفعيل عرض وبيع التأمين في المنصة' : 'Enable Travel Insurance Across Platform' }}
+                                </strong>
+                                <span id="insuranceStatusBadge" class="badge {{ ($settings['insurance_enabled'] ?? '1') == '1' ? 'bg-success' : 'bg-secondary' }}" style="font-size: 0.72rem;">
+                                    {{ ($settings['insurance_enabled'] ?? '1') == '1' ? ($isAr ? 'مفعّل' : 'Enabled') : ($isAr ? 'معطّل' : 'Disabled') }}
+                                </span>
+                            </div>
                             <small class="text-muted">
-                                {{ $isAr ? 'يظهر خيار التأمين الحي من Sitata في حجوزات الطيران والفنادق والباقات السياحية (الموقع + التطبيق).' : 'Shows live Sitata travel protection across flights, hotels, and tour packages (Web + App).' }}
+                                {{ $isAr ? 'يظهر خيار التأمين الحي من Sitata في حجوزات الطيران والفنادق والباقات السياحية (الموقع + التطبيق) — يُحفظ التبديل فوراً.' : 'Shows live Sitata travel protection across flights, hotels, and tour packages (Web + App) — saves immediately on toggle.' }}
                             </small>
                         </div>
-                        <div class="form-check form-switch">
+                        <div class="form-check form-switch m-0">
                             <input type="hidden" name="insurance_enabled" value="0">
-                            <input class="form-check-input" type="checkbox" name="insurance_enabled" value="1" id="insurance_enabled" {{ ($settings['insurance_enabled'] ?? '1') == '1' ? 'checked' : '' }} style="width: 2.2em; height: 1.2em;">
+                            <input class="form-check-input" type="checkbox" name="insurance_enabled" value="1" id="insurance_enabled" {{ ($settings['insurance_enabled'] ?? '1') == '1' ? 'checked' : '' }} style="width: 2.5em; height: 1.35em; cursor: pointer;">
                         </div>
                     </div>
 
@@ -243,6 +248,54 @@
 document.addEventListener('DOMContentLoaded', function() {
     const isAr = {{ $isAr ? 'true' : 'false' }};
     const box = document.getElementById('testResultBox');
+
+    // Instant AJAX save when toggling "Enable Travel Insurance Across Platform"
+    const enabledSwitch = document.getElementById('insurance_enabled');
+    const statusBadge = document.getElementById('insuranceStatusBadge');
+    if (enabledSwitch) {
+        enabledSwitch.addEventListener('change', function() {
+            const desiredState = enabledSwitch.checked;
+            enabledSwitch.disabled = true;
+
+            fetch('{{ route("admin.insurance.settings.toggle-enabled") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({ enabled: desiredState ? 1 : 0 })
+            })
+            .then(async function(r) {
+                const data = await r.json();
+                if (r.ok && data.success) {
+                    const isOn = !!data.enabled;
+                    enabledSwitch.checked = isOn;
+                    if (statusBadge) {
+                        statusBadge.className = 'badge ' + (isOn ? 'bg-success' : 'bg-secondary');
+                        statusBadge.textContent = isOn ? (isAr ? 'مفعّل' : 'Enabled') : (isAr ? 'معطّل' : 'Disabled');
+                    }
+                    if (typeof Notify !== 'undefined') {
+                        Notify.success(data.message);
+                    }
+                } else {
+                    enabledSwitch.checked = !desiredState;
+                    if (typeof Notify !== 'undefined') {
+                        Notify.error(data.message || (isAr ? 'تعذر حفظ الحالة.' : 'Could not save status.'));
+                    }
+                }
+            })
+            .catch(function() {
+                enabledSwitch.checked = !desiredState;
+                if (typeof Notify !== 'undefined') {
+                    Notify.error(isAr ? 'تعذر الاتصال بالخادم.' : 'Network error.');
+                }
+            })
+            .finally(function() {
+                enabledSwitch.disabled = false;
+            });
+        });
+    }
 
     function renderAlert(type, title, details) {
         box.innerHTML = '';
