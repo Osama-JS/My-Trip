@@ -40,6 +40,32 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->render(function (\Illuminate\Auth\AuthenticationException $e, \Illuminate\Http\Request $request) {
+            if ($request->is('ocr/passport') || $request->is('api/ocr/passport')) {
+                $isAr = app()->getLocale() === 'ar'
+                    || str_starts_with(strtolower((string) $request->header('Accept-Language', '')), 'ar');
+
+                $ocrAuthMessage = $isAr
+                    ? 'يجب تسجيل الدخول أولاً لاستخدام ميزة قراءة جواز السفر بالذكاء الاصطناعي. يمكنك تسجيل الدخول أو إدخال بيانات المسافر يدوياً.'
+                    : 'Please sign in first to use AI passport scanning. You can log in or enter passenger details manually.';
+
+                if ($request->is('api/*')) {
+                    return response()->json([
+                        'error' => true,
+                        'message' => $ocrAuthMessage,
+                        'data' => ['requires_login' => true],
+                    ], 401);
+                }
+
+                return response()->json([
+                    'success' => false,
+                    'requires_login' => true,
+                    'login_url' => route('login'),
+                    'message' => $ocrAuthMessage,
+                ], 401);
+            }
+        });
+
         $exceptions->render(function (\Throwable $e, \Illuminate\Http\Request $request) {
             if ($request->is('api/*')) {
                 $status = 500;

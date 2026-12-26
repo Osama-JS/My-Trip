@@ -3131,45 +3131,100 @@ $(document).ready(function() {
                 }
             },
             error: function(xhr) {
+                const isAr = '{{ app()->getLocale() }}' === 'ar';
+                const isAuthError = xhr.status === 401 || (xhr.responseJSON && xhr.responseJSON.requires_login);
+                const loginUrl = @json(route('login', ['return_url' => url()->full()]));
+
+                let errorTitle = '{{ __("Scan Notice") }}';
                 let errorMsg = '{{ __("Could not extract passport data. Please upload a clear photo or enter details manually.") }}';
-                if (xhr.responseJSON && xhr.responseJSON.message) {
+
+                if (isAuthError) {
+                    errorTitle = isAr ? 'تسجيل الدخول مطلوب' : 'Sign In Required';
+                    errorMsg = (xhr.responseJSON && xhr.responseJSON.message && xhr.responseJSON.message !== 'Unauthenticated.')
+                        ? xhr.responseJSON.message
+                        : (isAr
+                            ? 'يجب تسجيل الدخول أولاً لاستخدام ميزة قراءة جواز السفر بالذكاء الاصطناعي. يمكنك تسجيل الدخول الآن أو إدخال بيانات المسافر يدوياً.'
+                            : 'Please sign in first to use AI passport scanning. You can sign in now or enter passenger details manually.');
+                } else if (xhr.status === 429) {
+                    errorMsg = isAr
+                        ? 'تم تجاوز عدد محاولات المسح المسموح بها مؤقتاً. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى أو إدخال البيانات يدوياً.'
+                        : 'Too many scan attempts. Please wait a moment and try again, or enter details manually.';
+                } else if (xhr.responseJSON && xhr.responseJSON.message) {
                     errorMsg = xhr.responseJSON.message;
                 } else if (xhr.responseJSON && xhr.responseJSON.errors) {
-                    errorMsg = Object.values(xhr.responseJSON.errors).flat().join('<br>');
+                    errorMsg = Object.values(xhr.responseJSON.errors).flat().join('\n');
                 }
 
-                if(typeof Swal !== 'undefined') {
-                    Swal.fire({
-                        icon: 'warning',
-                        title: '{{ __("Scan Notice") }}',
-                        html: errorMsg,
-                        confirmButtonColor: '#0ea5e9',
-                        confirmButtonText: '{{ __("OK") }}'
-                    });
-                } else if(typeof toastr !== 'undefined') {
+                if (typeof Swal !== 'undefined') {
+                    if (isAuthError) {
+                        Swal.fire({
+                            icon: 'info',
+                            title: errorTitle,
+                            text: errorMsg,
+                            showCancelButton: true,
+                            confirmButtonColor: '#0ea5e9',
+                            cancelButtonColor: '#64748b',
+                            confirmButtonText: isAr ? 'تسجيل الدخول الآن' : 'Sign In Now',
+                            cancelButtonText: isAr ? 'إدخال البيانات يدوياً' : 'Enter Manually'
+                        }).then(function(result) {
+                            if (result.isConfirmed) {
+                                if (window.flightDraftManager) {
+                                    window.flightDraftManager.saveDraft();
+                                }
+                                window.location.href = loginUrl;
+                            }
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: errorTitle,
+                            text: errorMsg,
+                            confirmButtonColor: '#0ea5e9',
+                            confirmButtonText: '{{ __("OK") }}'
+                        });
+                    }
+                } else if (typeof toastr !== 'undefined') {
                     toastr.error(errorMsg);
                 } else {
                     alert(errorMsg);
                 }
-                
-                // Clear the input and show visual error
+
+                // Clear the input and show visual error (using safe DOM text nodes)
                 $('#hidden_passport_input_' + index).val('');
                 const dropzone = $('#passport_dropzone_' + index);
                 dropzone.removeClass('has-file');
                 dropzone.find('.success-indicator').addClass('d-none');
-                
-                // Remove existing error if any
+
                 $('#scan_error_' + index).remove();
-                // Append error message
-                const errorHtml = `
-                <div id="scan_error_${index}" class="mt-3 d-flex align-items-center" style="border-radius: 12px; background-color: #fef2f2; border: 1px solid #fecaca; color: #dc2626; padding: 12px 16px; box-shadow: 0 4px 6px -1px rgba(220, 38, 38, 0.1); animation: fadeIn 0.3s ease;">
-                    <i class="fas fa-exclamation-triangle fa-lg" style="color: #ef4444; margin-inline-end: 12px; flex-shrink: 0;"></i>
-                    <div style="text-align: start;">
-                        <div style="font-weight: 800; font-size: 0.95rem; margin-bottom: 2px;">{{ __("Scan Notice") }}</div>
-                        <div style="font-weight: 500; font-size: 0.85rem; opacity: 0.9;">${errorMsg}</div>
-                    </div>
-                </div>`;
-                dropzone.after(errorHtml);
+                const $errBox = $('<div>', {
+                    id: 'scan_error_' + index,
+                    class: 'mt-3 d-flex align-items-center flex-wrap gap-2',
+                    style: isAuthError
+                        ? 'border-radius: 12px; background-color: #fffbeb; border: 1px solid #fcd34d; color: #92400e; padding: 12px 16px; box-shadow: 0 4px 6px -1px rgba(217, 119, 6, 0.1); animation: fadeIn 0.3s ease;'
+                        : 'border-radius: 12px; background-color: #fef2f2; border: 1px solid #fecaca; color: #dc2626; padding: 12px 16px; box-shadow: 0 4px 6px -1px rgba(220, 38, 38, 0.1); animation: fadeIn 0.3s ease;'
+                });
+                $errBox.append($('<i>', {
+                    class: isAuthError ? 'fas fa-user-lock fa-lg' : 'fas fa-exclamation-triangle fa-lg',
+                    style: (isAuthError ? 'color: #d97706;' : 'color: #ef4444;') + ' margin-inline-end: 10px; flex-shrink: 0;'
+                }));
+                const $errBody = $('<div>', { style: 'text-align: start; flex: 1; min-width: 180px;' });
+                $errBody.append($('<div>', { style: 'font-weight: 800; font-size: 0.95rem; margin-bottom: 2px;' }).text(errorTitle));
+                $errBody.append($('<div>', { style: 'font-weight: 500; font-size: 0.85rem; opacity: 0.95;' }).text(errorMsg));
+                $errBox.append($errBody);
+                if (isAuthError) {
+                    const $loginBtn = $('<a>', {
+                        href: loginUrl,
+                        class: 'btn btn-sm btn-primary',
+                        style: 'border-radius: 8px; font-weight: 700; white-space: nowrap;'
+                    }).text(isAr ? 'تسجيل الدخول' : 'Sign In');
+                    $loginBtn.on('click', function() {
+                        if (window.flightDraftManager) {
+                            window.flightDraftManager.saveDraft();
+                        }
+                    });
+                    $errBox.append($loginBtn);
+                }
+                dropzone.after($errBox);
             },
             complete: function() {
                 loader.addClass('d-none').hide();
