@@ -1345,13 +1345,27 @@ class FrontendController extends Controller
         
         $details['visual_seat_map'] = \App\Models\Setting::get('visual_seat_map', '1');
 
-        $validatedItin = $result['FareItineraries']['FareItinerary'] ?? ($result['FareItineraries'][0] ?? null);
+        $searchPrice = round(floatval($request->get('total_amount', 0)), 2);
+        $validatedItin = $this->traveloproService->extractFirstItinerary(is_array($result) ? $result : []);
+        $resultInbound = $revalidate['AirRevalidateResponse']['AirRevalidateResultInbound'] ?? null;
+        $inboundItin = is_array($resultInbound) ? $this->traveloproService->extractFirstItinerary($resultInbound) : null;
 
-        // Check if price changed
-        if ($validatedItin && isset($validatedItin['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount'])) {
-            $details['total_amount'] = $validatedItin['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount'];
-        } elseif (isset($result['FareItineraries']['FareItinerary']['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount'])) {
-            $details['total_amount'] = $result['FareItineraries']['FareItinerary']['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount'];
+        // Extract authoritative revalidated total (summing outbound + inbound for domestic split round-trips)
+        $outboundAmount = $validatedItin['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount']
+            ?? ($result['FareItineraries']['FareItinerary']['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount'] ?? null);
+        $inboundAmount = $inboundItin['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount'] ?? null;
+
+        if (is_numeric($outboundAmount)) {
+            $combinedTotal = (float) $outboundAmount + (is_numeric($inboundAmount) ? (float) $inboundAmount : 0.0);
+            $details['total_amount'] = number_format($combinedTotal, 2, '.', '');
+        }
+
+        // Flag genuine airline fare updates between search results and revalidation
+        $revalidatedPrice = round(floatval($details['total_amount'] ?? 0), 2);
+        $details['price_changed'] = false;
+        if ($searchPrice > 0 && $revalidatedPrice > 0 && abs($revalidatedPrice - $searchPrice) > 0.01) {
+            $details['price_changed'] = true;
+            $details['previous_total_amount'] = number_format($searchPrice, 2, '.', '');
         }
 
         // IMPORTANT: Validate Fare returns a new FareSourceCode that MUST be used for ExtraServices and Booking!
@@ -1371,12 +1385,8 @@ class FrontendController extends Controller
         }
 
         // Check Inbound Fare Source Code for Domestic Round-Trip flights
-        $resultInbound = $revalidate['AirRevalidateResponse']['AirRevalidateResultInbound'] ?? null;
-        if ($resultInbound) {
-            $inboundItin = $resultInbound['FareItineraries']['FareItinerary'] ?? ($resultInbound['FareItineraries'][0] ?? null);
-            if (isset($inboundItin['AirItineraryFareInfo']['FareSourceCode'])) {
-                $details['fare_source_code_inbound'] = $inboundItin['AirItineraryFareInfo']['FareSourceCode'];
-            }
+        if ($inboundItin && isset($inboundItin['AirItineraryFareInfo']['FareSourceCode'])) {
+            $details['fare_source_code_inbound'] = $inboundItin['AirItineraryFareInfo']['FareSourceCode'];
         } elseif ($request->filled('fare_source_code_inbound')) {
             $details['fare_source_code_inbound'] = $request->get('fare_source_code_inbound');
         }
@@ -1410,7 +1420,6 @@ class FrontendController extends Controller
         }
 
         // Enrich itinerary / segments / return date if available in validate response
-        $validatedItin = $result['FareItineraries']['FareItinerary'] ?? ($result['FareItineraries'][0] ?? null);
         if ($validatedItin && isset($validatedItin['OriginDestinationOptions'])) {
             $valOptions = $validatedItin['OriginDestinationOptions'];
             if (isset($valOptions['OriginDestinationOption'])) {

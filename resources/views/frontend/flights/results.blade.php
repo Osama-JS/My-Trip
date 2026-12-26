@@ -141,10 +141,17 @@
                 {{-- Flights List --}}
                 <div id="flights-container">
                     @php
-                        $itineraries = $results['AirSearchResponse']['AirSearchResult']['FareItineraries']['FareItinerary'] ?? [];
-                        if (!empty($itineraries) && !is_array(reset($itineraries))) {
-                            $itineraries = [$itineraries]; // Wrap single result
+                        $rawItins = $results['AirSearchResponse']['AirSearchResult']['FareItineraries'] ?? [];
+                        if (isset($rawItins['FareItinerary'])) {
+                            $itineraries = isset($rawItins['FareItinerary']['AirItineraryFareInfo'])
+                                ? [$rawItins['FareItinerary']]
+                                : $rawItins['FareItinerary'];
+                        } elseif (is_array($rawItins) && !empty($rawItins)) {
+                            $itineraries = array_map(fn ($item) => $item['FareItinerary'] ?? $item, $rawItins);
+                        } else {
+                            $itineraries = [];
                         }
+                        $totalPax = max(1, (int) ($searchParams['adults'] ?? 1) + (int) ($searchParams['childs'] ?? ($searchParams['children'] ?? 0)) + (int) ($searchParams['infants'] ?? 0));
                     @endphp
 
                     @forelse($itineraries as $index => $itin)
@@ -344,6 +351,13 @@
                                         <span class="amount">{{ number_format($price, 2) }}</span>
                                         <span class="currency">{{ $currency }}</span>
                                     </div>
+                                    <div style="font-size: 0.72rem; color: #64748b; font-weight: 600; margin-bottom: 6px;">
+                                        @if($totalPax > 1)
+                                            {{ app()->getLocale() == 'ar' ? "الإجمالي لـ {$totalPax} مسافرين" : "Total for {$totalPax} travelers" }}
+                                        @else
+                                            {{ app()->getLocale() == 'ar' ? 'السعر الإجمالي (شامل الضرائب)' : 'Total price (incl. taxes)' }}
+                                        @endif
+                                    </div>
                                     @php
                                         $inboundCode = $fareInfo['FareSourceCodeInbound'] ?? ($fareInfo['fare_source_code_inbound'] ?? ($itin['FareSourceCodeInbound'] ?? ($itin['fare_source_code_inbound'] ?? null)));
                                     @endphp
@@ -352,7 +366,7 @@
                                         'fare_source_code_inbound' => $inboundCode,
                                         'session_id' => $results['AirSearchResponse']['session_id'] ?? ($results['AirSearchResponse']['AirSearchResult']['SessionId'] ?? ''), 
                                         'fareType' => $fareInfo['FareType'] ?? ($itin['FareType'] ?? 'Private'),
-                                        'total_amount' => $price,
+                                        'total_amount' => number_format($price, 2, '.', ''),
                                         'airline' => $validatingCarrier,
                                         'dep_time' => $firstDepTime,
                                         'arr_time' => $lastArrTime,

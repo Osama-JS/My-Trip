@@ -27,6 +27,33 @@
         </div>
     @endif
 
+    {{-- ═══ AIRLINE FARE UPDATE NOTICE ═══ --}}
+    @if(!empty($details['price_changed']) && !empty($details['previous_total_amount']))
+        <div class="fe-alert fe-alert-warning" style="margin-bottom: 22px; background: #fffbeb; color: #92400e; padding: 16px 22px; border-radius: 16px; border: 1.5px solid #fcd34d; display: flex; align-items: center; flex-wrap: wrap; gap: 14px; box-shadow: 0 8px 20px -6px rgba(217, 119, 6, 0.14);">
+            <div style="width: 42px; height: 42px; border-radius: 12px; background: #fef3c7; color: #d97706; display: flex; align-items: center; justify-content: center; font-size: 19px; flex-shrink: 0;">
+                <i class="fas fa-info-circle"></i>
+            </div>
+            <div style="flex: 1; min-width: 220px;">
+                <div style="font-size: 14.5px; font-weight: 800; margin-bottom: 3px;">
+                    {{ app()->getLocale() == 'ar' ? 'تنبيه: تم تحديث سعر التذكرة من شركة الطيران' : 'Notice: Airline Fare Updated' }}
+                </div>
+                <div style="font-size: 13px; font-weight: 500; line-height: 1.55;">
+                    @if(app()->getLocale() == 'ar')
+                        تغير السعر الفعلي لدى شركة الطيران أثناء التحقق اللحظي من المقاعد من
+                        <strong>{{ number_format((float) $details['previous_total_amount'], 2) }} SAR</strong>
+                        إلى
+                        <strong>{{ number_format((float) ($details['total_amount'] ?? 0), 2) }} SAR</strong>.
+                    @else
+                        The airline updated the live fare during seat revalidation from
+                        <strong>{{ number_format((float) $details['previous_total_amount'], 2) }} SAR</strong>
+                        to
+                        <strong>{{ number_format((float) ($details['total_amount'] ?? 0), 2) }} SAR</strong>.
+                    @endif
+                </div>
+            </div>
+        </div>
+    @endif
+
     {{-- ═══ PAGE TIME LIMIT / SESSION COUNTDOWN BANNER ═══ --}}
     <div class="fe-session-timer-card" id="flightPageTimeLimit" data-remaining-seconds="900" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: #fff; padding: 16px 24px; border-radius: 18px; margin-bottom: 25px; box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.2); border: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
         <div style="display: flex; align-items: center; gap: 15px;">

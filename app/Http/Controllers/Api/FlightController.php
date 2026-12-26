@@ -315,6 +315,7 @@ class FlightController extends Controller
             'session_id' => 'required|string',
             'fare_source_code' => 'required|string',
             'fare_source_code_inbound' => 'nullable|string',
+            'total_amount' => 'nullable|numeric|min:0',
         ]);
 
         if ($validator->fails()) {
@@ -324,7 +325,7 @@ class FlightController extends Controller
         $result = $this->traveloproService->validateFare($request->all());
 
         if (isset($result['status']) && $result['status'] === 'error') {
-            return $this->apiResponse(true, $result['message'], $result['details'] ?? $result['error'], null, 500);
+            return $this->apiResponse(true, $result['message'] ?? __('Failed to validate fare.'), $result['details'] ?? ($result['error'] ?? null), null, 500);
         }
 
         $isValid = $result['AirRevalidateResponse']['AirRevalidateResult']['IsValid'] ?? false;
@@ -362,26 +363,40 @@ class FlightController extends Controller
             $result['fare_source_code'] = $revalidatedFareSourceCode;
         }
 
-        // Cache authoritative server-validated flight fare for book() anti-tampering floor
-        $validatedItin = $apiResult['FareItineraries']['FareItinerary'] ?? ($apiResult['FareItineraries'][0] ?? null);
-        $validatedTotal = $validatedItin['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount']
-            ?? ($apiResult['FareItineraries']['FareItinerary'][0]['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount'] ?? null);
-        $cacheSessionId = $result['SessionId'] ?? ($result['AirRevalidateResponse']['SessionId'] ?? $request->session_id);
-        $cacheFareCode = $revalidatedFareSourceCode ?: $request->fare_source_code;
-        if (is_numeric($validatedTotal) && (float) $validatedTotal > 0 && !empty($cacheSessionId) && !empty($cacheFareCode)) {
-            \Illuminate\Support\Facades\Cache::put(
-                'flight_verified_price_' . md5($cacheSessionId . '|' . $cacheFareCode),
-                (float) $validatedTotal,
-                now()->addMinutes(30)
-            );
-        }
+        // Extract outbound + optional domestic inbound itineraries safely
+        $validatedItin = $this->traveloproService->extractFirstItinerary(is_array($apiResult) ? $apiResult : []);
+        $resultInbound = $result['AirRevalidateResponse']['AirRevalidateResultInbound'] ?? null;
+        $inboundItin = is_array($resultInbound) ? $this->traveloproService->extractFirstItinerary($resultInbound) : null;
 
         // Inject Inbound Fare Source Code if present (for Domestic Round-Trip)
-        $resultInbound = $result['AirRevalidateResponse']['AirRevalidateResultInbound'] ?? null;
-        if ($resultInbound) {
-            $inboundItin = $resultInbound['FareItineraries']['FareItinerary'] ?? ($resultInbound['FareItineraries'][0] ?? null);
-            if (isset($inboundItin['AirItineraryFareInfo']['FareSourceCode'])) {
-                $result['fare_source_code_inbound'] = $inboundItin['AirItineraryFareInfo']['FareSourceCode'];
+        if ($inboundItin && isset($inboundItin['AirItineraryFareInfo']['FareSourceCode'])) {
+            $result['fare_source_code_inbound'] = $inboundItin['AirItineraryFareInfo']['FareSourceCode'];
+        }
+
+        // Cache authoritative server-validated flight fare (outbound + inbound if domestic split round-trip)
+        $outboundTotal = $validatedItin['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount']
+            ?? ($apiResult['FareItineraries']['FareItinerary'][0]['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount'] ?? null);
+        $inboundTotal = $inboundItin['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount'] ?? null;
+        $validatedTotal = is_numeric($outboundTotal)
+            ? round((float) $outboundTotal + (is_numeric($inboundTotal) ? (float) $inboundTotal : 0.0), 2)
+            : null;
+
+        $cacheSessionId = $result['SessionId'] ?? ($result['AirRevalidateResponse']['SessionId'] ?? $request->session_id);
+        $cacheFareCode = $revalidatedFareSourceCode ?: $request->fare_source_code;
+        if ($validatedTotal !== null && $validatedTotal > 0) {
+            $result['validated_total_amount'] = number_format($validatedTotal, 2, '.', '');
+            if (!empty($cacheSessionId) && !empty($cacheFareCode)) {
+                \Illuminate\Support\Facades\Cache::put(
+                    'flight_verified_price_' . md5($cacheSessionId . '|' . $cacheFareCode),
+                    (float) $validatedTotal,
+                    now()->addMinutes(30)
+                );
+            }
+
+            if ($request->filled('total_amount')) {
+                $searchPrice = round((float) $request->input('total_amount'), 2);
+                $result['price_changed'] = ($searchPrice > 0 && abs($validatedTotal - $searchPrice) > 0.01);
+                $result['previous_total_amount'] = number_format($searchPrice, 2, '.', '');
             }
         }
 
@@ -430,7 +445,7 @@ class FlightController extends Controller
         $result = $this->traveloproService->getExtraServices($request->all());
 
         if (isset($result['status']) && $result['status'] === 'error') {
-            return $this->apiResponse(true, $result['message'], $result['details'] ?? $result['error'], null, 500);
+            return $this->apiResponse(true, $result['message'] ?? __('Error fetching extra services.'), $result['details'] ?? ($result['error'] ?? null), null, 500);
         }
 
         if (isset($result['Errors'])) {
@@ -1195,7 +1210,7 @@ class FlightController extends Controller
 
             if (isset($result['status']) && $result['status'] === 'error') {
                 Log::error('Travelopro Order Ticket Service Error', ['error' => $result, 'booking_id' => $booking->id]);
-                return $this->apiResponse(true, $result['message'], $result['details'] ?? $result['error'], null, 500);
+                return $this->apiResponse(true, $result['message'] ?? __('Failed to issue ticket.'), $result['details'] ?? ($result['error'] ?? null), null, 500);
             }
         }
 
@@ -1298,23 +1313,33 @@ class FlightController extends Controller
             return $this->apiResponse(true, __('Booking not found or unauthorized.'), null, null, 403);
         }
 
+        $booking->load(['passengers', 'flightBooking', 'insurancePolicy']);
+
         $result = $this->traveloproService->getTripDetails($request->uniqueId, $booking->id);
 
-        if (isset($result['status']) && $result['status'] === 'error') {
-            return $this->apiResponse(true, $result['message'], $result['details'] ?? $result['error'], null, 500);
+        if (!is_array($result) || (isset($result['status']) && $result['status'] === 'error') || !isset($result['TripDetailsResponse'])) {
+            Log::warning('Travelopro getTripDetails unavailable; serving local booking fallback', [
+                'booking_id' => $booking->id,
+                'unique_id' => $request->uniqueId,
+                'supplier_message' => is_array($result) ? ($result['message'] ?? null) : null,
+            ]);
+
+            $result = $this->buildLocalTripDetailsFallback($booking);
+            $result['supplier_synced'] = false;
+        } else {
+            $result['supplier_synced'] = true;
         }
+
         $result['local_booking_status'] = $booking->status;
         $result['local_booking_id'] = $booking->id;
-        
-        $booking->load(['passengers', 'flightBooking']);
         $result['local_passengers'] = $booking->passengers;
-        $result['local_extra_services'] = $booking->flightBooking->extra_services ?? [];
-        
-        $originCode = $booking->flightBooking->origin ?? null;
-        $destCode = $booking->flightBooking->destination ?? null;
+        $result['local_extra_services'] = $booking->flightBooking?->extra_services ?? [];
+
+        $originCode = $booking->flightBooking?->origin ?? null;
+        $destCode = $booking->flightBooking?->destination ?? null;
         $airportNames = [];
         $codesToFetch = [];
-        
+
         if ($originCode && $originCode !== 'N/A') {
             $codesToFetch[] = $originCode;
         }
@@ -1322,7 +1347,7 @@ class FlightController extends Controller
             $codesToFetch[] = $destCode;
         }
 
-        // Extract from Travelopro result as fallback
+        // Extract from Travelopro / fallback result
         $resItems = $result['TripDetailsResponse']['TripDetailsResult']['TravelItinerary']['ItineraryInfo']['ReservationItems'] ?? [];
         // Handle single item or array of items
         if (isset($resItems['ReservationItem'])) {
@@ -1332,26 +1357,28 @@ class FlightController extends Controller
         }
         foreach ($resItems as $item) {
             $rItem = $item['ReservationItem'] ?? $item;
-            if (isset($rItem['DepartureAirport']['LocationCode'])) {
-                $codesToFetch[] = $rItem['DepartureAirport']['LocationCode'];
+            $depCode = $rItem['DepartureAirport']['LocationCode'] ?? ($rItem['DepartureAirportLocationCode'] ?? null);
+            $arrCode = $rItem['ArrivalAirport']['LocationCode'] ?? ($rItem['ArrivalAirportLocationCode'] ?? null);
+            if (!empty($depCode) && $depCode !== 'N/A') {
+                $codesToFetch[] = $depCode;
             }
-            if (isset($rItem['ArrivalAirport']['LocationCode'])) {
-                $codesToFetch[] = $rItem['ArrivalAirport']['LocationCode'];
+            if (!empty($arrCode) && $arrCode !== 'N/A') {
+                $codesToFetch[] = $arrCode;
             }
         }
-        
+
         $codesToFetch = array_unique($codesToFetch);
-        
+
         if (!empty($codesToFetch)) {
             $apts = \App\Models\Airport::whereIn('airport_code', $codesToFetch)->get();
             foreach ($apts as $apt) {
                 $airportNames[$apt->airport_code] = $apt->city_name . ' - ' . $apt->airport_name;
             }
         }
-        
+
         $result['airport_names'] = empty($airportNames) ? new \stdClass() : $airportNames;
         $result['invoice_url'] = route('customer.bookings.invoice', ['id' => $booking->id, 'type' => 'flight']);
-        
+
         $policy = $booking->insurancePolicy;
         $result['insurance_amount'] = (float)($booking->insurance_amount ?? 0);
         $result['has_insurance'] = ($booking->insurance_amount ?? 0) > 0 || !empty($booking->insurance_policy_id) || (bool)$policy;
@@ -1364,6 +1391,151 @@ class FlightController extends Controller
         ] : null;
 
         return $this->apiResponse(false, __('Trip details retrieved successfully.'), $result, null, 200);
+    }
+
+    /**
+     * Build a Travelopro TripDetailsResponse-compatible payload from local DB records
+     * when the upstream supplier cannot return live details (e.g., cross-environment or expired/cancelled booking).
+     */
+    private function buildLocalTripDetailsFallback(\App\Models\Booking $booking): array
+    {
+        $fb = $booking->flightBooking;
+        $currency = $booking->currency ?: ($fb?->currency ?: 'SAR');
+        $flightFare = $fb && is_numeric($fb->total_amount)
+            ? (float) $fb->total_amount
+            : max(0.0, (float) $booking->total_amount - (float) ($booking->insurance_amount ?? 0));
+
+        $statusMap = [
+            'confirmed' => 'Confirmed',
+            'ticketed'  => 'Ticketed',
+            'paid'      => 'Confirmed',
+            'pending'   => 'Pending',
+            'cancelled' => 'Cancelled',
+            'failed'    => 'Failed',
+        ];
+        $normalizedStatus = $statusMap[strtolower((string) $booking->status)] ?? ucfirst((string) ($booking->status ?: 'Pending'));
+
+        $ticketNumbers = is_array($booking->ticket_numbers) ? array_values($booking->ticket_numbers) : [];
+        $customerInfos = [];
+        foreach ($booking->passengers as $idx => $pax) {
+            $rawType = strtolower((string) ($pax->passenger_type ?? 'adult'));
+            $paxType = match (true) {
+                str_starts_with($rawType, 'chd') || str_starts_with($rawType, 'child') => 'CHD',
+                str_starts_with($rawType, 'inf') => 'INF',
+                default => 'ADT',
+            };
+            $firstName = $pax->first_name ?: explode(' ', trim((string) ($pax->name ?? '')))[0];
+            $lastName = $pax->last_name ?: trim(substr(trim((string) ($pax->name ?? '')), strlen($firstName)));
+
+            $customerInfos[] = [
+                'CustomerInfo' => [
+                    'PassengerType' => $paxType,
+                    'PassengerFirstName' => (string) $firstName,
+                    'PassengerLastName' => (string) $lastName,
+                    'PassengerTitle' => (string) ($pax->title ?? ''),
+                    'eTicketNumber' => (string) ($pax->e_ticket_no ?? ($ticketNumbers[$idx] ?? '')),
+                    'PassportNumber' => (string) ($pax->passport_number ?? ''),
+                    'PassengerNationality' => (string) ($pax->nationality ?? ''),
+                ],
+            ];
+        }
+
+        $reservationItems = [];
+        $itineraryData = is_array($fb?->itinerary_data) ? $fb->itinerary_data : [];
+        $segments = $itineraryData['segments'] ?? [];
+        if (is_array($segments) && !empty($segments)) {
+            foreach ($segments as $seg) {
+                if (!is_array($seg)) {
+                    continue;
+                }
+                $flightNo = (string) ($seg['FlightNumber'] ?? ($seg['flight_number'] ?? ($seg['flight_no'] ?? ($fb?->flight_number ?? ''))));
+                $airlineCode = (string) ($seg['MarketingAirlineCode'] ?? ($seg['airline_code'] ?? ($fb?->airline_code ?? ($booking->airline_code ?? ''))));
+                $reservationItems[] = [
+                    'ReservationItem' => [
+                        'AirlinePNR' => (string) ($seg['AirlinePNR'] ?? ($booking->pnr_code ?? '')),
+                        'FlightNumber' => $flightNo,
+                        'DepartureAirportLocationCode' => (string) ($seg['DepartureAirportLocationCode'] ?? ($seg['from'] ?? ($seg['origin'] ?? ($fb?->origin ?? '')))),
+                        'ArrivalAirportLocationCode' => (string) ($seg['ArrivalAirportLocationCode'] ?? ($seg['to'] ?? ($seg['destination'] ?? ($fb?->destination ?? '')))),
+                        'DepartureDateTime' => (string) ($seg['DepartureDateTime'] ?? ($seg['dep_datetime'] ?? ($seg['departure_date'] ?? ($fb?->departure_date?->format('Y-m-d') ?? '')))),
+                        'ArrivalDateTime' => (string) ($seg['ArrivalDateTime'] ?? ($seg['arr_datetime'] ?? ($seg['arrival_date'] ?? ''))),
+                        'MarketingAirlineCode' => $airlineCode,
+                        'Baggage' => (string) ($seg['Baggage'] ?? ($seg['baggage'] ?? '')),
+                        'CabinClassText' => (string) ($seg['CabinClassText'] ?? ($seg['cabin_class'] ?? ($fb?->flight_class ?? 'Economy'))),
+                        'JourneyDuration' => (string) ($seg['JourneyDuration'] ?? ($seg['duration'] ?? '')),
+                    ],
+                ];
+            }
+        }
+
+        if (empty($reservationItems) && $fb) {
+            $reservationItems[] = [
+                'ReservationItem' => [
+                    'AirlinePNR' => (string) ($booking->pnr_code ?? ''),
+                    'FlightNumber' => (string) ($fb->flight_number ?? ''),
+                    'DepartureAirportLocationCode' => (string) ($fb->origin ?? ''),
+                    'ArrivalAirportLocationCode' => (string) ($fb->destination ?? ''),
+                    'DepartureDateTime' => $fb->departure_date ? $fb->departure_date->format('Y-m-d\T00:00:00') : '',
+                    'ArrivalDateTime' => '',
+                    'MarketingAirlineCode' => (string) ($fb->airline_code ?? ($booking->airline_code ?? '')),
+                    'Baggage' => '',
+                    'CabinClassText' => (string) ($fb->flight_class ?? 'Economy'),
+                    'JourneyDuration' => '',
+                ],
+            ];
+            if ($fb->return_date) {
+                $reservationItems[] = [
+                    'ReservationItem' => [
+                        'AirlinePNR' => (string) ($booking->pnr_code ?? ''),
+                        'FlightNumber' => (string) ($fb->flight_number ?? ''),
+                        'DepartureAirportLocationCode' => (string) ($fb->destination ?? ''),
+                        'ArrivalAirportLocationCode' => (string) ($fb->origin ?? ''),
+                        'DepartureDateTime' => $fb->return_date->format('Y-m-d\T00:00:00'),
+                        'ArrivalDateTime' => '',
+                        'MarketingAirlineCode' => (string) ($fb->airline_code ?? ($booking->airline_code ?? '')),
+                        'Baggage' => '',
+                        'CabinClassText' => (string) ($fb->flight_class ?? 'Economy'),
+                        'JourneyDuration' => '',
+                    ],
+                ];
+            }
+        }
+
+        $formattedFare = number_format($flightFare, 2, '.', '');
+
+        return [
+            'TripDetailsResponse' => [
+                'TripDetailsResult' => [
+                    'Success' => 'true',
+                    'Target' => 'LocalFallback',
+                    'TravelItinerary' => [
+                        'BookingStatus' => $normalizedStatus,
+                        'UniqueID' => (string) $booking->booking_reference,
+                        'Origin' => (string) ($fb?->origin ?? ''),
+                        'ItineraryInfo' => [
+                            'CustomerInfos' => $customerInfos,
+                            'ReservationItems' => $reservationItems,
+                            'ItineraryPricing' => [
+                                'TotalFare' => [
+                                    'Amount' => $formattedFare,
+                                    'CurrencyCode' => $currency,
+                                    'DecimalPlaces' => '2',
+                                ],
+                                'EquiFare' => [
+                                    'Amount' => $formattedFare,
+                                    'CurrencyCode' => $currency,
+                                    'DecimalPlaces' => '2',
+                                ],
+                                'Tax' => [
+                                    'Amount' => '0.00',
+                                    'CurrencyCode' => $currency,
+                                    'DecimalPlaces' => '2',
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
     }
 
     #[OA\Post(

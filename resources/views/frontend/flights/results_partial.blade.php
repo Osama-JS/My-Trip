@@ -356,20 +356,27 @@
                 </div>
 
                 <div class="fr-price-col">
-                    <div class="fr-price">
-                        <span class="fr-price-amount">{{ number_format($price, 0) }}</span>
-                        <span class="fr-price-currency">{{ $currency }}</span>
-                    </div>
-                    <span class="fr-price-note">{{ __('per person') }}</span>
                     @php
+                        $totalPax = max(1, (int) ($searchParams['adults'] ?? 1) + (int) ($searchParams['childs'] ?? ($searchParams['children'] ?? 0)) + (int) ($searchParams['infants'] ?? 0));
                         $inboundCode = $fareInfo['FareSourceCodeInbound'] ?? ($fareInfo['fare_source_code_inbound'] ?? ($itin['FareSourceCodeInbound'] ?? ($itin['fare_source_code_inbound'] ?? null)));
                     @endphp
+                    <div class="fr-price">
+                        <span class="fr-price-amount">{{ number_format($price, 2) }}</span>
+                        <span class="fr-price-currency">{{ $currency }}</span>
+                    </div>
+                    <span class="fr-price-note">
+                        @if($totalPax > 1)
+                            {{ app()->getLocale() == 'ar' ? "الإجمالي لـ {$totalPax} مسافرين" : "Total for {$totalPax} travelers" }}
+                        @else
+                            {{ app()->getLocale() == 'ar' ? 'السعر الإجمالي (شامل الضرائب)' : 'Total price (incl. taxes)' }}
+                        @endif
+                    </span>
                     <a href="{{ route('flights.booking.form', array_merge($searchParams ?? [], [
                         'fare_source_code' => $fareInfo['FareSourceCode'],
                         'fare_source_code_inbound' => $inboundCode,
                         'session_id' => $sessionId,
                         'fareType' => $fareInfo['FareType'] ?? ($itin['FareType'] ?? 'Private'),
-                        'total_amount' => $price,
+                        'total_amount' => number_format($price, 2, '.', ''),
                         'airline' => $validatingCarrier,
                         'dep_time' => $firstDepTime,
                         'arr_time' => $lastArrTime,

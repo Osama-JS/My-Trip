@@ -309,16 +309,12 @@ class TraveloproService
                 $margin     = floatval(\App\Models\Setting::get('flight_margin', 0));
                 $marginType = \App\Models\Setting::get('flight_margin_type', 'percentage');
 
-                if ($margin > 0 && isset($results['AirSearchResponse']['AirSearchResult']['FareItineraries'])) {
-                    $itineraries = &$results['AirSearchResponse']['AirSearchResult']['FareItineraries'];
-
-                    if (isset($itineraries['FareItinerary'])) {
-                        $this->applyMarginToItinerary($itineraries['FareItinerary'], $margin, $marginType);
-                    } else {
-                        foreach ($itineraries as &$itinerary) {
-                            $this->applyMarginToItinerary($itinerary, $margin, $marginType);
-                        }
-                    }
+                if ($margin > 0 && isset($results['AirSearchResponse']['AirSearchResult']['FareItineraries']) && is_array($results['AirSearchResponse']['AirSearchResult']['FareItineraries'])) {
+                    $this->applyMarginToFareItineraries(
+                        $results['AirSearchResponse']['AirSearchResult']['FareItineraries'],
+                        $margin,
+                        $marginType
+                    );
                 }
                 
                 return $results;
@@ -347,13 +343,88 @@ class TraveloproService
     }
 
     /**
-     * Helper to apply margin to a single flight itinerary.
+     * Apply profit margin uniformly to any Travelopro FareItineraries structure
+     * (indexed list of ['FareItinerary' => ...], single associative ['FareItinerary' => ...],
+     * ['FareItinerary' => [0 => ...]], or direct itinerary entries).
+     */
+    public function applyMarginToFareItineraries(array &$fareItineraries, float $margin, string $marginType = 'percentage'): void
+    {
+        if ($margin <= 0) {
+            return;
+        }
+
+        if (isset($fareItineraries['FareItinerary']) && is_array($fareItineraries['FareItinerary'])) {
+            if (isset($fareItineraries['FareItinerary']['AirItineraryFareInfo'])) {
+                $this->applyMarginToItinerary($fareItineraries['FareItinerary'], $margin, $marginType);
+            } else {
+                foreach ($fareItineraries['FareItinerary'] as &$itinerary) {
+                    $this->applyMarginToItinerary($itinerary, $margin, $marginType);
+                }
+                unset($itinerary);
+            }
+            return;
+        }
+
+        if (isset($fareItineraries['AirItineraryFareInfo'])) {
+            $this->applyMarginToItinerary($fareItineraries, $margin, $marginType);
+            return;
+        }
+
+        foreach ($fareItineraries as &$itinerary) {
+            $this->applyMarginToItinerary($itinerary, $margin, $marginType);
+        }
+        unset($itinerary);
+    }
+
+    /**
+     * Extract the first unwrapped FareItinerary from an AirSearchResult / AirRevalidateResult payload.
+     */
+    public function extractFirstItinerary(array $airResult): ?array
+    {
+        $fareItins = $airResult['FareItineraries'] ?? null;
+        if (!is_array($fareItins) || empty($fareItins)) {
+            return null;
+        }
+
+        if (isset($fareItins['FareItinerary']) && is_array($fareItins['FareItinerary'])) {
+            if (isset($fareItins['FareItinerary']['AirItineraryFareInfo'])) {
+                return $fareItins['FareItinerary'];
+            }
+            if (isset($fareItins['FareItinerary'][0]) && is_array($fareItins['FareItinerary'][0])) {
+                return $fareItins['FareItinerary'][0]['FareItinerary'] ?? $fareItins['FareItinerary'][0];
+            }
+            return $fareItins['FareItinerary'];
+        }
+
+        if (isset($fareItins[0]) && is_array($fareItins[0])) {
+            return $fareItins[0]['FareItinerary'] ?? $fareItins[0];
+        }
+
+        if (isset($fareItins['AirItineraryFareInfo'])) {
+            return $fareItins;
+        }
+
+        return null;
+    }
+
+    /**
+     * Helper to apply margin to a single flight itinerary (handles both wrapped ['FareItinerary' => ...] and unwrapped shapes).
      * Supports two modes: 'percentage' (default) or 'fixed' (flat SAR amount added to total fare).
      */
     private function applyMarginToItinerary(&$itinerary, $margin, $marginType = 'percentage')
     {
-        if (isset($itinerary['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount'])) {
-            $oldAmount = floatval($itinerary['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount']);
+        if (!is_array($itinerary) || $margin <= 0) {
+            return;
+        }
+
+        if (isset($itinerary['FareItinerary']) && is_array($itinerary['FareItinerary'])) {
+            $target = &$itinerary['FareItinerary'];
+        } else {
+            $target = &$itinerary;
+        }
+
+        if (isset($target['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount'])) {
+            $oldAmount = floatval($target['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount']);
 
             if ($marginType === 'fixed') {
                 $newAmount = $oldAmount + $margin;
@@ -361,15 +432,15 @@ class TraveloproService
                 $newAmount = $oldAmount * (1 + ($margin / 100));
             }
 
-            $itinerary['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount'] = number_format($newAmount, 2, '.', '');
+            $target['AirItineraryFareInfo']['ItinTotalFares']['TotalFare']['Amount'] = number_format($newAmount, 2, '.', '');
 
             // Also update BaseFare proportionally
-            if (isset($itinerary['AirItineraryFareInfo']['ItinTotalFares']['BaseFare']['Amount'])) {
-                $oldBase = floatval($itinerary['AirItineraryFareInfo']['ItinTotalFares']['BaseFare']['Amount']);
+            if (isset($target['AirItineraryFareInfo']['ItinTotalFares']['BaseFare']['Amount'])) {
+                $oldBase = floatval($target['AirItineraryFareInfo']['ItinTotalFares']['BaseFare']['Amount']);
                 if ($marginType === 'fixed') {
-                    $itinerary['AirItineraryFareInfo']['ItinTotalFares']['BaseFare']['Amount'] = number_format($oldBase + $margin, 2, '.', '');
+                    $target['AirItineraryFareInfo']['ItinTotalFares']['BaseFare']['Amount'] = number_format($oldBase + $margin, 2, '.', '');
                 } else {
-                    $itinerary['AirItineraryFareInfo']['ItinTotalFares']['BaseFare']['Amount'] = number_format($oldBase * (1 + ($margin / 100)), 2, '.', '');
+                    $target['AirItineraryFareInfo']['ItinTotalFares']['BaseFare']['Amount'] = number_format($oldBase * (1 + ($margin / 100)), 2, '.', '');
                 }
             }
         }
@@ -674,27 +745,22 @@ class TraveloproService
                 $margin     = floatval(\App\Models\Setting::get('flight_margin', 0));
                 $marginType = \App\Models\Setting::get('flight_margin_type', 'percentage');
 
-                if ($margin > 0 && isset($result['AirRevalidateResponse']['AirRevalidateResult']['FareItineraries'])) {
-                    $itineraries = &$result['AirRevalidateResponse']['AirRevalidateResult']['FareItineraries'];
-                    
-                    if (isset($itineraries['FareItinerary'])) {
-                        $this->applyMarginToItinerary($itineraries['FareItinerary'], $margin, $marginType);
-                    } else {
-                        foreach ($itineraries as &$itinerary) {
-                            $this->applyMarginToItinerary($itinerary, $margin, $marginType);
-                        }
-                    }
+                if ($margin > 0 && isset($result['AirRevalidateResponse']['AirRevalidateResult']['FareItineraries']) && is_array($result['AirRevalidateResponse']['AirRevalidateResult']['FareItineraries'])) {
+                    $this->applyMarginToFareItineraries(
+                        $result['AirRevalidateResponse']['AirRevalidateResult']['FareItineraries'],
+                        $margin,
+                        $marginType
+                    );
                 }
 
-                if ($margin > 0 && isset($result['AirRevalidateResponse']['AirRevalidateResultInbound']['FareItineraries'])) {
-                    $inboundItins = &$result['AirRevalidateResponse']['AirRevalidateResultInbound']['FareItineraries'];
-                    if (isset($inboundItins['FareItinerary'])) {
-                        $this->applyMarginToItinerary($inboundItins['FareItinerary'], $margin, $marginType);
-                    } else {
-                        foreach ($inboundItins as &$itinerary) {
-                            $this->applyMarginToItinerary($itinerary, $margin, $marginType);
-                        }
-                    }
+                // For domestic split round-trip inbound leg: percentage scales linearly across legs,
+                // while fixed margin is already added once on the outbound leg to avoid double-charging.
+                if ($margin > 0 && $marginType !== 'fixed' && isset($result['AirRevalidateResponse']['AirRevalidateResultInbound']['FareItineraries']) && is_array($result['AirRevalidateResponse']['AirRevalidateResultInbound']['FareItineraries'])) {
+                    $this->applyMarginToFareItineraries(
+                        $result['AirRevalidateResponse']['AirRevalidateResultInbound']['FareItineraries'],
+                        $margin,
+                        $marginType
+                    );
                 }
                 
                 return $result;
@@ -1093,12 +1159,17 @@ class TraveloproService
                     return $result;
                 }
 
-                $errorMessage = $detailsResult['Errors']['ErrorMessage'] ?? $result['Errors']['ErrorMessage'] ?? 'Failed to retrieve details from supplier.';
-                
+                $errorMessage = $detailsResult['Errors']['Error']['ErrorMessage']
+                    ?? $detailsResult['Errors']['ErrorMessage']
+                    ?? $result['Errors']['Error']['ErrorMessage']
+                    ?? $result['Errors']['ErrorMessage']
+                    ?? 'Failed to retrieve details from supplier.';
+
                 return [
                     'status' => 'error',
                     'message' => 'خطأ من المزود: ' . $errorMessage,
-                    'details' => $result
+                    'details' => $result,
+                    'error' => $errorMessage,
                 ];
             }
 
@@ -1110,7 +1181,8 @@ class TraveloproService
             return [
                 'status' => 'error',
                 'message' => 'Failed to get trip details',
-                'details' => $response->json()
+                'details' => $response->json(),
+                'error' => 'HTTP ' . $response->status(),
             ];
 
         } catch (\Exception $e) {
