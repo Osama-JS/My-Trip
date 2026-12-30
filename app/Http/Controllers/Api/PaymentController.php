@@ -82,8 +82,175 @@ class PaymentController extends Controller
     )]
     public function methods(Request $request)
     {
-        $methods = \App\Helpers\PaymentHelper::getAvailableMethods(null, $request->type === 'trip' ? 'trip' : 'flight');
+        $methods = \App\Helpers\PaymentHelper::getAvailableMethods(null, $request->type === 'trip' ? 'trip' : ($request->type === 'wallet_topup' ? 'wallet_topup' : 'flight'));
         return $this->apiResponse(false, __('Payment methods retrieved successfully.'), $methods);
+    }
+
+    /**
+     * POST /api/payment/wallet/pay
+     * Pays for a flight, hotel, or trip booking atomically using the user's FlyVio Wallet.
+     */
+    public function payWithWallet(Request $request)
+    {
+        if (!\App\Helpers\PaymentHelper::isMethodEnabled('wallet', $request->input('type', 'trip'))) {
+            return $this->apiResponse(true, __('Wallet payment is currently disabled.'), null, null, 422);
+        }
+
+        $validated = $request->validate([
+            'booking_id' => 'required|integer',
+            'type'       => 'required|in:flight,hotel,trip',
+        ]);
+
+        $type    = $validated['type'];
+        $user    = $request->user();
+        $booking = $this->resolveBooking($validated['booking_id'], $type);
+
+        if (!$booking || (int) $booking->user_id !== (int) $user->id) {
+            return $this->apiResponse(true, __('Booking not found or unauthorized.'), null, null, 403);
+        }
+
+        if (in_array(strtolower((string) $booking->status), ['paid', 'confirmed', 'ticketed'], true)) {
+            return $this->apiResponse(true, __('This booking has already been paid.'), null, null, 422);
+        }
+
+        if (strtolower((string) $booking->status) === 'cancelled') {
+            return $this->apiResponse(true, __('Cannot pay for a cancelled booking.'), null, null, 422);
+        }
+
+        $amount   = round((float) ($booking->total_amount ?? $booking->total_price ?? 0), 2);
+        $currency = $booking->currency ?? 'SAR';
+        if ($amount <= 0) {
+            return $this->apiResponse(true, __('Invalid booking amount.'), null, null, 422);
+        }
+
+        $walletService = app(\App\Services\WalletService::class);
+        $wallet        = $walletService->getOrCreateWallet($user->id);
+
+        if ($wallet->status !== 'active') {
+            return $this->apiResponse(true, __('Your wallet is currently inactive.'), null, null, 422);
+        }
+
+        if ((float) $wallet->balance < $amount) {
+            $shortfall = round($amount - (float) $wallet->balance, 2);
+            return $this->apiResponse(
+                true,
+                __('Insufficient wallet balance.'),
+                [
+                    'balance'   => (float) $wallet->balance,
+                    'required'  => $amount,
+                    'shortfall' => $shortfall,
+                    'currency'  => $currency,
+                ],
+                null,
+                422
+            );
+        }
+
+        $modelClass = get_class($booking);
+        $bookingRef = $booking->booking_reference ?? $booking->reference ?? ('#' . $booking->id);
+        $txRef      = 'WLT-' . strtoupper($type[0]) . '-' . $booking->id;
+
+        try {
+            $debitTx = $walletService->debitOnce(
+                $wallet->id,
+                $amount,
+                app()->getLocale() === 'ar'
+                    ? "الدفع بالمحفظة لحجز ({$bookingRef})"
+                    : "Wallet payment for booking ({$bookingRef})",
+                $modelClass,
+                $booking->id
+            );
+
+            \Illuminate\Support\Facades\DB::transaction(function () use ($booking, $modelClass, $user, $txRef, $amount, $currency, $type) {
+                $lockedBooking = $modelClass::where('id', $booking->id)->lockForUpdate()->firstOrFail();
+
+                Payment::firstOrCreate(
+                    ['transaction_id' => $txRef],
+                    [
+                        'payable_type'    => $modelClass,
+                        'payable_id'      => $lockedBooking->id,
+                        'trip_booking_id' => $type === 'trip' ? $lockedBooking->id : null,
+                        'user_id'         => $user->id,
+                        'payment_gateway' => 'wallet',
+                        'payment_method'  => 'wallet',
+                        'amount'          => $amount,
+                        'currency'        => $currency,
+                        'status'          => 'paid',
+                        'raw_response'    => ['source' => 'flyvio_wallet', 'paid_at' => now()->toIso8601String()],
+                    ]
+                );
+
+                if ($type === 'hotel' && !empty($lockedBooking->supplier_confirmation_num)) {
+                    $lockedBooking->update(['status' => 'confirmed', 'updated_at' => now()]);
+                } else {
+                    $lockedBooking->update(['status' => 'paid', 'updated_at' => now()]);
+                }
+            });
+
+            app(\App\Http\Controllers\Web\PaymentWebController::class)
+                ->triggerPostPaymentFinalization($booking->fresh(), $type, 'wallet');
+
+            try {
+                $notif = app(\App\Services\NotificationService::class);
+                $isAr  = app()->getLocale() === 'ar';
+                $notif->sendToUser(
+                    $user,
+                    \App\Models\Notification::TYPE_WALLET_TRANSACTION,
+                    $isAr ? 'تم خصم مبلغ الحجز من المحفظة' : 'Wallet Payment Deducted',
+                    $isAr
+                        ? "تم خصم {$amount} {$currency} من محفظتك للحجز {$bookingRef}."
+                        : "Amount {$amount} {$currency} was deducted from your wallet for booking {$bookingRef}.",
+                    ['booking_id' => $booking->id, 'booking_type' => $type, 'reference' => $bookingRef]
+                );
+                $notif->sendToUser(
+                    $user,
+                    \App\Models\Notification::TYPE_PAYMENT_SUCCESS,
+                    $isAr ? 'تم تأكيد الدفع بنجاح' : 'Payment Confirmed',
+                    $isAr
+                        ? "تم دفع حجزك {$bookingRef} بنجاح عبر محفظة FlyVio."
+                        : "Your booking {$bookingRef} has been paid successfully using your FlyVio Wallet.",
+                    ['booking_id' => $booking->id, 'booking_type' => $type, 'reference' => $bookingRef]
+                );
+            } catch (\Throwable $ne) {
+                Log::warning('Wallet pay notification failed: ' . $ne->getMessage());
+            }
+
+            return $this->apiResponse(false, __('Booking paid successfully via wallet.'), [
+                'booking_id'     => $booking->id,
+                'booking_type'   => $type,
+                'reference'      => $bookingRef,
+                'transaction_id' => $txRef,
+                'wallet_tx_id'   => $debitTx->id,
+                'amount_paid'    => $amount,
+                'currency'       => $currency,
+                'balance_after'  => (float) $wallet->fresh()->balance,
+            ], null, 200);
+        } catch (\Throwable $e) {
+            Log::error('Wallet payment failed: ' . $e->getMessage(), [
+                'user_id'    => $user->id,
+                'booking_id' => $booking->id,
+                'type'       => $type,
+            ]);
+            try {
+                app(\App\Services\NotificationService::class)->sendToUser(
+                    $user,
+                    \App\Models\Notification::TYPE_PAYMENT_FAILED,
+                    app()->getLocale() === 'ar' ? 'تعذّر إتمام الدفع' : 'Payment Failed',
+                    app()->getLocale() === 'ar'
+                        ? "تعذّر دفع الحجز {$bookingRef} عبر المحفظة."
+                        : "Failed to pay booking {$bookingRef} via wallet.",
+                    ['booking_id' => $booking->id, 'booking_type' => $type, 'reference' => $bookingRef]
+                );
+            } catch (\Throwable $ignored) {}
+
+            return $this->apiResponse(
+                true,
+                $e->getMessage() === 'Insufficient funds.' ? __('Insufficient wallet balance.') : __('Failed to process wallet payment.'),
+                null,
+                null,
+                422
+            );
+        }
     }
 
     protected function resolveBooking($id, $type)
@@ -95,6 +262,8 @@ class PaymentController extends Controller
                 return \App\Models\Booking::with(['user', 'flightBooking', 'passengers'])->find($id)
                     ?? \App\Models\Booking::with(['user', 'flightBooking', 'passengers'])->whereHas('flightBooking', fn($q) => $q->where('id', $id))->first()
                     ?? FlightBooking::with('user')->find($id)?->booking;
+            case 'wallet_topup':
+                return \App\Models\WalletTopUp::with('user')->find($id);
             case 'trip':
             default:
                 return TripBooking::with(['trip', 'user'])->find($id);
@@ -718,6 +887,36 @@ class PaymentController extends Controller
         });
 
         if ($shouldFinalize) {
+            if ($type === 'wallet_topup') {
+                $lockedTopUp = $booking->fresh();
+                $walletService = app(\App\Services\WalletService::class);
+                $tx = $walletService->creditOnce(
+                    $lockedTopUp->wallet_id,
+                    (float) $lockedTopUp->amount,
+                    __('Electronic wallet top-up (:ref)', ['ref' => $lockedTopUp->reference]),
+                    \App\Models\WalletTopUp::class,
+                    $lockedTopUp->id
+                );
+                $lockedTopUp->update(['credited_at' => $lockedTopUp->credited_at ?? now()]);
+                if ($tx && $lockedTopUp->user) {
+                    try {
+                        app(\App\Services\NotificationService::class)->sendToUser(
+                            $lockedTopUp->user,
+                            \App\Models\Notification::TYPE_WALLET_TRANSACTION,
+                            __('Wallet Top-Up Successful'),
+                            __('Amount :amount :currency has been added to your wallet.', [
+                                'amount' => $lockedTopUp->amount,
+                                'currency' => $lockedTopUp->currency,
+                            ]),
+                            ['topup_id' => $lockedTopUp->id, 'reference' => $lockedTopUp->reference]
+                        );
+                    } catch (\Throwable $e) {
+                        Log::warning('Wallet top-up push failed: ' . $e->getMessage());
+                    }
+                }
+                return;
+            }
+
             app(\App\Http\Controllers\Web\PaymentWebController::class)
                 ->triggerPostPaymentFinalization($booking->fresh(), $type, $gateway);
             return;

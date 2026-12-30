@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\HotelController;
 
 // Discovery Routes
 Route::prefix('v1')->group(function () {
+    Route::get('/home', [\App\Http\Controllers\Api\V1\HomeController::class, 'index']);
     Route::get('/countries', [\App\Http\Controllers\Api\V1\DiscoveryController::class, 'getCountries']);
     Route::get('/cities', [\App\Http\Controllers\Api\V1\DiscoveryController::class, 'getCities']);
     Route::get('/banners', [\App\Http\Controllers\Api\V1\DiscoveryController::class, 'getBanners']);
@@ -148,9 +149,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user/bookings/{id}/invoice', [App\Http\Controllers\Api\UserBookingController::class, 'downloadFlightInvoice'])->middleware('throttle:pdf-export');
     Route::get('/user/bookings/{id}/insurance-certificate', [App\Http\Controllers\Api\UserBookingController::class, 'downloadFlightInsuranceCertificate'])->middleware('throttle:pdf-export');
 
+    Route::post('/payment/wallet/pay', [PaymentController::class, 'payWithWallet'])->middleware(['operations.lock', 'throttle:payment-action']);
+
     // Wallet Routes
     Route::get('/user/wallet', [App\Http\Controllers\Api\WalletController::class, 'getWallet']);
     Route::get('/user/wallet/transactions', [App\Http\Controllers\Api\WalletController::class, 'getTransactions']);
+    Route::get('/user/wallet/statement', [App\Http\Controllers\Api\WalletController::class, 'getStatement']);
+    Route::get('/user/wallet/statement/pdf', [App\Http\Controllers\Api\WalletController::class, 'downloadStatementPdf'])->middleware('throttle:pdf-export');
+    Route::post('/user/wallet/topup/initiate', [App\Http\Controllers\Api\WalletController::class, 'initiateTopUp'])->middleware(['operations.lock', 'throttle:payment-action']);
+    Route::post('/user/wallet/topup/verify', [App\Http\Controllers\Api\WalletController::class, 'verifyTopUp'])->middleware('throttle:payment-action');
 
     // Support Routes
     Route::get('/user/tickets', [App\Http\Controllers\Api\SupportTicketController::class, 'index']);

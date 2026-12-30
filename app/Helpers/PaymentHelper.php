@@ -13,6 +13,7 @@ class PaymentHelper
         'tabby',
         'tamara',
         'tap',
+        'wallet',
         'bank_transfer',
     ];
 
@@ -34,8 +35,13 @@ class PaymentHelper
             return false;
         }
 
-        // Tap defaults to disabled unless explicitly enabled in settings
-        $default = $method === 'tap' ? '0' : '1';
+        // Wallet cannot be used to top up the wallet itself
+        if ($method === 'wallet' && $bookingType === 'wallet_topup') {
+            return false;
+        }
+
+        // Tap and Wallet default to disabled unless explicitly enabled in settings
+        $default = in_array($method, ['tap', 'wallet'], true) ? '0' : '1';
 
         return Setting::get("payment_{$method}_enabled", $default) == '1';
     }
@@ -99,6 +105,18 @@ class PaymentHelper
                 'logo' => asset('assets/img/payments/tap.png')
             ]
         ];
+
+        // Add Wallet payment option for bookings (never for wallet_topup)
+        if ($bookingType !== 'wallet_topup') {
+            $allMethods[] = [
+                'key' => 'wallet',
+                'name' => __('FlyVio Wallet'),
+                'id' => 'wallet',
+                'type' => 'wallet',
+                'icon' => asset('assets/img/payments/wallet.png'),
+                'logo' => asset('assets/img/payments/wallet.png')
+            ];
+        }
 
         // Add Bank Transfer EXCLUSIVELY for Trips
         if ($bookingType === 'trip') {

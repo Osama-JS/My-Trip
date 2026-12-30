@@ -81,9 +81,10 @@ class FirebaseService
                 ],
                 'data' => array_map('strval', $data),
                 'android' => [
+                    'priority' => 'HIGH',
                     'notification' => [
                         'sound' => 'default',
-                        'channel_id' => $data['type'] ?? 'general',
+                        'channel_id' => 'high_importance_channel',
                     ],
                 ],
                 'apns' => [

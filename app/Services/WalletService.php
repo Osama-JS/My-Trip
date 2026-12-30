@@ -166,6 +166,62 @@ class WalletService
     }
 
     /**
+     * Idempotent debit: ensures a booking payment for a specific (referenceType, referenceId)
+     * can NEVER be deducted more than once even under concurrent requests.
+     * Returns the existing transaction if already debited.
+     */
+    public function debitOnce(int $walletId, float $amount, string $description, string $referenceType, int $referenceId): WalletTransaction
+    {
+        if ($amount <= 0) {
+            throw new Exception("Debit amount must be greater than zero.");
+        }
+
+        return DB::transaction(function () use ($walletId, $amount, $description, $referenceType, $referenceId) {
+            $wallet = Wallet::where('id', $walletId)->lockForUpdate()->firstOrFail();
+
+            if ($wallet->status !== 'active') {
+                throw new Exception("Cannot debit a non-active wallet.");
+            }
+
+            $existing = WalletTransaction::where('wallet_id', $wallet->id)
+                ->where('type', 'debit')
+                ->where('reference_type', $referenceType)
+                ->where('reference_id', $referenceId)
+                ->lockForUpdate()
+                ->first();
+
+            if ($existing) {
+                return $existing;
+            }
+
+            if ((float) $wallet->balance < $amount) {
+                throw new Exception("Insufficient funds.");
+            }
+
+            $balanceBefore = (float) $wallet->balance;
+            $balanceAfter  = round($balanceBefore - $amount, 4);
+
+            $transaction = WalletTransaction::create([
+                'wallet_id'      => $wallet->id,
+                'type'           => 'debit',
+                'amount'         => $amount,
+                'balance_before' => $balanceBefore,
+                'balance_after'  => $balanceAfter,
+                'description'    => $description,
+                'reference_type' => $referenceType,
+                'reference_id'   => $referenceId,
+                'created_by'     => auth()->id(),
+                'ip_address'     => app()->bound('request') ? request()->ip() : null,
+            ]);
+
+            $wallet->balance = $balanceAfter;
+            $wallet->save();
+
+            return $transaction;
+        });
+    }
+
+    /**
      * Get or create a wallet for a user.
      * 
      * @param int $userId

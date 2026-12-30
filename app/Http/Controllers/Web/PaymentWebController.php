@@ -202,6 +202,8 @@ class PaymentWebController extends Controller
                 return Booking::with(['user', 'flightBooking', 'passengers'])->where('id', $id)->first()
                     ?? Booking::with(['user', 'flightBooking', 'passengers'])->whereHas('flightBooking', fn($q) => $q->where('id', $id))->first()
                     ?? FlightBooking::with(['user', 'booking.passengers'])->find($id)?->booking;
+            case 'wallet_topup':
+                return \App\Models\WalletTopUp::with('user')->find($id);
             case 'trip':
             default:
                 return TripBooking::with(['trip', 'user'])->where('id', $id)->first();
