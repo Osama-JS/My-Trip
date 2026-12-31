@@ -6,7 +6,10 @@
     $hotelName = $hotel['name'] ?? $hotel['hotelName'] ?? __('Unknown Hotel');
     $rating    = (int)($hotel['hotelRating'] ?? 0);
     $address   = $hotel['address'] ?? ($hotel['city'] ?? '');
-    $description = $hotel['description'] ?? $hotel['hotelDescription'] ?? '';
+    $rawDescription = $hotel['description'] ?? $hotel['hotelDescription'] ?? '';
+    $description = is_array($rawDescription)
+        ? (string) ($rawDescription['content'] ?? $rawDescription['text'] ?? implode("\n", array_filter($rawDescription, 'is_string')))
+        : (string) $rawDescription;
     $images    = $hotel['hotelImages'] ?? [];
     $facilities = $hotel['facilities'] ?? [];
     $hotelId   = $hotel['hotelId'] ?? ($searchParams['hotelId'] ?? null);
