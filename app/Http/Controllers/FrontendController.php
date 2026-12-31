@@ -299,7 +299,7 @@ class FrontendController extends Controller
 
         // 2. Build room-rates payload using tokenId/productId/sessionId from session
         $tokenId   = $hotelFromSession['tokenId']   ?? $data['tokenId']   ?? null;
-        $productId = $hotelFromSession['productId'] ?? $data['productId'] ?? null;
+        $productId = $this->hotelService->resolveHotelProductId($hotelFromSession['productId'] ?? $data['productId'] ?? null);
         $sessionId = $hotelFromSession['sessionId'] ?? session('hotel_search_session_id') ?? null;
 
         $roomPayload = [
@@ -342,7 +342,8 @@ class FrontendController extends Controller
             $roomResults = $roomsResult['roomRates']['perBookingRates'] ?? $roomsResult['roomRates']['RoomResults'] ?? [];
             foreach ($roomResults as $room) {
                 if (!empty($room['roomImages'])) {
-                    foreach ($room['roomImages'] as $rImg) {
+                    $rImages = is_array($room['roomImages']) ? $room['roomImages'] : [$room['roomImages']];
+                    foreach ($rImages as $rImg) {
                         $url = is_array($rImg) ? ($rImg['url'] ?? $rImg['Image'] ?? '') : $rImg;
                         if ($url && !collect($hotelFromSession['hotelImages'] ?? [])->contains('url', $url)) {
                             $hotelFromSession['hotelImages'][] = ['url' => $url];

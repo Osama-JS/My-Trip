@@ -618,11 +618,15 @@ class TraveloproHotelService
             }
         }
 
-        // Apply Margin
+        // Apply Margin & normalize per-room productId / roomImages
         if (!empty($response['roomRates']['perBookingRates'])) {
             foreach ($response['roomRates']['perBookingRates'] as &$room) {
                 if (isset($room['netPrice'])) {
                     $room['netPrice'] = $this->applyHotelMargin($room['netPrice']);
+                }
+                $room['productId'] = $this->resolveHotelProductId($room['productId'] ?? null, $data['productId']);
+                if (isset($room['roomImages']) && is_string($room['roomImages'])) {
+                    $room['roomImages'] = $room['roomImages'] !== '' ? [$room['roomImages']] : [];
                 }
             }
             unset($room);
@@ -632,6 +636,10 @@ class TraveloproHotelService
                     $room['net_price'] = $this->applyHotelMargin($room['net_price']);
                 } elseif (isset($room['netPrice'])) {
                     $room['netPrice'] = $this->applyHotelMargin($room['netPrice']);
+                }
+                $room['productId'] = $this->resolveHotelProductId($room['productId'] ?? null, $data['productId']);
+                if (isset($room['roomImages']) && is_string($room['roomImages'])) {
+                    $room['roomImages'] = $room['roomImages'] !== '' ? [$room['roomImages']] : [];
                 }
             }
             unset($room);
