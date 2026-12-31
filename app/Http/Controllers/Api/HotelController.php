@@ -125,7 +125,7 @@ class HotelController extends Controller
         $validator = Validator::make($request->all(), [
             'hotelId' => 'required|string',
             'sessionId' => 'required|string',
-            'productId' => 'required|string',
+            'productId' => 'nullable|string',
             'tokenId' => 'required|string',
         ]);
 
@@ -133,7 +133,9 @@ class HotelController extends Controller
             return $this->apiResponse(true, __('Validation failed.'), $validator->errors(), null, 422);
         }
 
-        $result = $this->hotelService->getRoomRates($request->all());
+        $payload = $request->all();
+        $payload['productId'] = $this->hotelService->resolveHotelProductId($payload['productId'] ?? null);
+        $result = $this->hotelService->getRoomRates($payload);
 
         if (isset($result['status']) && $result['status'] === 'error') {
             return $this->apiResponse(true, $result['message'], $result['details'] ?? null, null, 500);
@@ -172,7 +174,7 @@ class HotelController extends Controller
         $validator = Validator::make($request->all(), [
             'rateBasisId' => 'required|string',
             'sessionId' => 'required|string',
-            'productId' => 'required|string',
+            'productId' => 'nullable|string',
             'tokenId' => 'required|string',
         ]);
 
@@ -180,7 +182,9 @@ class HotelController extends Controller
             return $this->apiResponse(true, __('Validation failed.'), $validator->errors(), null, 422);
         }
 
-        $result = $this->hotelService->checkRoomRates($request->all());
+        $payload = $request->all();
+        $payload['productId'] = $this->hotelService->resolveHotelProductId($payload['productId'] ?? null);
+        $result = $this->hotelService->checkRoomRates($payload);
 
         if (isset($result['status']) && $result['status'] === 'error') {
             return $this->apiResponse(true, $result['message'], $result['details'] ?? null, null, 500);
@@ -734,7 +738,7 @@ class HotelController extends Controller
         $validator = Validator::make($request->all(), [
             'hotelId' => 'required|string',
             'sessionId' => 'required|string',
-            'productId' => 'required|string',
+            'productId' => 'nullable|string',
             'tokenId' => 'required|string',
         ]);
 
@@ -742,7 +746,9 @@ class HotelController extends Controller
             return $this->apiResponse(true, __('Validation failed.'), $validator->errors(), null, 422);
         }
 
-        $result = $this->hotelService->getHotelContent($request->all());
+        $payload = $request->all();
+        $payload['productId'] = $this->hotelService->resolveHotelProductId($payload['productId'] ?? null);
+        $result = $this->hotelService->getHotelContent($payload);
 
         if (isset($result['status']) && $result['status'] === 'error') {
             return $this->apiResponse(true, $result['message'], $result['details'] ?? null, null, 500);

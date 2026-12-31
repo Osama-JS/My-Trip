@@ -407,11 +407,12 @@ class TraveloproHotelService
         if (!empty($rawHotels) && is_array($rawHotels)) {
             // Log one hotel item's keys to understand the structure
             Log::info('normalizeHotelResults - sample hotel keys', ['keys' => array_keys($rawHotels[0] ?? [])]);
-            
-            // Also capture tokenId from a hotel item if not found at top level
+
+            // Also capture tokenId / productId from a hotel item if not found at top level
             if (!$tokenId) {
                 $tokenId = $rawHotels[0]['tokenId'] ?? $rawHotels[0]['token_id'] ?? null;
             }
+            $batchProductId = $this->extractFirstProductId($response, $rawHotels);
 
             $normalizedHotels = [];
             foreach ($rawHotels as $hotel) {
@@ -421,13 +422,17 @@ class TraveloproHotelService
                     $facilities = array_slice($facilities, 0, 10);
                 }
 
-                // Per-hotel sessionId/tokenId (some APIs embed them per item)
+                // Per-hotel sessionId/tokenId/productId (some APIs embed them per item)
                 $hSessionId = $hotel['sessionId'] ?? $hotel['session_id'] ?? $sessionId;
                 $hTokenId   = $hotel['tokenId']   ?? $hotel['token_id']   ?? $tokenId;
+                $hProductId = $this->resolveHotelProductId(
+                    $hotel['productId'] ?? $hotel['product_id'] ?? $hotel['ProductId'] ?? null,
+                    $batchProductId
+                );
 
                 $normalizedHotels[] = [
                     'hotelId'     => $hotel['hotelId']     ?? null,
-                    'productId'   => $hotel['productId']   ?? null,
+                    'productId'   => $hProductId,
                     'name'        => $hotel['hotelName']   ?? $hotel['name']   ?? 'Unknown Hotel',
                     'hotelRating' => (int) ($hotel['hotelRating'] ?? 0),
                     'address'     => $hotel['address']     ?? null,
@@ -498,12 +503,51 @@ class TraveloproHotelService
     }
 
     /**
+     * Find the first non-empty productId from top-level response or hotel items.
+     */
+    private function extractFirstProductId(array $response, array $hotels): ?string
+    {
+        foreach ([$response['productId'] ?? null, $response['product_id'] ?? null, $response['status']['productId'] ?? null] as $candidate) {
+            $val = trim((string) ($candidate ?? ''));
+            if ($val !== '') {
+                return $val;
+            }
+        }
+        foreach ($hotels as $h) {
+            if (!is_array($h)) continue;
+            foreach ([$h['productId'] ?? null, $h['product_id'] ?? null, $h['ProductId'] ?? null] as $candidate) {
+                $val = trim((string) ($candidate ?? ''));
+                if ($val !== '') {
+                    return $val;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Resolve hotel productId safely when Travelopro returns an empty string ("").
+     */
+    public function resolveHotelProductId($productId, ?string $batchFallback = null): string
+    {
+        $val = trim((string) ($productId ?? ''));
+        if ($val !== '') {
+            return $val;
+        }
+        if ($batchFallback !== null && trim($batchFallback) !== '') {
+            return trim($batchFallback);
+        }
+        return (string) config('services.travelopro.hotel_product_id', 'trx109');
+    }
+
+    /**
      * Get Hotel Content.
      */
     public function getHotelContent(array $data)
     {
         $locale = app()->getLocale();
         $data['requiredLanguage'] = ($locale === 'ar') ? 'ARA' : 'ENG';
+        $data['productId'] = $this->resolveHotelProductId($data['productId'] ?? null);
         
         // Requires hotelId, sessionId, productId, tokenId
         $result = $this->sendRequest('hotelDetails', $data, 'Get Hotel Content', 'GET');
@@ -556,6 +600,7 @@ class TraveloproHotelService
     {
         $locale = app()->getLocale();
         $data['requiredLanguage'] = $data['requiredLanguage'] ?? (($locale === 'ar') ? 'ARA' : 'ENG');
+        $data['productId'] = $this->resolveHotelProductId($data['productId'] ?? null);
 
         // Requires hotelId, sessionId, productId, tokenId
         $response = $this->sendRequest('get_room_rates', $data, 'Get Room Rates');
@@ -608,6 +653,7 @@ class TraveloproHotelService
     {
         $locale = app()->getLocale();
         $data['requiredLanguage'] = ($locale === 'ar') ? 'ARA' : 'ENG';
+        $data['productId'] = $this->resolveHotelProductId($data['productId'] ?? null);
 
         // Requires rateBasisId, sessionId, productId, tokenId
         $response = $this->sendRequest('get_rate_rules', $data, 'Check Room Rates');
