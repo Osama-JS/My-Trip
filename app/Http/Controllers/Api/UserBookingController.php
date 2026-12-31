@@ -113,9 +113,30 @@ class UserBookingController extends Controller
         $data = $bookings->getCollection()->transform(function ($booking) use ($airportsMap, $isAr) {
             $fb = $booking->flightBooking;
             $itinerary = is_array($fb?->itinerary_data) ? $fb->itinerary_data : [];
-            $segments  = isset($itinerary['segments']) && is_array($itinerary['segments']) ? $itinerary['segments'] : [];
-            $firstSeg  = $segments[0] ?? [];
-            $lastSeg   = !empty($segments) ? $segments[count($segments) - 1] : [];
+            $rawSegments = isset($itinerary['segments']) && is_array($itinerary['segments']) ? $itinerary['segments'] : [];
+
+            // Flatten outbound legs cleanly whether stored as [['legs' => [...]]] (Web/API) or flat segment arrays
+            $outboundLegs = [];
+            if (!empty($rawSegments)) {
+                if (isset($rawSegments[0]['legs']) && is_array($rawSegments[0]['legs'])) {
+                    $outboundLegs = array_values(array_filter($rawSegments[0]['legs'], 'is_array'));
+                } else {
+                    $outboundLegs = array_values(array_filter($rawSegments, fn ($s) => is_array($s) && empty($s['is_return'])));
+                    if (empty($outboundLegs)) {
+                        $outboundLegs = array_values(array_filter($rawSegments, 'is_array'));
+                    }
+                }
+            }
+
+            // Unwrap nested Travelopro FlightSegment if present
+            $firstSeg = $outboundLegs[0] ?? [];
+            if (isset($firstSeg['FlightSegment']) && is_array($firstSeg['FlightSegment'])) {
+                $firstSeg = array_merge($firstSeg, $firstSeg['FlightSegment']);
+            }
+            $lastSeg = !empty($outboundLegs) ? $outboundLegs[count($outboundLegs) - 1] : [];
+            if (isset($lastSeg['FlightSegment']) && is_array($lastSeg['FlightSegment'])) {
+                $lastSeg = array_merge($lastSeg, $lastSeg['FlightSegment']);
+            }
 
             $airlineCode = (string) ($booking->airline_code ?: ($fb?->airline_code ?: ($firstSeg['MarketingAirlineCode'] ?? ($firstSeg['airline_code'] ?? ''))));
             $airlineName = (string) ($booking->airline_name ?: ($fb?->airline_name ?: ($firstSeg['MarketingAirlineName'] ?? '')));
@@ -125,25 +146,42 @@ class UserBookingController extends Controller
             $originCode = (string) ($fb?->origin && $fb->origin !== 'N/A' ? $fb->origin : ($firstSeg['from'] ?? ($firstSeg['DepartureAirportLocationCode'] ?? '')));
             $destCode   = (string) ($fb?->destination && $fb->destination !== 'N/A' ? $fb->destination : ($lastSeg['to'] ?? ($lastSeg['ArrivalAirportLocationCode'] ?? '')));
 
-            $originCity = $originCode !== '' ? (string) ($airportsMap->get($originCode)?->city_name ?? '') : '';
-            $destCity   = $destCode !== '' ? (string) ($airportsMap->get($destCode)?->city_name ?? '') : '';
+            $originApt = $originCode !== '' ? $airportsMap->get($originCode) : null;
+            $destApt   = $destCode !== '' ? $airportsMap->get($destCode) : null;
+
+            $originCity = $originApt
+                ? (string) ($isAr ? ($originApt->city_name_ar ?: $originApt->city_name) : ($originApt->city_name ?: $originApt->city_name_ar))
+                : '';
+            $destCity = $destApt
+                ? (string) ($isAr ? ($destApt->city_name_ar ?: $destApt->city_name) : ($destApt->city_name ?: $destApt->city_name_ar))
+                : '';
+
+            $originAirportName = $originApt
+                ? (string) ($isAr ? ($originApt->airport_name_ar ?: $originApt->airport_name) : ($originApt->airport_name ?: $originApt->airport_name_ar))
+                : '';
+            $destAirportName = $destApt
+                ? (string) ($isAr ? ($destApt->airport_name_ar ?: $destApt->airport_name) : ($destApt->airport_name ?: $destApt->airport_name_ar))
+                : '';
 
             // Departure & arrival times
             $depTime = '';
             $arrTime = '';
-            $rawDep = $firstSeg['dep'] ?? ($firstSeg['dep_datetime'] ?? ($firstSeg['DepartureDateTime'] ?? ''));
-            $rawArr = $lastSeg['arr'] ?? ($lastSeg['arr_datetime'] ?? ($lastSeg['ArrivalDateTime'] ?? ''));
+            $rawDep = $firstSeg['DepartureDateTime'] ?? ($firstSeg['dep_datetime'] ?? ($firstSeg['dep'] ?? ''));
+            $rawArr = $lastSeg['ArrivalDateTime'] ?? ($lastSeg['arr_datetime'] ?? ($lastSeg['arr'] ?? ''));
             if (!empty($rawDep)) {
-                $depTime = strlen($rawDep) <= 5 ? $rawDep : (\Carbon\Carbon::parse($rawDep)->format('H:i'));
+                try {
+                    $depTime = strlen($rawDep) <= 5 ? $rawDep : \Carbon\Carbon::parse($rawDep)->format('H:i');
+                } catch (\Throwable $ignored) {}
             }
             if (!empty($rawArr)) {
-                $arrTime = strlen($rawArr) <= 5 ? $rawArr : (\Carbon\Carbon::parse($rawArr)->format('H:i'));
+                try {
+                    $arrTime = strlen($rawArr) <= 5 ? $rawArr : \Carbon\Carbon::parse($rawArr)->format('H:i');
+                } catch (\Throwable $ignored) {}
             }
 
             // Duration & stops (outbound leg)
-            $outboundSegs = array_values(array_filter($segments, fn ($s) => is_array($s) && empty($s['is_return'])));
-            $stops = !empty($outboundSegs) ? max(0, count($outboundSegs) - 1) : null;
-            $duration = (string) ($itinerary['duration'] ?? ($firstSeg['duration'] ?? ''));
+            $stops = !empty($outboundLegs) ? max(0, count($outboundLegs) - 1) : null;
+            $duration = (string) ($itinerary['duration'] ?? ($firstSeg['JourneyDuration'] ?? ($firstSeg['duration'] ?? '')));
             if ($duration === '' && !empty($rawDep) && !empty($rawArr) && strlen($rawDep) > 5 && strlen($rawArr) > 5) {
                 try {
                     $mins = \Carbon\Carbon::parse($rawDep)->diffInMinutes(\Carbon\Carbon::parse($rawArr));
@@ -153,10 +191,34 @@ class UserBookingController extends Controller
                         $duration = $isAr ? "{$h}س {$m}د" : "{$h}h {$m}m";
                     }
                 } catch (\Throwable $ignored) {}
+            } elseif (is_numeric($duration) && (int) $duration > 0) {
+                $mins = (int) $duration;
+                $h = intdiv($mins, 60);
+                $m = $mins % 60;
+                $duration = $isAr ? "{$h}س {$m}د" : "{$h}h {$m}m";
             }
 
-            // Baggage & seat extracted only if genuinely stored on booking/itinerary
-            $baggage = (string) ($itinerary['baggage'] ?? ($firstSeg['baggage'] ?? ($firstSeg['Baggage'] ?? '')));
+            // Baggage extracted from itinerary legs or fare breakdown or extra services
+            $baggageRaw = $itinerary['baggage']
+                ?? ($firstSeg['Baggage'] ?? ($firstSeg['baggage'] ?? null));
+            if (is_array($baggageRaw)) {
+                $baggage = (string) ($baggageRaw[0] ?? '');
+            } else {
+                $baggage = trim((string) ($baggageRaw ?? ''));
+            }
+            if ($baggage === '' && !empty($itinerary['FareBreakdown'][0]['Baggage'])) {
+                $fbBag = $itinerary['FareBreakdown'][0]['Baggage'];
+                $baggage = is_array($fbBag) ? trim((string) ($fbBag[0] ?? '')) : trim((string) $fbBag);
+            }
+            if ($baggage === '' && !empty($fb?->extra_services) && is_array($fb->extra_services)) {
+                foreach ($fb->extra_services as $es) {
+                    if (is_array($es) && !empty($es['baggage'])) {
+                        $baggage = is_array($es['baggage']) ? trim((string) ($es['baggage'][0] ?? '')) : trim((string) $es['baggage']);
+                        if ($baggage !== '') break;
+                    }
+                }
+            }
+
             $seat = '';
             if (!empty($fb?->extra_services) && is_array($fb->extra_services)) {
                 foreach ($fb->extra_services as $es) {
@@ -175,6 +237,7 @@ class UserBookingController extends Controller
                 }
             }
 
+            $hasInsurance = ((float) ($booking->insurance_amount ?? 0)) > 0 || !empty($booking->insurance_policy_id);
             $paxCount = $booking->passengers->count();
             $paxLabel = $paxCount > 0
                 ? ($isAr
@@ -183,38 +246,41 @@ class UserBookingController extends Controller
                 : '';
 
             return [
-                'id'               => $booking->id,
-                'reference'        => (string) $booking->booking_reference,
-                'status'           => (string) $booking->status,
-                'ticket_status'    => (string) ($booking->ticket_status ?? ''),
-                'total_amount'     => $booking->total_amount,
-                'currency'         => (string) ($booking->currency ?: 'SAR'),
-                'booking_date'     => $booking->created_at->format('Y-m-d'),
-                'created_at'       => $booking->created_at->toIso8601String(),
-                'passengers_count' => $paxCount,
-                'passengers_label' => $paxLabel,
-                'airline_code'     => $airlineCode,
-                'airline_name'     => $airlineName,
-                'airline_logo'     => $airlineLogo,
-                'flight_number'    => $flightNo,
-                'departure_date'   => $fb?->departure_date ? $fb->departure_date->format('Y-m-d') : '',
-                'return_date'      => $fb?->return_date ? $fb->return_date->format('Y-m-d') : '',
-                'pnr'              => (string) ($booking->pnr_code ?? ''),
-                'cabin_class'      => (string) ($fb?->flight_class ?? ''),
-                'origin_code'      => $originCode,
-                'origin_city'      => $originCity,
-                'destination_code' => $destCode,
-                'destination_city' => $destCity,
-                'departure_time'   => $depTime,
-                'arrival_time'     => $arrTime,
-                'duration'         => $duration,
-                'stops'            => $stops,
-                'seat'             => $seat,
-                'baggage'          => $baggage,
-                'has_insurance'    => ((float) ($booking->insurance_amount ?? 0)) > 0 || !empty($booking->insurance_policy_id),
-                'summary'          => $fb ? ($originCode . ' → ' . $destCode) : __('Flight Booking'),
-                'service_type'     => 'flight',
-                'invoice_url'      => in_array($booking->status, ['confirmed', 'ticketed', 'paid'], true)
+                'id'                       => $booking->id,
+                'reference'                => (string) $booking->booking_reference,
+                'status'                   => (string) $booking->status,
+                'ticket_status'            => (string) ($booking->ticket_status ?? ''),
+                'total_amount'             => $booking->total_amount,
+                'currency'                 => (string) ($booking->currency ?: 'SAR'),
+                'booking_date'             => $booking->created_at->format('Y-m-d'),
+                'created_at'               => $booking->created_at->toIso8601String(),
+                'passengers_count'         => $paxCount,
+                'passengers_label'         => $paxLabel,
+                'airline_code'             => $airlineCode,
+                'airline_name'             => $airlineName,
+                'airline_logo'             => $airlineLogo,
+                'flight_number'            => $flightNo,
+                'departure_date'           => $fb?->departure_date ? $fb->departure_date->format('Y-m-d') : '',
+                'return_date'              => $fb?->return_date ? $fb->return_date->format('Y-m-d') : '',
+                'pnr'                      => (string) ($booking->pnr_code ?? ''),
+                'cabin_class'              => (string) ($fb?->flight_class ?? ''),
+                'origin_code'              => $originCode,
+                'origin_city'              => $originCity,
+                'origin_airport_name'      => $originAirportName,
+                'destination_code'         => $destCode,
+                'destination_city'         => $destCity,
+                'destination_airport_name' => $destAirportName,
+                'departure_time'           => $depTime,
+                'arrival_time'             => $arrTime,
+                'duration'                 => $duration,
+                'stops'                    => $stops,
+                'seat'                     => $seat,
+                'baggage'                  => $baggage,
+                'has_insurance'            => $hasInsurance,
+                'insurance_amount'         => (float) ($booking->insurance_amount ?? 0),
+                'summary'                  => $fb ? ($originCode . ' → ' . $destCode) : __('Flight Booking'),
+                'service_type'             => 'flight',
+                'invoice_url'              => in_array($booking->status, ['confirmed', 'ticketed', 'paid'], true)
                     ? route('customer.bookings.invoice', $booking->id)
                     : null,
             ];

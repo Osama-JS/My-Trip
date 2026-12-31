@@ -507,13 +507,26 @@ class TraveloproHotelService
         
         // Requires hotelId, sessionId, productId, tokenId
         $result = $this->sendRequest('hotelDetails', $data, 'Get Hotel Content', 'GET');
-        
-        // Log all top-level keys so we can map the response correctly
-        Log::info('Hotel Details - All top-level response keys', ['keys' => array_keys($result ?? [])]);
-        if (!empty($result['hotelDetails'])) {
-            Log::info('Hotel Details - hotelDetails keys', ['keys' => array_keys($result['hotelDetails'])]);
-        } elseif (!empty($result['hotel'])) {
-            Log::info('Hotel Details - hotel keys', ['keys' => array_keys($result['hotel'])]);
+
+        // Many Travelopro hotels return empty or error content when requiredLanguage=ARA; fallback to ENG automatically
+        $isEmptyResult = empty($result)
+            || (isset($result['status']) && $result['status'] === 'error')
+            || (empty($result['name']) && empty($result['hotelDetails']) && empty($result['hotel']) && empty($result['description']) && empty($result['hotelImages']));
+
+        if ($isEmptyResult && $data['requiredLanguage'] === 'ARA') {
+            Log::info('Hotel Details empty for ARA; retrying with ENG', ['hotelId' => $data['hotelId'] ?? null]);
+            $data['requiredLanguage'] = 'ENG';
+            $engResult = $this->sendRequest('hotelDetails', $data, 'Get Hotel Content (ENG Fallback)', 'GET');
+            if (!empty($engResult) && (!isset($engResult['status']) || $engResult['status'] !== 'error')) {
+                $result = $engResult;
+            }
+        }
+
+        // Unwrap nested Travelopro response wrappers if present
+        if (isset($result['hotelDetails']) && is_array($result['hotelDetails'])) {
+            $result = $result['hotelDetails'];
+        } elseif (isset($result['hotel']) && is_array($result['hotel'])) {
+            $result = $result['hotel'];
         }
         
         return $result;

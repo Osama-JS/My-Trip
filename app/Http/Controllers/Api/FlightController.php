@@ -1369,15 +1369,26 @@ class FlightController extends Controller
 
         $codesToFetch = array_unique($codesToFetch);
 
+        $isAr = app()->getLocale() === 'ar';
         if (!empty($codesToFetch)) {
             $apts = \App\Models\Airport::whereIn('airport_code', $codesToFetch)->get();
             foreach ($apts as $apt) {
-                $airportNames[$apt->airport_code] = $apt->city_name . ' - ' . $apt->airport_name;
+                $city = $isAr ? ($apt->city_name_ar ?: $apt->city_name) : ($apt->city_name ?: $apt->city_name_ar);
+                $name = $isAr ? ($apt->airport_name_ar ?: $apt->airport_name) : ($apt->airport_name ?: $apt->airport_name_ar);
+                $airportNames[$apt->airport_code] = trim($city . ($name ? ' - ' . $name : ''));
             }
         }
 
         $result['airport_names'] = empty($airportNames) ? new \stdClass() : $airportNames;
         $result['invoice_url'] = route('customer.bookings.invoice', ['id' => $booking->id, 'type' => 'flight']);
+        $result['pnr_code'] = (string) ($booking->pnr_code ?? '');
+        $result['ticket_numbers'] = is_array($booking->ticket_numbers) ? array_values($booking->ticket_numbers) : [];
+        $result['contact_email'] = (string) ($booking->contact_email ?? '');
+        $result['contact_phone'] = (string) ($booking->contact_phone ?? '');
+        $result['total_amount'] = (float) ($booking->total_amount ?? 0);
+        $result['currency'] = (string) ($booking->currency ?: 'SAR');
+        $result['flight_fare'] = max(0.0, (float) ($booking->total_amount ?? 0) - (float) ($booking->insurance_amount ?? 0));
+        $result['payment_status'] = $booking->payments()->where('status', 'paid')->exists() ? 'paid' : 'unpaid';
 
         $policy = $booking->insurancePolicy;
         $result['insurance_amount'] = (float)($booking->insurance_amount ?? 0);
@@ -1385,6 +1396,7 @@ class FlightController extends Controller
         $result['insurance_policy'] = $policy ? [
             'id' => $policy->id,
             'policy_number' => $policy->policy_number,
+            'plan_name' => $policy->plan_name ?? 'Sitata Travel Protection',
             'status' => $policy->status,
             'coverage_amount' => $policy->coverage_amount ?? 500000,
             'certificate_url' => route('customer.insurances.certificate', $policy->id),
