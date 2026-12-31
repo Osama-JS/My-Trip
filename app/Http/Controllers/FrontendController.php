@@ -322,7 +322,7 @@ class FrontendController extends Controller
         $contentResult = $this->hotelService->getHotelContent($roomPayload);
         
         // Merge contentResult into hotel object
-        $hotelDetails = $contentResult['hotelDetails'] ?? $contentResult['hotel'] ?? [];
+        $hotelDetails = $contentResult['hotelDetails'] ?? $contentResult['hotel'] ?? (is_array($contentResult) && ($contentResult['status'] ?? null) !== 'error' ? $contentResult : []);
         if ($hotelFromSession) {
             $hotelFromSession = array_merge($hotelFromSession, $hotelDetails);
             

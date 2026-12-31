@@ -528,7 +528,24 @@ class TraveloproHotelService
         } elseif (isset($result['hotel']) && is_array($result['hotel'])) {
             $result = $result['hotel'];
         }
-        
+
+        // Normalize image gallery array so both web & mobile always receive hotelImages:[{url:...}]
+        if (is_array($result) && empty($result['hotelImages']) && !empty($result['images']) && is_array($result['images'])) {
+            $normalizedImages = [];
+            foreach ($result['images'] as $img) {
+                $url = is_array($img) ? ($img['url'] ?? $img['Image'] ?? $img['image'] ?? '') : (string) $img;
+                if ($url !== '') {
+                    $normalizedImages[] = [
+                        'url' => $url,
+                        'caption' => is_array($img) ? ($img['caption'] ?? '') : '',
+                    ];
+                }
+            }
+            if (!empty($normalizedImages)) {
+                $result['hotelImages'] = $normalizedImages;
+            }
+        }
+
         return $result;
     }
 
@@ -538,11 +555,24 @@ class TraveloproHotelService
     public function getRoomRates(array $data)
     {
         $locale = app()->getLocale();
-        $data['requiredLanguage'] = ($locale === 'ar') ? 'ARA' : 'ENG';
+        $data['requiredLanguage'] = $data['requiredLanguage'] ?? (($locale === 'ar') ? 'ARA' : 'ENG');
 
         // Requires hotelId, sessionId, productId, tokenId
         $response = $this->sendRequest('get_room_rates', $data, 'Get Room Rates');
-        
+
+        // Fallback to ENG if ARA returns empty rates or error
+        $hasRates = !empty($response['roomRates']['perBookingRates'])
+            || !empty($response['roomRates']['RoomResults']);
+        if (!$hasRates && strtoupper((string) $data['requiredLanguage']) === 'ARA') {
+            Log::info('Room Rates empty for ARA; retrying with ENG', ['hotelId' => $data['hotelId'] ?? null]);
+            $engData = $data;
+            $engData['requiredLanguage'] = 'ENG';
+            $engResponse = $this->sendRequest('get_room_rates', $engData, 'Get Room Rates (ENG Fallback)');
+            if (!empty($engResponse['roomRates']['perBookingRates']) || !empty($engResponse['roomRates']['RoomResults'])) {
+                $response = $engResponse;
+            }
+        }
+
         // Apply Margin
         if (!empty($response['roomRates']['perBookingRates'])) {
             foreach ($response['roomRates']['perBookingRates'] as &$room) {
@@ -550,12 +580,22 @@ class TraveloproHotelService
                     $room['netPrice'] = $this->applyHotelMargin($room['netPrice']);
                 }
             }
+            unset($room);
         } elseif (!empty($response['roomRates']['RoomResults'])) {
-             foreach ($response['roomRates']['RoomResults'] as &$room) {
+            foreach ($response['roomRates']['RoomResults'] as &$room) {
                 if (isset($room['net_price'])) {
                     $room['net_price'] = $this->applyHotelMargin($room['net_price']);
+                } elseif (isset($room['netPrice'])) {
+                    $room['netPrice'] = $this->applyHotelMargin($room['netPrice']);
                 }
             }
+            unset($room);
+        } else {
+            Log::warning('Travelopro Hotel Get Room Rates returned no rates', [
+                'hotelId' => $data['hotelId'] ?? null,
+                'top_keys' => is_array($response) ? array_keys($response) : gettype($response),
+                'status' => $response['status'] ?? null,
+            ]);
         }
 
         return $response;
