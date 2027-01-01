@@ -183,6 +183,9 @@ class TripController extends Controller
                 'duration' => $trip->duration,
                 'tickets' => $trip->tickets,
                 'image' => $trip->image_url,
+                'images' => $trip->images->values()->map(function ($img) {
+                    return asset('storage/' . $img->image_path);
+                })->values()->all(),
                 'to_country' => $trip->toCountry ? $trip->toCountry->name : null,
                 'to_city' => $trip->toCity ? $trip->toCity->name : null,
                 'is_active' => $trip->active,
@@ -768,6 +771,9 @@ class TripController extends Controller
                     'id' => $trip->id,
                     'title' => app()->getLocale() == 'ar' ? $trip->title_ar : $trip->title_en,
                     'image' => $trip->image_url,
+                'images' => $trip->images->values()->map(function ($img) {
+                    return asset('storage/' . $img->image_path);
+                })->values()->all(),
                     'location' => [
                         'country' => $trip->toCountry ? $trip->toCountry->name : null,
                         'city' => $trip->toCity ? $trip->toCity->name : null,
@@ -867,6 +873,9 @@ class TripController extends Controller
                 'id' => $trip->id,
                 'title' => app()->getLocale() == 'ar' ? $trip->title_ar : $trip->title_en,
                 'image' => $trip->image_url,
+                'images' => $trip->images->values()->map(function ($img) {
+                    return asset('storage/' . $img->image_path);
+                })->values()->all(),
                 'location' => [
                     'country' => $trip->toCountry ? $trip->toCountry->name : null,
                     'city' => $trip->toCity ? $trip->toCity->name : null,
@@ -1052,6 +1061,9 @@ class TripController extends Controller
                 'title' => app()->getLocale() == 'ar' ? $trip->title_ar : $trip->title_en,
                 'price' => $trip->price,
                 'image' => $trip->image_url,
+                'images' => $trip->images->values()->map(function ($img) {
+                    return asset('storage/' . $img->image_path);
+                })->values()->all(),
                 'to_country' => $trip->toCountry ? $trip->toCountry->name : null,
                 'to_city' => $trip->toCity ? $trip->toCity->name : null,
                 'is_favorite' => true,
@@ -1413,6 +1425,9 @@ class TripController extends Controller
                     'duration' => $trip->duration,
                     'tickets' => $trip->tickets,
                     'image' => $trip->image_url,
+                'images' => $trip->images->values()->map(function ($img) {
+                    return asset('storage/' . $img->image_path);
+                })->values()->all(),
                     'to_country' => $trip->toCountry ? $trip->toCountry->name : null,
                     'to_city' => $trip->toCity ? $trip->toCity->name : null,
                     'is_active' => $trip->active,

@@ -732,6 +732,48 @@ class UserBookingController extends Controller
         return $this->apiResponse(false, __('Invoice retrieved successfully'), ['invoice_url' => $fileUrl]);
     }
 
+    /**
+     * Send confirmed flight booking confirmation & PDF ticket to the user's email.
+     */
+    public function sendFlightBookingEmail(Request $request, $id, \App\Services\InvoiceService $invoiceService)
+    {
+        $booking = Booking::with(['flightBooking', 'passengers'])
+            ->where('user_id', $request->user()->id)
+            ->where('id', $id)
+            ->firstOrFail();
+
+        if (!in_array($booking->status, ['confirmed', 'ticketed', 'completed'])) {
+            return $this->apiResponse(true, __('Ticket email is only available for confirmed bookings.'), null, null, 403);
+        }
+
+        $recipient = trim((string) ($booking->contact_email ?: $request->user()->email));
+        if (empty($recipient) || !filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
+            return $this->apiResponse(true, __('No valid email address found for this booking.'), null, null, 422);
+        }
+
+        try {
+            $filePath = $invoiceService->generateInvoice($booking);
+            \Illuminate\Support\Facades\Mail::to($recipient)
+                ->queue(new \App\Mail\FlightBookingConfirmedMail($booking, $filePath));
+
+            $isAr = app()->getLocale() === 'ar';
+            return $this->apiResponse(
+                false,
+                $isAr
+                    ? "تم إرسال نسخة التذكرة إلى {$recipient}"
+                    : "Ticket copy sent to {$recipient}",
+                ['email' => $recipient]
+            );
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Failed to send flight booking email from API', [
+                'booking_id' => $booking->id,
+                'user_id' => $request->user()->id,
+                'error' => $e->getMessage(),
+            ]);
+            return $this->apiResponse(true, __('Failed to send booking email.'), null, null, 500);
+        }
+    }
+
     #[OA\Get(
         path: "/api/user/bookings/{id}/insurance-certificate",
         summary: "تحميل وثيقة/شهادة التأمين لحجز الطيران",

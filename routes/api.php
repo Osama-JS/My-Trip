@@ -147,6 +147,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user/trip-bookings/{id}/insurance-certificate', [App\Http\Controllers\Api\UserBookingController::class, 'downloadTripInsuranceCertificate'])->middleware('throttle:pdf-export');
 
     Route::get('/user/bookings/{id}/invoice', [App\Http\Controllers\Api\UserBookingController::class, 'downloadFlightInvoice'])->middleware('throttle:pdf-export');
+    Route::post('/user/bookings/{id}/send-email', [App\Http\Controllers\Api\UserBookingController::class, 'sendFlightBookingEmail'])->middleware('throttle:pdf-export');
     Route::get('/user/bookings/{id}/insurance-certificate', [App\Http\Controllers\Api\UserBookingController::class, 'downloadFlightInsuranceCertificate'])->middleware('throttle:pdf-export');
 
     Route::post('/payment/wallet/pay', [PaymentController::class, 'payWithWallet'])->middleware(['operations.lock', 'throttle:payment-action']);
