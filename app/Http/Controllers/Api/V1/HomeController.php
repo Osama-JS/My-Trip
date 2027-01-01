@@ -11,6 +11,7 @@ use App\Models\FlightBooking;
 use App\Models\HotelBooking;
 use App\Models\Setting;
 use App\Models\Trip;
+use App\Models\TripBooking;
 use App\Models\TripCategory;
 use App\Traits\ApiResponseTrait;
 use Carbon\Carbon;
@@ -172,70 +173,207 @@ class HomeController extends Controller
             }
         }
 
-        // 4. Upcoming Trip (strictly real next booking for authenticated user; null otherwise)
+        // 4. Upcoming Bookings (ALL future Flight, Hotel & Package bookings for authenticated user)
+        $upcomingBookings = [];
         $upcomingTrip = null;
         if ($user) {
-            $booking = Booking::where('user_id', $user->id)
+            $statusMapAr = [
+                'confirmed' => 'مؤكد',
+                'ticketed'  => 'مُصدرة',
+                'paid'      => 'مدفوع',
+                'pending'   => 'قيد الانتظار',
+                'preparing' => 'قيد التجهيز',
+            ];
+            $statusMapEn = [
+                'confirmed' => 'Confirmed',
+                'ticketed'  => 'Ticketed',
+                'paid'      => 'Paid',
+                'pending'   => 'Pending',
+                'preparing' => 'Preparing',
+            ];
+            $formatCountdown = function (?Carbon $dt) use ($isAr): string {
+                if (!$dt) return '';
+                $days = (int) now()->startOfDay()->diffInDays($dt->copy()->startOfDay(), false);
+                if ($days === 0) return $isAr ? 'اليوم' : 'Today';
+                if ($days === 1) return $isAr ? 'غداً' : 'Tomorrow';
+                return $days > 1 ? ($isAr ? "بعد {$days} أيام" : "In {$days} days") : '';
+            };
+
+            // 4A. Future Flights
+            $flightBookings = Booking::where('user_id', $user->id)
                 ->whereIn('status', ['confirmed', 'ticketed', 'paid', 'pending'])
                 ->whereHas('flightBooking', function ($q) {
                     $q->whereDate('departure_date', '>=', now()->toDateString());
                 })
                 ->with('flightBooking')
-                ->get()
-                ->sortBy(fn (Booking $b) => $b->flightBooking?->departure_date?->timestamp ?? PHP_INT_MAX)
-                ->first();
+                ->get();
 
-            if ($booking && $booking->flightBooking) {
-                $fb   = $booking->flightBooking;
-                $dep  = $fb->departure_date ? Carbon::parse($fb->departure_date) : null;
-                $days = $dep ? (int) now()->startOfDay()->diffInDays($dep->copy()->startOfDay(), false) : null;
+            $codes = $flightBookings->flatMap(fn (Booking $b) => [
+                $b->flightBooking?->origin,
+                $b->flightBooking?->destination,
+            ])->filter()->unique()->values()->all();
+            $airports = !empty($codes)
+                ? Airport::whereIn('airport_code', $codes)->get()->keyBy('airport_code')
+                : collect();
 
-                $countdownLabel = '';
-                if ($days === 0) {
-                    $countdownLabel = $isAr ? 'اليوم' : 'Today';
-                } elseif ($days === 1) {
-                    $countdownLabel = $isAr ? 'غداً' : 'Tomorrow';
-                } elseif ($days !== null && $days > 1) {
-                    $countdownLabel = $isAr ? "بعد {$days} أيام" : "In {$days} days";
+            foreach ($flightBookings as $booking) {
+                $fb = $booking->flightBooking;
+                if (!$fb) continue;
+                $dep = $fb->departure_date ? Carbon::parse($fb->departure_date) : null;
+                if (!$dep) continue;
+
+                // Extract real departure time from itinerary_data segments->legs if present
+                $depTime = '';
+                $itin = is_array($fb->itinerary_data) ? $fb->itinerary_data : [];
+                $segments = $itin['segments'] ?? [];
+                if (is_array($segments) && !empty($segments)) {
+                    $firstSeg = $segments[0] ?? [];
+                    $firstLeg = (is_array($firstSeg) && isset($firstSeg['legs'][0]))
+                        ? $firstSeg['legs'][0]
+                        : $firstSeg;
+                    $rawDepDt = (string) ($firstLeg['departure_time'] ?? $firstLeg['DepartureDateTime'] ?? '');
+                    if ($rawDepDt !== '') {
+                        if (str_contains($rawDepDt, 'T')) {
+                            $depTime = substr(explode('T', $rawDepDt)[1], 0, 5);
+                        } elseif (preg_match('/(\d{2}:\d{2})/', $rawDepDt, $m)) {
+                            $depTime = $m[1];
+                        }
+                    }
                 }
-
-                $statusMapAr = [
-                    'confirmed' => 'مؤكد',
-                    'ticketed'  => 'مُصدرة',
-                    'paid'      => 'مدفوع',
-                    'pending'   => 'قيد الانتظار',
-                ];
-                $statusMapEn = [
-                    'confirmed' => 'Confirmed',
-                    'ticketed'  => 'Ticketed',
-                    'paid'      => 'Paid',
-                    'pending'   => 'Pending',
-                ];
-                $stKey = strtolower((string) $booking->status);
 
                 $originCode = (string) ($fb->origin ?: '');
                 $destCode   = (string) ($fb->destination ?: '');
-                $airports   = Airport::whereIn('airport_code', array_filter([$originCode, $destCode]))
-                    ->get()
-                    ->keyBy('airport_code');
+                $originAp   = $airports->get($originCode);
+                $destAp     = $airports->get($destCode);
+                $originName = $originAp
+                    ? (string) ($isAr ? ($originAp->airport_name_ar ?: $originAp->airport_name) : $originAp->airport_name)
+                    : $originCode;
+                $destCity = $destAp
+                    ? (string) ($isAr ? ($destAp->city_name_ar ?: $destAp->city_name) : $destAp->city_name)
+                    : $destCode;
 
-                $originCity = $airports->get($originCode)?->city_name ?? '';
-                $destCity   = $airports->get($destCode)?->city_name ?? '';
-
-                $upcomingTrip = [
-                    'booking_id'      => $booking->id,
-                    'reference'       => (string) $booking->booking_reference,
-                    'flight_number'   => (string) ($fb->flight_number ?: $booking->booking_reference),
-                    'status'          => $stKey,
-                    'status_label'    => $isAr ? ($statusMapAr[$stKey] ?? $booking->status) : ($statusMapEn[$stKey] ?? ucfirst($stKey)),
-                    'countdown_label' => $countdownLabel,
-                    'origin_code'     => $originCode,
-                    'origin_sub'      => $originCity,
-                    'destination_code'=> $destCode,
-                    'destination_sub' => $destCity,
-                    'departure_date'  => $dep?->format('Y-m-d'),
+                $stKey = strtolower((string) $booking->status);
+                $upcomingBookings[] = [
+                    'type'               => 'flight',
+                    'booking_id'         => $booking->id,
+                    'reference'          => (string) $booking->booking_reference,
+                    'title'              => "{$originCode} → {$destCode}",
+                    'flight_number'      => (string) ($fb->flight_number ?: $booking->booking_reference),
+                    'status'             => $stKey,
+                    'status_label'       => $isAr ? ($statusMapAr[$stKey] ?? $booking->status) : ($statusMapEn[$stKey] ?? ucfirst($stKey)),
+                    'countdown_label'    => $formatCountdown($dep),
+                    'date'               => $dep->format('Y-m-d'),
+                    'time'               => $depTime,
+                    'end_date'           => null,
+                    'nights'             => 0,
+                    'location_primary'   => $originName,
+                    'location_secondary' => $destCity,
+                    'origin_code'        => $originCode,
+                    'origin_sub'         => $originName,
+                    'destination_code'   => $destCode,
+                    'destination_sub'    => $destCity,
+                    'departure_date'     => $dep->format('Y-m-d'),
+                    '_sort'              => $dep->format('Y-m-d') . ' ' . ($depTime ?: '23:59'),
                 ];
             }
+
+            // 4B. Future Hotels
+            $hotelBookings = HotelBooking::where('user_id', $user->id)
+                ->whereIn('status', ['confirmed', 'paid', 'pending'])
+                ->whereDate('check_in', '>=', now()->toDateString())
+                ->get();
+
+            foreach ($hotelBookings as $hb) {
+                $ci = $hb->check_in ? Carbon::parse($hb->check_in) : null;
+                $co = $hb->check_out ? Carbon::parse($hb->check_out) : null;
+                if (!$ci) continue;
+                $nights = ($co && $co->greaterThan($ci)) ? (int) $ci->diffInDays($co) : 0;
+                $stKey = strtolower((string) $hb->status);
+                $city = trim((string) ($hb->city_name ?: ''));
+                $country = trim((string) ($hb->country_name ?: ''));
+                $loc = collect([$city, $country])->filter()->implode(', ');
+
+                $upcomingBookings[] = [
+                    'type'               => 'hotel',
+                    'booking_id'         => $hb->id,
+                    'reference'          => (string) ($hb->reference_num ?: ('HTL-' . $hb->id)),
+                    'title'              => (string) ($hb->hotel_name ?: ($isAr ? 'حجز فندق' : 'Hotel Booking')),
+                    'flight_number'      => '',
+                    'status'             => $stKey,
+                    'status_label'       => $isAr ? ($statusMapAr[$stKey] ?? $hb->status) : ($statusMapEn[$stKey] ?? ucfirst($stKey)),
+                    'countdown_label'    => $formatCountdown($ci),
+                    'date'               => $ci->format('Y-m-d'),
+                    'time'               => '',
+                    'end_date'           => $co?->format('Y-m-d'),
+                    'nights'             => $nights,
+                    'location_primary'   => $loc ?: $city,
+                    'location_secondary' => '',
+                    'origin_code'        => '',
+                    'origin_sub'         => $loc,
+                    'destination_code'   => '',
+                    'destination_sub'    => '',
+                    'departure_date'     => $ci->format('Y-m-d'),
+                    '_sort'              => $ci->format('Y-m-d') . ' 15:00',
+                ];
+            }
+
+            // 4C. Future Tour Packages
+            $tripBookings = TripBooking::where('user_id', $user->id)
+                ->whereIn('status', ['confirmed', 'paid', 'pending', 'preparing'])
+                ->whereDate('booking_date', '>=', now()->toDateString())
+                ->with(['trip.fromCity', 'trip.toCity', 'trip.toCountry'])
+                ->get();
+
+            foreach ($tripBookings as $tb) {
+                $dt = $tb->booking_date ? Carbon::parse($tb->booking_date) : null;
+                if (!$dt) continue;
+                $trip = $tb->trip;
+                $title = $trip
+                    ? (string) ($isAr ? ($trip->title_ar ?: $trip->title_en) : ($trip->title_en ?: $trip->title_ar))
+                    : ($isAr ? 'باقة سياحية' : 'Tour Package');
+                $fromCity = $trip?->fromCity
+                    ? (string) ($isAr ? ($trip->fromCity->name_ar ?? $trip->fromCity->name) : ($trip->fromCity->name_en ?? $trip->fromCity->name))
+                    : '';
+                $toCity = $trip?->toCity
+                    ? (string) ($isAr ? ($trip->toCity->name_ar ?? $trip->toCity->name) : ($trip->toCity->name_en ?? $trip->toCity->name))
+                    : '';
+                $toCountry = $trip?->toCountry
+                    ? (string) ($isAr ? $trip->toCountry->name : $trip->toCountry->nicename)
+                    : '';
+                $stKey = strtolower((string) $tb->status);
+
+                $upcomingBookings[] = [
+                    'type'               => 'package',
+                    'booking_id'         => $tb->id,
+                    'reference'          => 'PKG-' . $tb->id,
+                    'title'              => $title,
+                    'flight_number'      => '',
+                    'status'             => $stKey,
+                    'status_label'       => $isAr ? ($statusMapAr[$stKey] ?? $tb->status) : ($statusMapEn[$stKey] ?? ucfirst($stKey)),
+                    'countdown_label'    => $formatCountdown($dt),
+                    'date'               => $dt->format('Y-m-d'),
+                    'time'               => '',
+                    'end_date'           => null,
+                    'nights'             => 0,
+                    'location_primary'   => $fromCity ?: ($toCity ?: $toCountry),
+                    'location_secondary' => collect([$toCity, $toCountry])->filter()->implode(', '),
+                    'origin_code'        => '',
+                    'origin_sub'         => $fromCity,
+                    'destination_code'   => '',
+                    'destination_sub'    => $toCity,
+                    'departure_date'     => $dt->format('Y-m-d'),
+                    '_sort'              => $dt->format('Y-m-d') . ' 12:00',
+                ];
+            }
+
+            // Sort chronologically & keep nearest 6
+            usort($upcomingBookings, fn ($a, $b) => strcmp($a['_sort'], $b['_sort']));
+            $upcomingBookings = array_slice(array_map(function ($row) {
+                unset($row['_sort']);
+                return $row;
+            }, $upcomingBookings), 0, 6);
+
+            $upcomingTrip = $upcomingBookings[0] ?? null;
         }
 
         // 5. Recent Searches (strictly derived from authenticated user's real bookings; [] for guests)
@@ -407,6 +545,7 @@ class HomeController extends Controller
             ],
             'recent_searches'        => $recentSearches,
             'upcoming_trip'          => $upcomingTrip,
+            'upcoming_bookings'      => $upcomingBookings,
             'destination_categories' => $destinationCategories,
             'curated_destinations'   => $groupedDestinations,
             'promo_banner'           => $promoBanner,
